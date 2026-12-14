@@ -1,0 +1,79 @@
+# Biblioteca Pessoal
+
+Domínio de catalogação, acompanhamento de leitura, avaliação e descoberta de livros para uso individual de uma leitora.
+
+## Linguagem
+
+### Coleção e organização
+
+**Biblioteca**:
+O conjunto completo de **Livros** registrados no aplicativo pela leitora, abrangendo tanto o **Acervo** quanto a **Lista de desejos** e **Livros** lidos sem posse.
+_Evitar_: Estante, catálogo, base
+
+**Acervo**:
+O subconjunto da **Biblioteca** composto pelos **Livros** que a leitora efetivamente possui (**Situação de posse** igual a No acervo).
+_Evitar_: Estante física, inventário, coleção
+
+**Lista de desejos**:
+O subconjunto da **Biblioteca** composto pelos **Livros** cuja **Situação de posse** indica interesse futuro de aquisição sem que a leitora ainda os possua.
+_Evitar_: Wishlist, quero ler, fila de compras
+
+**Prateleira**:
+Agrupamento livre criado pela leitora para organizar **Livros** segundo critérios pessoais; um **Livro** pode pertencer a várias **Prateleiras** ao mesmo tempo.
+_Evitar_: Coleção, tag, etiqueta, pasta, lista
+
+### Núcleo do livro
+
+**Livro**:
+Uma obra registrada na **Biblioteca**, identificada minimamente por título e ao menos um **Autor**, podendo associar-se a **Formatos**, **Gêneros**, **Prateleiras** e a uma **Série**.
+_Evitar_: Obra, exemplar, edição, item
+
+**Autor**:
+Pessoa responsável pela autoria de um **Livro**; um **Livro** pode ter um ou mais **Autores**.
+_Evitar_: Escritor, criador
+
+**Série**:
+Conjunto ordenado de **Livros** que compartilham narrativa ou universo contínuo, no qual cada **Livro** pode ocupar uma posição de volume (inclusive decimal) e a **Série** pode manter referência a volumes conhecidos ainda fora da **Biblioteca**.
+_Evitar_: Saga, coleção, trilogia, franquia
+
+**Gênero**:
+Classificação temática de um **Livro** (como Romance, Fantasia ou Não-ficção), usada para descrever o conteúdo e apoiar descoberta e **Recomendações**.
+_Evitar_: Categoria, assunto, tema
+
+**Formato**:
+O meio em que a leitora possui ou acessa um **Livro**: Físico, E-book ou Audiobook; é opcional e um **Livro** pode ter vários simultaneamente.
+_Evitar_: Mídia, tipo de livro, suporte
+
+### Posse, leitura e reflexão
+
+**Situação de posse**:
+O vínculo patrimonial da leitora com um **Livro**, independente do **Estado de leitura**: No acervo, **Lista de desejos** ou Não possuo.
+_Evitar_: Status de compra, disponibilidade
+
+**Estado de leitura**:
+A etapa atual de leitura de um **Livro**: Não iniciado, Lendo, Pausado, Lido ou Abandonado.
+_Evitar_: Status, fase
+
+**Progresso de leitura**:
+O avanço atual da leitora em um **Livro**, expresso por página atual (quando o total de páginas é conhecido) ou percentual direto (0–100%), sempre normalizável para percentual.
+_Evitar_: Andamento, marcador
+
+**Avaliação**:
+O julgamento opcional (0 ou 1 por **Livro**) atribuído pela leitora a partir do início da leitura (Lendo, Pausado, Lido ou Abandonado), composto por pontuação em estrelas (0,5 a 5,0 com meias estrelas) e/ou texto livre de impressão geral.
+_Evitar_: Nota, review, classificação, resenha
+
+**Favorito**:
+Marcação afetiva opcional atribuída pela leitora a um **Livro** em Lendo, Pausado ou Lido, independente de pontuação em estrelas na **Avaliação**.
+_Evitar_: Destaque, curtida, top
+
+**Motivo de abandono**:
+Razão opcional de seleção única (com texto curto livre) associada a um **Livro** em Abandonado, distinguindo rejeição de gosto de fatores temporários como Momento errado.
+_Evitar_: Justificativa, causa de DNF
+
+**Anotação**:
+Registro livre de texto (do tipo Pensamento ou Citação, com referência opcional de **Progresso de leitura**) vinculado a um **Livro**, permitido em qualquer **Estado de leitura** ou **Situação de posse**.
+_Evitar_: Comentário, resenha, diário
+
+**Recomendação**:
+Sugestão de leitura apresentada à leitora que existe fora da **Biblioteca** e só se torna um **Livro** se ela optar por salvá-la.
+_Evitar_: Dica, indicação, sugestão
