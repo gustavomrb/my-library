@@ -1,0 +1,131 @@
+import type { AccountProfile, AccountProfileResponse } from '@shared/account';
+
+export interface AuthErrorResult {
+  ok: false;
+  message: string;
+}
+
+export interface AuthSuccessResult<T = void> {
+  ok: true;
+  data: T;
+}
+
+export type ApiResult<T = void> = AuthSuccessResult<T> | AuthErrorResult;
+
+async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: string; message?: string; code?: string };
+    if (body.code === 'INVALID_EMAIL_OR_PASSWORD') {
+      return 'E-mail ou senha incorretos.';
+    }
+    if (body.code === 'INVALID_PASSWORD') {
+      return 'Senha atual incorreta.';
+    }
+    if (body.code === 'PASSWORD_TOO_SHORT') {
+      return 'A nova senha deve ter pelo menos 8 caracteres.';
+    }
+    if (typeof body.error === 'string' && body.error.trim()) {
+      return body.error;
+    }
+    if (typeof body.message === 'string' && body.message.trim()) {
+      return body.message;
+    }
+  } catch {
+    // fallback abaixo
+  }
+  return fallback;
+}
+
+export async function fetchCurrentProfile(): Promise<AccountProfile | null> {
+  const res = await fetch('/api/account/profile', {
+    method: 'GET',
+    credentials: 'include',
+  });
+  if (res.status === 401) {
+    return null;
+  }
+  if (!res.ok) {
+    return null;
+  }
+  const data = (await res.json()) as AccountProfileResponse;
+  return data.user;
+}
+
+export async function signInWithEmail(
+  email: string,
+  password: string,
+): Promise<ApiResult<AccountProfile>> {
+  const res = await fetch('/api/auth/sign-in/email', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+
+  if (!res.ok) {
+    const message = await parseErrorMessage(res, 'E-mail ou senha incorretos.');
+    return { ok: false, message };
+  }
+
+  const profile = await fetchCurrentProfile();
+  if (!profile) {
+    return { ok: false, message: 'Não foi possível carregar sua conta.' };
+  }
+  return { ok: true, data: profile };
+}
+
+export async function updateAccountName(name: string): Promise<ApiResult<AccountProfile>> {
+  const res = await fetch('/api/account/profile', {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+
+  if (!res.ok) {
+    const message = await parseErrorMessage(res, 'Não foi possível atualizar seu nome.');
+    return { ok: false, message };
+  }
+
+  const data = (await res.json()) as AccountProfileResponse;
+  return { ok: true, data: data.user };
+}
+
+export async function changeAccountPassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<ApiResult> {
+  const res = await fetch('/api/auth/change-password', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      currentPassword,
+      newPassword,
+      revokeOtherSessions: false,
+    }),
+  });
+
+  if (!res.ok) {
+    const message = await parseErrorMessage(res, 'Não foi possível alterar a senha.');
+    return { ok: false, message };
+  }
+
+  return { ok: true, data: undefined };
+}
+
+export async function signOutAccount(): Promise<ApiResult> {
+  const res = await fetch('/api/auth/sign-out', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+
+  if (!res.ok) {
+    const message = await parseErrorMessage(res, 'Não foi possível encerrar a sessão.');
+    return { ok: false, message };
+  }
+
+  return { ok: true, data: undefined };
+}

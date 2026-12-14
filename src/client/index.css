@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+
+  /* Superfícies */
+  --bg: #FAF4F6;
+  --surface: #FFFFFF;
+  --soft: #F3E5EA;
+  --soft-hover: #ECD7DF;
+  --border: rgba(130, 74, 92, 0.10);
+  --border-strong: rgba(130, 74, 92, 0.18);
+
+  /* Texto */
+  --ink: #1D1619;
+  --ink-2: #43343A;
+  --muted: #76646B;
+  --muted-soft: #99878E;
+
+  /* Acento e semântica */
+  --accent: #C04F6D;
+  --accent-dark: #A03B56;
+  --accent-tint: #FBECEF;
+  --star: #C9822B;
+  --star-bg: #FCF4E7;
+  --acervo-fg: #2B6E54;
+  --acervo-bg: #EBF5F0;
+  --desejos-fg: #AE3F5D;
+  --desejos-bg: #FBEBF0;
+  --naopossuo-fg: #6A5A61;
+  --naopossuo-bg: #EFE9EC;
+  --danger: #B4374C;
+
+  /* Tipografia */
+  --display: 'Plus Jakarta Sans', -apple-system, sans-serif;
+  --body: 'Inter', -apple-system, sans-serif;
+
+  /* Elevação e raios */
+  --shadow-card: 0 6px 24px rgba(96, 44, 64, 0.06), 0 1px 2px rgba(96, 44, 64, 0.04);
+  --shadow-sm: 0 2px 8px rgba(96, 44, 64, 0.05);
+  --shadow-cover: 0 8px 20px rgba(34, 20, 26, 0.13);
+  --radius-cover: 11px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--display);
+  }
+}
+
+.soft-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.soft-input {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-strong);
+  background-color: #FBF7F9;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  outline: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.soft-input:focus {
+  border-color: var(--accent);
+  background-color: var(--surface);
+}
+
+.soft-btn-primary {
+  background-color: var(--accent);
+  color: #FFFFFF;
+  font-family: var(--display);
+  font-weight: 600;
+  border-radius: 12px;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.soft-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-dark);
+}
+
+.soft-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.soft-dock {
+  background: rgba(255, 255, 255, 0.90);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(192, 79, 109, 0.15);
+  box-shadow: 0 10px 30px rgba(60, 24, 38, 0.14);
+}

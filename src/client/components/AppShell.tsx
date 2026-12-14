@@ -1,0 +1,131 @@
+import { BookMarked, BookOpen, Compass, Home, Plus, Settings } from 'lucide-react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Início', icon: Home, end: true },
+  { to: '/biblioteca', label: 'Biblioteca', icon: BookMarked, end: false },
+  { to: '/recomendacoes', label: 'Recomendações', icon: Compass, end: false },
+] as const;
+
+export function AppShell() {
+  const appName = import.meta.env.VITE_APP_NAME || 'Biblioteca Pessoal';
+  const location = useLocation();
+  const isAddRoute = location.pathname === '/adicionar';
+
+  return (
+    <div className="min-h-screen flex bg-[var(--bg)] text-[var(--ink)]">
+      {/* Barra lateral — Desktop */}
+      <aside
+        aria-label="Barra lateral"
+        className="hidden md:flex md:flex-col w-[244px] shrink-0 bg-[var(--surface)] border-r border-[var(--border)] px-4 pt-6 pb-6 sticky top-0 h-screen"
+      >
+        <Link
+          to="/"
+          className="flex items-center gap-2.5 px-2.5 pb-6 font-display font-bold text-[16.5px] tracking-[-0.02em] text-[var(--ink)]"
+        >
+          <span className="w-8 h-8 rounded-[10px] bg-[var(--soft)] text-[var(--accent)] grid place-items-center shrink-0">
+            <BookOpen className="w-[18px] h-[18px]" strokeWidth={2.2} />
+          </span>
+          <span className="truncate">{appName}</span>
+        </Link>
+
+        <nav aria-label="Navegação principal" className="flex flex-col gap-1">
+          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                [
+                  'flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] transition-colors',
+                  isActive
+                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] font-semibold'
+                    : 'text-[var(--muted)] font-medium hover:bg-[var(--bg)] hover:text-[var(--ink)]',
+                ].join(' ')
+              }
+            >
+              <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="mt-auto flex flex-col gap-3 pt-6">
+          <Link
+            to="/adicionar"
+            className="soft-btn-primary flex items-center justify-center gap-2 px-4 py-3 text-[14px] rounded-[14px] shadow-[0_8px_20px_rgba(192,79,109,0.25)]"
+          >
+            <Plus className="w-[18px] h-[18px]" strokeWidth={2.4} />
+            <span>Adicionar Livro</span>
+          </Link>
+
+          <NavLink
+            to="/configuracoes"
+            className={({ isActive }) =>
+              [
+                'flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] transition-colors',
+                isActive
+                  ? 'bg-[var(--soft)] text-[var(--accent-dark)] font-semibold'
+                  : 'text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
+              ].join(' ')
+            }
+          >
+            <Settings className="w-4 h-4 shrink-0" strokeWidth={2} />
+            <span>Configurações</span>
+          </NavLink>
+        </div>
+      </aside>
+
+      {/* Conteúdo principal */}
+      <main className="flex-1 min-w-0 px-4 pt-5 pb-28 md:px-10 md:py-8 md:pb-16 max-w-[1120px]">
+        <Outlet />
+      </main>
+
+      {/* Dock flutuante em vidro fosco + botão circular '+' — Celular */}
+      <div
+        className="md:hidden fixed inset-x-4 bottom-4 z-50 flex items-center justify-center gap-2.5 pointer-events-none"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        <nav
+          aria-label="Navegação inferior"
+          className="soft-dock pointer-events-auto flex items-center gap-1 p-[5px] rounded-full"
+        >
+          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                [
+                  'flex items-center gap-1.5 rounded-full text-[12.5px] font-semibold transition-all',
+                  isActive
+                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] px-3.5 py-2.5'
+                    : 'text-[var(--muted)] px-3.5 py-2.5 hover:text-[var(--ink)]',
+                ].join(' ')
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={2.1} />
+                  <span className={isActive ? 'inline' : 'sr-only'}>{label}</span>
+                </>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+
+        <Link
+          to="/adicionar"
+          aria-label="Adicionar Livro"
+          aria-current={isAddRoute ? 'page' : undefined}
+          className={[
+            'pointer-events-auto w-12 h-12 rounded-full grid place-items-center text-white transition-colors shadow-[0_10px_24px_rgba(192,79,109,0.36)]',
+            isAddRoute ? 'bg-[var(--accent-dark)]' : 'bg-[var(--accent)] hover:bg-[var(--accent-dark)]',
+          ].join(' ')}
+        >
+          <Plus className="w-5 h-5" strokeWidth={2.5} />
+        </Link>
+      </div>
+    </div>
+  );
+}
