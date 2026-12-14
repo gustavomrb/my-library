@@ -1,0 +1,2012 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protótipo (Descartável) — Direção visual moderna mobile-first (v3)</title>
+  <!--
+    PROTOTYPE — THROWAWAY CODE (Ticket #10: Protótipo de direção visual em tons de rosa — Rodada 3)
+    Plan: Three contemporary, mobile-first modern app visual directions in soft blush/rose light mode
+    (zero AI-template tropes), switchable via ?variant=A|B|C (Soft Modern, Galeria Imersiva, Blush Bento),
+    defaulting to mobile preview with 1-click desktop view.
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; background: none; border: none; }
+    img, svg { display: block; }
+
+    /* =====================================================================
+       PROTOTYPE STAGE & FLOATING SWITCHER
+       ===================================================================== */
+    body.stage-mobile {
+      background: #ECE5E8;
+      padding: 20px 16px 96px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+    }
+
+    #app-stage {
+      width: 100%;
+      min-height: 100vh;
+      padding-bottom: 84px;
+    }
+
+    body.stage-mobile #app-stage {
+      width: 393px;
+      max-width: 100%;
+      min-height: 832px;
+      height: 832px;
+      border-radius: 44px;
+      overflow: hidden;
+      border: 9px solid #1C181A;
+      box-shadow: 0 30px 80px rgba(34, 20, 26, 0.24), 0 4px 14px rgba(34, 20, 26, 0.10);
+      position: relative;
+      padding-bottom: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    body.stage-mobile .mobile-scroll-body {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-bottom: 98px;
+      scrollbar-width: none;
+    }
+    body.stage-mobile .mobile-scroll-body::-webkit-scrollbar { display: none; }
+
+    /* Status bar visual cue only inside simulated phone frame */
+    .phone-status { display: none; }
+    body.stage-mobile .phone-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px 6px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .phone-status-icons {
+      display: flex; align-items: center; gap: 6px; opacity: 0.85;
+    }
+    .phone-pill-notch {
+      width: 96px; height: 24px; border-radius: 999px; background: #161315;
+    }
+
+    .proto-bar {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(22, 18, 20, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #FBF8F9;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+      font-family: 'Inter', -apple-system, sans-serif;
+      font-size: 13px;
+      white-space: nowrap;
+      max-width: calc(100vw - 20px);
+      overflow-x: auto;
+    }
+    .proto-bar .proto-badge {
+      font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+      color: #F2A5B8; background: rgba(242, 165, 184, 0.14);
+      padding: 3px 8px; border-radius: 999px; flex-shrink: 0;
+    }
+    .proto-bar .proto-arrow {
+      width: 28px; height: 28px; border-radius: 999px;
+      display: grid; place-items: center;
+      color: #FBF8F9; background: rgba(255, 255, 255, 0.08); flex-shrink: 0;
+    }
+    .proto-bar .proto-arrow:hover { background: rgba(255, 255, 255, 0.18); }
+    .proto-bar .proto-label { padding: 0 6px; font-weight: 500; min-width: 175px; text-align: center; }
+    .proto-bar .proto-label strong { color: #F2A5B8; font-weight: 700; margin-right: 4px; }
+    .proto-bar .proto-sep { width: 1px; height: 18px; background: rgba(255, 255, 255, 0.16); margin: 0 4px; flex-shrink: 0; }
+    .proto-bar .proto-vp-group {
+      display: flex; background: rgba(255, 255, 255, 0.08); border-radius: 999px; padding: 2px; gap: 2px; flex-shrink: 0;
+    }
+    .proto-bar .proto-vp-btn {
+      font-size: 11.5px; font-weight: 500; padding: 4px 9px; border-radius: 999px; color: rgba(255, 255, 255, 0.72);
+    }
+    .proto-bar .proto-vp-btn.active { background: #FFFFFF; color: #161214; }
+    .proto-bar .proto-state { font-size: 11px; color: rgba(255, 255, 255, 0.56); padding: 0 4px; flex-shrink: 0; }
+    @media (max-width: 680px) {
+      .proto-bar .proto-badge, .proto-bar .proto-state, .proto-bar .proto-vp-group, .proto-bar .proto-sep { display: none; }
+      .proto-bar .proto-label { min-width: 150px; font-size: 12.5px; }
+    }
+
+    .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .line-clamp-1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cover-svg { width: 100%; height: 100%; object-fit: cover; }
+
+    /* Interactive Bottom Sheet / Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(24, 16, 20, 0.38);
+      backdrop-filter: blur(4px);
+      z-index: 9000;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    body.stage-mobile .modal-backdrop {
+      position: absolute; align-items: flex-end; padding: 0;
+    }
+    .modal-card {
+      width: 100%; max-width: 400px;
+      background: #FFFFFF;
+      color: #1F191C;
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(24, 16, 20, 0.22);
+      font-family: 'Inter', -apple-system, sans-serif;
+    }
+    body.stage-mobile .modal-card {
+      max-width: 100%; border-radius: 26px 26px 0 0; padding: 14px 20px 28px;
+    }
+    .sheet-handle { display: none; }
+    body.stage-mobile .sheet-handle {
+      display: block; width: 38px; height: 4px; border-radius: 99px;
+      background: #E2D5DA; margin: 0 auto 14px;
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+    .modal-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 17px; font-weight: 700; line-height: 1.25; }
+    .modal-sub { font-size: 13px; color: #75656B; margin-top: 2px; }
+    .modal-close {
+      width: 30px; height: 30px; border-radius: 999px; background: #F5ECEF;
+      display: grid; place-items: center; color: #5C4B51; font-size: 13px;
+    }
+    .modal-field { margin-bottom: 14px; }
+    .modal-label { display: block; font-size: 12.5px; font-weight: 600; color: #5E4E54; margin-bottom: 6px; }
+    .modal-input, .modal-textarea {
+      width: 100%; padding: 11px 13px; border-radius: 12px;
+      border: 1.5px solid #EDE1E5; background: #FBF7F9; font-size: 14.5px; outline: none;
+    }
+    .modal-input:focus, .modal-textarea:focus { border-color: var(--accent, #BE4F6D); background: #FFF; }
+    .modal-range { width: 100%; accent-color: var(--accent, #BE4F6D); margin: 10px 0 6px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+    .modal-btn-ghost {
+      flex: 1; padding: 11px 14px; border-radius: 12px; font-size: 14px; font-weight: 600;
+      background: #F5ECEF; color: #4A3B41;
+    }
+    .modal-btn-primary {
+      flex: 1.4; padding: 11px 16px; border-radius: 12px; font-size: 14px; font-weight: 600;
+      background: var(--accent, #BE4F6D); color: #FFFFFF;
+    }
+
+    /* =====================================================================
+       VARIANT A: SOFT MODERN
+       App contemporâneo mobile-first (estilo Apple Books / Things / Bear atual).
+       Fundo blush claríssimo (#FAF4F6), cards brancos elevados com sombra difusa,
+       dock inferior flutuante em vidro fosco + botão + circular separado.
+       ===================================================================== */
+    .va {
+      --bg: #FAF4F6;
+      --surface: #FFFFFF;
+      --soft: #F3E5EA;
+      --border: rgba(130, 74, 92, 0.09);
+      --ink: #1D1619;
+      --muted: #76646B;
+      --accent: #C04F6D;
+      --accent-dark: #A03B56;
+      --display: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      --body: 'Inter', -apple-system, sans-serif;
+
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--body);
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    .va-shell { display: flex; flex: 1; min-height: 100vh; }
+    body.stage-mobile .va-shell { display: flex; flex-direction: column; min-height: 0; }
+
+    .va-sidebar {
+      width: 244px; flex-shrink: 0;
+      background: #FFFFFF; border-right: 1px solid var(--border);
+      padding: 24px 16px; display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh;
+    }
+    .va-brand {
+      display: flex; align-items: center; gap: 10px;
+      padding: 4px 10px 22px;
+      font-family: var(--display); font-weight: 700; font-size: 16.5px; letter-spacing: -0.02em;
+    }
+    .va-brand-dot {
+      width: 30px; height: 30px; border-radius: 10px;
+      background: var(--soft); color: var(--accent);
+      display: grid; place-items: center;
+    }
+    .va-nav { display: flex; flex-direction: column; gap: 4px; }
+    .va-nav-btn {
+      display: flex; align-items: center; gap: 11px;
+      padding: 11px 12px; border-radius: 12px;
+      font-size: 14px; font-weight: 500; color: var(--muted); text-align: left;
+    }
+    .va-nav-btn:hover { background: var(--bg); color: var(--ink); }
+    .va-nav-btn.active { background: var(--soft); color: var(--accent-dark); font-weight: 600; }
+    .va-side-add {
+      margin-top: auto;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--accent); color: #FFF;
+      padding: 12px 16px; border-radius: 14px;
+      font-family: var(--display); font-size: 14px; font-weight: 600;
+      box-shadow: 0 8px 20px rgba(192, 79, 109, 0.25);
+    }
+    .va-side-add:hover { background: var(--accent-dark); }
+
+    .va-main {
+      flex: 1; min-width: 0;
+      padding: 32px 38px 52px;
+      max-width: 1080px;
+    }
+    .va-top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; margin-bottom: 22px;
+    }
+    .va-h1 {
+      font-family: var(--display); font-size: 28px; font-weight: 700; letter-spacing: -0.03em;
+    }
+    .va-search-wrap { position: relative; width: 300px; }
+    .va-search-wrap svg {
+      position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); pointer-events: none;
+    }
+    .va-search {
+      width: 100%; padding: 11px 14px 11px 38px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; font-size: 14px; outline: none;
+      box-shadow: 0 2px 8px rgba(80, 40, 56, 0.03);
+    }
+    .va-search:focus { border-color: var(--accent); }
+
+    .va-sec-row {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 13px;
+    }
+    .va-sec-title {
+      font-family: var(--display); font-size: 17px; font-weight: 700; letter-spacing: -0.02em;
+    }
+    .va-sec-link { font-size: 13px; font-weight: 600; color: var(--accent); }
+
+    /* Elevated Reading Cards */
+    .va-reading-row {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+      margin-bottom: 24px;
+    }
+    .va-reading-card {
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 6px 24px rgba(96, 44, 64, 0.06), 0 1px 2px rgba(96, 44, 64, 0.04);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .va-rc-top { display: flex; gap: 15px; }
+    .va-rc-cover {
+      width: 82px; aspect-ratio: 2/3; border-radius: 10px; overflow: hidden; flex-shrink: 0;
+      box-shadow: 0 10px 22px rgba(30, 18, 24, 0.16);
+    }
+    .va-rc-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+    .va-rc-title {
+      font-family: var(--display); font-size: 16.5px; font-weight: 700;
+      line-height: 1.24; letter-spacing: -0.02em; margin-bottom: 3px;
+    }
+    .va-rc-author { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+    .va-rc-prog-head {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 12px; color: var(--muted); margin-bottom: 6px;
+    }
+    .va-rc-prog-head strong { color: var(--accent-dark); font-size: 13px; font-weight: 700; }
+    .va-prog-track {
+      height: 7px; border-radius: 99px; background: var(--soft); overflow: hidden;
+    }
+    .va-prog-track > span {
+      display: block; height: 100%; border-radius: 99px; background: var(--accent);
+      transition: width 260ms ease;
+    }
+    .va-rc-actions { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; }
+    .va-btn-primary {
+      background: var(--soft); color: var(--accent-dark);
+      padding: 10px 12px; border-radius: 12px;
+      font-size: 13px; font-weight: 600; text-align: center;
+    }
+    .va-btn-primary:hover { background: var(--accent); color: #FFF; }
+    .va-btn-sec {
+      background: var(--bg); color: var(--ink);
+      padding: 10px 12px; border-radius: 12px;
+      font-size: 13px; font-weight: 600; text-align: center;
+    }
+    .va-btn-sec:hover { background: #EFE4E8; }
+
+    /* Compact Stat Tiles */
+    .va-tiles {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+      margin-bottom: 28px;
+    }
+    .va-tile {
+      background: var(--surface); border-radius: 16px; padding: 14px 15px;
+      box-shadow: 0 4px 16px rgba(96, 44, 64, 0.045);
+      display: flex; align-items: center; justify-content: space-between; text-align: left;
+    }
+    .va-tile:hover { transform: translateY(-1px); }
+    .va-tile-label { font-size: 13px; font-weight: 600; color: var(--ink); }
+    .va-tile-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .va-tile-num {
+      font-family: var(--display); font-size: 20px; font-weight: 700; color: var(--accent);
+    }
+
+    /* Filter Chips & Cover Grid */
+    .va-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 18px;
+    }
+    .va-chips {
+      display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;
+    }
+    .va-chips::-webkit-scrollbar { display: none; }
+    .va-chip {
+      padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      background: var(--surface); color: var(--muted); white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(96, 44, 64, 0.04);
+    }
+    .va-chip.active { background: var(--accent); color: #FFF; }
+    .va-view-pill {
+      display: flex; background: var(--surface); border-radius: 12px; padding: 3px;
+      box-shadow: 0 2px 8px rgba(96, 44, 64, 0.04); flex-shrink: 0;
+    }
+    .va-view-btn {
+      width: 32px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: var(--muted);
+    }
+    .va-view-btn.active { background: var(--soft); color: var(--accent-dark); }
+
+    .va-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px 16px;
+    }
+    .va-book { text-align: left; }
+    .va-book-cover {
+      width: 100%; aspect-ratio: 2/3; border-radius: 11px; overflow: hidden;
+      position: relative; margin-bottom: 8px;
+      box-shadow: 0 8px 20px rgba(34, 20, 26, 0.12);
+      background: var(--soft);
+      transition: transform 160ms ease;
+    }
+    .va-book:hover .va-book-cover { transform: translateY(-3px); }
+    .va-book-prog {
+      position: absolute; left: 8px; right: 8px; bottom: 8px; height: 4px;
+      border-radius: 99px; background: rgba(255, 255, 255, 0.72); overflow: hidden;
+    }
+    .va-book-prog > span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+    .va-book-star {
+      position: absolute; top: 7px; right: 7px;
+      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(6px);
+      color: var(--accent-dark); font-size: 10.5px; font-weight: 700;
+      padding: 2px 6px; border-radius: 999px;
+    }
+    .va-book-title {
+      font-family: var(--display); font-size: 13.5px; font-weight: 700; line-height: 1.24; margin-bottom: 2px;
+    }
+    .va-book-author { font-size: 12px; color: var(--muted); }
+
+    /* Soft Modern Typographic Fallback Cover */
+    .va-fallback {
+      width: 100%; height: 100%;
+      background: linear-gradient(160deg, #F3DCE4 0%, #E7C1CE 100%);
+      padding: 13% 11%; display: flex; flex-direction: column; justify-content: space-between;
+      color: #3D1C28;
+    }
+    .va-fb-bar { width: 24px; height: 3.5px; border-radius: 99px; background: #B84D6A; margin-bottom: 10px; }
+    .va-fb-title {
+      font-family: var(--display); font-size: clamp(12px, 1.3vw, 16px); font-weight: 700;
+      line-height: 1.18; letter-spacing: -0.02em;
+    }
+    .va-fb-author { font-size: clamp(8.5px, 0.8vw, 10.5px); font-weight: 600; color: #753D50; }
+
+    .va-list { display: flex; flex-direction: column; gap: 10px; }
+    .va-list-row {
+      display: flex; align-items: center; gap: 13px;
+      background: var(--surface); border-radius: 15px; padding: 10px 13px;
+      box-shadow: 0 3px 12px rgba(96, 44, 64, 0.04);
+    }
+    .va-list-thumb { width: 42px; aspect-ratio: 2/3; border-radius: 7px; overflow: hidden; flex-shrink: 0; }
+    .va-list-meta { font-size: 12px; font-weight: 600; color: var(--accent-dark); flex-shrink: 0; }
+
+    /* Floating Frosted Dock (Mobile) */
+    .va-dock-wrap { display: none; }
+
+    .is-mobile .va-sidebar { display: none; }
+    .is-mobile .va-main { padding: 8px 18px 24px; max-width: 100%; }
+    .is-mobile .va-top { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 20px; }
+    .is-mobile .va-h1 { font-size: 26px; }
+    .is-mobile .va-search-wrap { width: 100%; }
+    .is-mobile .va-reading-row {
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+      gap: 12px; margin: 0 -18px 22px; padding: 2px 18px 8px; scrollbar-width: none;
+    }
+    .is-mobile .va-reading-row::-webkit-scrollbar { display: none; }
+    .is-mobile .va-reading-card { flex: 0 0 86%; scroll-snap-align: start; padding: 15px; }
+    .is-mobile .va-rc-cover { width: 74px; }
+    .is-mobile .va-rc-title { font-size: 15.5px; }
+    .is-mobile .va-tiles { gap: 8px; margin-bottom: 22px; }
+    .is-mobile .va-tile { flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; }
+    .is-mobile .va-tile-label { font-size: 12px; }
+    .is-mobile .va-tile-sub { display: none; }
+    .is-mobile .va-tile-num { font-size: 19px; }
+    .is-mobile .va-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px 10px; }
+    .is-mobile .va-grid.recent-rail {
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+      gap: 11px; margin: 0 -18px; padding: 0 18px 6px; scrollbar-width: none;
+    }
+    .is-mobile .va-grid.recent-rail::-webkit-scrollbar { display: none; }
+    .is-mobile .va-grid.recent-rail .va-book { flex: 0 0 112px; scroll-snap-align: start; }
+    .is-mobile .va-book-title { font-size: 12px; }
+    .is-mobile .va-book-author { font-size: 10.5px; }
+    .is-mobile .va-fb-title { font-size: 11.5px; }
+    .is-mobile .va-fb-author { font-size: 8px; }
+    .is-mobile .va-dock-wrap {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 60;
+      pointer-events: none;
+    }
+    body.stage-mobile .va-dock-wrap { position: absolute; bottom: 14px; }
+    .va-dock {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 4px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(192, 79, 109, 0.14);
+      padding: 5px; border-radius: 999px;
+      box-shadow: 0 10px 30px rgba(60, 24, 38, 0.14);
+    }
+    .va-dock-btn {
+      display: flex; align-items: center; gap: 6px;
+      padding: 9px 14px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 600; color: var(--muted);
+    }
+    .va-dock-btn.active { background: var(--soft); color: var(--accent-dark); }
+    .va-dock-btn span { display: none; }
+    .va-dock-btn.active span { display: inline; }
+    .va-dock-plus {
+      pointer-events: auto;
+      width: 48px; height: 48px; border-radius: 999px;
+      background: var(--accent); color: #FFF;
+      display: grid; place-items: center;
+      box-shadow: 0 10px 24px rgba(192, 79, 109, 0.36);
+    }
+
+    /* =====================================================================
+       VARIANT B: GALERIA IMERSIVA
+       Inspiração Spotify / Fable / Literal moderno.
+       Fundo branco super limpo + palco blush suave destacando a leitura atual,
+       contraste contemporâneo (tinta grafite + rosa queimado vibrante),
+       faixas horizontais no celular e galeria de capas de alto impacto.
+       ===================================================================== */
+    .vb {
+      --bg: #FFFFFF;
+      --stage: #F9EEF2;
+      --chip: #F6EEF1;
+      --border: #EFE4E8;
+      --ink: #191316;
+      --muted: #6F5F66;
+      --accent: #C74669;
+      --accent-soft: #FBE9EF;
+      --display: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      --body: 'Inter', -apple-system, sans-serif;
+
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--body);
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    .vb-shell { display: flex; flex: 1; min-height: 100vh; }
+    body.stage-mobile .vb-shell { display: flex; flex-direction: column; min-height: 0; }
+
+    .vb-sidebar {
+      width: 228px; flex-shrink: 0;
+      background: #FDF8FA; border-right: 1px solid var(--border);
+      padding: 24px 14px; display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh;
+    }
+    .vb-brand {
+      padding: 4px 10px 22px;
+      font-family: var(--display); font-weight: 800; font-size: 17px; letter-spacing: -0.03em;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .vb-brand-pill {
+      width: 10px; height: 10px; border-radius: 99px; background: var(--accent);
+    }
+    .vb-nav { display: flex; flex-direction: column; gap: 3px; }
+    .vb-nav-btn {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 10px;
+      font-size: 14px; font-weight: 600; color: var(--muted); text-align: left;
+    }
+    .vb-nav-btn.active { background: var(--ink); color: #FFF; }
+    .vb-side-add {
+      margin-top: auto;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      background: var(--accent); color: #FFF;
+      padding: 12px 14px; border-radius: 999px;
+      font-family: var(--display); font-size: 13.5px; font-weight: 700;
+    }
+
+    .vb-main {
+      flex: 1; min-width: 0;
+      padding: 28px 36px 52px;
+      max-width: 1120px;
+    }
+    .vb-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; margin-bottom: 20px;
+    }
+    .vb-h1 {
+      font-family: var(--display); font-size: 27px; font-weight: 800; letter-spacing: -0.035em;
+    }
+    .vb-search-wrap { position: relative; width: 320px; }
+    .vb-search-wrap svg {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); pointer-events: none;
+    }
+    .vb-search {
+      width: 100%; padding: 10px 14px 10px 40px;
+      background: var(--chip); border: 1.5px solid transparent;
+      border-radius: 999px; font-size: 14px; outline: none;
+    }
+    .vb-search:focus { border-color: var(--accent); background: #FFF; }
+
+    /* Immersive Reading Stage */
+    .vb-hero-row {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+      margin-bottom: 22px;
+    }
+    .vb-hero-card {
+      background: var(--stage);
+      border-radius: 22px;
+      padding: 20px;
+      display: flex; gap: 18px; align-items: center;
+      position: relative; overflow: hidden;
+    }
+    .vb-hero-card.alt { background: #F5EDF1; }
+    .vb-hero-cover {
+      width: 98px; aspect-ratio: 2/3; border-radius: 10px; overflow: hidden; flex-shrink: 0;
+      box-shadow: 0 14px 30px rgba(34, 14, 22, 0.22);
+    }
+    .vb-hero-body { flex: 1; min-width: 0; }
+    .vb-hero-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #FFFFFF; color: var(--accent);
+      font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .vb-hero-title {
+      font-family: var(--display); font-size: 18px; font-weight: 800;
+      letter-spacing: -0.025em; line-height: 1.2; margin-bottom: 3px;
+    }
+    .vb-hero-author { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+    .vb-bar {
+      height: 6px; border-radius: 99px; background: rgba(199, 70, 105, 0.16);
+      overflow: hidden; margin-bottom: 6px;
+    }
+    .vb-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width 240ms ease; }
+    .vb-bar-meta { font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 13px; }
+    .vb-hero-btns { display: flex; gap: 8px; }
+    .vb-btn-dark {
+      background: var(--ink); color: #FFF;
+      padding: 9px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    }
+    .vb-btn-dark:hover { background: var(--accent); }
+    .vb-btn-white {
+      background: #FFFFFF; color: var(--ink);
+      padding: 9px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    }
+
+    /* Pill Strip */
+    .vb-pills {
+      display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+      margin-bottom: 26px; padding-bottom: 2px;
+    }
+    .vb-pills::-webkit-scrollbar { display: none; }
+    .vb-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: var(--chip); color: var(--ink);
+      padding: 9px 15px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; white-space: nowrap;
+    }
+    .vb-pill.active { background: var(--ink); color: #FFF; }
+    .vb-pill em {
+      font-style: normal; font-size: 11.5px; font-weight: 700;
+      color: var(--accent); background: #FFFFFF;
+      padding: 1px 7px; border-radius: 999px;
+    }
+    .vb-pill.active em { background: rgba(255,255,255,0.18); color: #FFF; }
+
+    .vb-sec-head {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
+    }
+    .vb-sec-title { font-family: var(--display); font-size: 18px; font-weight: 800; letter-spacing: -0.025em; }
+    .vb-sec-link { font-size: 13px; font-weight: 700; color: var(--accent); }
+
+    .vb-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px 15px;
+    }
+    .vb-card { text-align: left; }
+    .vb-cover {
+      width: 100%; aspect-ratio: 2/3; border-radius: 12px; overflow: hidden;
+      position: relative; margin-bottom: 8px;
+      box-shadow: 0 10px 24px rgba(25, 19, 22, 0.14);
+      background: var(--stage);
+      transition: transform 160ms ease;
+    }
+    .vb-card:hover .vb-cover { transform: translateY(-3px); }
+    .vb-cover-badge {
+      position: absolute; top: 8px; right: 8px;
+      background: rgba(25, 19, 22, 0.8); backdrop-filter: blur(8px);
+      color: #FFD5E1; font-size: 10.5px; font-weight: 700;
+      padding: 3px 7px; border-radius: 999px;
+    }
+    .vb-cover-prog {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,0.5);
+    }
+    .vb-cover-prog > span { display: block; height: 100%; background: var(--accent); }
+    .vb-card-title { font-family: var(--display); font-size: 13.5px; font-weight: 700; line-height: 1.24; margin-bottom: 2px; }
+    .vb-card-author { font-size: 12px; color: var(--muted); }
+
+    /* Bold Modern Typographic Fallback Cover */
+    .vb-fallback {
+      width: 100%; height: 100%;
+      background: linear-gradient(150deg, #B94867 0%, #8E304B 100%);
+      color: #FFF; padding: 13% 11% 11% 16%;
+      display: flex; flex-direction: column; justify-content: space-between;
+      position: relative;
+    }
+    .vb-fallback::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8%;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .vb-fallback.soft {
+      background: linear-gradient(150deg, #E5B2C1 0%, #CF8A9F 100%);
+      color: #2B111A;
+    }
+    .vb-fallback.soft::before { background: rgba(43, 17, 26, 0.10); }
+    .vb-fb-title {
+      font-family: var(--display); font-size: clamp(12px, 1.35vw, 17px); font-weight: 800;
+      line-height: 1.14; letter-spacing: -0.025em;
+    }
+    .vb-fb-author { font-size: clamp(8.5px, 0.8vw, 10.5px); font-weight: 600; opacity: 0.86; }
+
+    .vb-list { display: flex; flex-direction: column; gap: 10px; }
+    .vb-list-row {
+      display: flex; align-items: center; gap: 13px;
+      padding: 10px 12px; border-radius: 14px; background: #FDF9FA;
+      border: 1px solid var(--border);
+    }
+    .vb-list-thumb { width: 42px; aspect-ratio: 2/3; border-radius: 7px; overflow: hidden; flex-shrink: 0; }
+
+    .vb-tabbar { display: none; }
+
+    .is-mobile .vb-sidebar { display: none; }
+    .is-mobile .vb-main { padding: 8px 16px 24px; max-width: 100%; }
+    .is-mobile .vb-head { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 18px; }
+    .is-mobile .vb-h1 { font-size: 26px; }
+    .is-mobile .vb-search-wrap { width: 100%; }
+    .is-mobile .vb-hero-row {
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+      gap: 12px; margin: 0 -16px 18px; padding: 0 16px 4px; scrollbar-width: none;
+    }
+    .is-mobile .vb-hero-row::-webkit-scrollbar { display: none; }
+    .is-mobile .vb-hero-card { flex: 0 0 88%; scroll-snap-align: start; padding: 16px; gap: 14px; }
+    .is-mobile .vb-hero-cover { width: 82px; }
+    .is-mobile .vb-hero-title { font-size: 16px; }
+    .is-mobile .vb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px 10px; }
+    .is-mobile .vb-grid.recent-rail {
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+      gap: 11px; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none;
+    }
+    .is-mobile .vb-grid.recent-rail::-webkit-scrollbar { display: none; }
+    .is-mobile .vb-grid.recent-rail .vb-card { flex: 0 0 118px; scroll-snap-align: start; }
+    .is-mobile .vb-card-title { font-size: 12px; }
+    .is-mobile .vb-card-author { font-size: 10.5px; }
+    .is-mobile .vb-fb-title { font-size: 11.5px; }
+    .is-mobile .vb-fb-author { font-size: 8px; }
+    .is-mobile .vb-tabbar {
+      display: flex; align-items: center; justify-content: space-around;
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+      background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border); padding: 8px 10px 18px;
+    }
+    body.stage-mobile .vb-tabbar { position: absolute; }
+    .vb-tab-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 10.5px; font-weight: 600; color: var(--muted); padding: 4px 10px;
+    }
+    .vb-tab-btn.active { color: var(--accent); }
+    .vb-tab-plus {
+      width: 44px; height: 44px; border-radius: 15px;
+      background: var(--ink); color: #FFF;
+      display: grid; place-items: center;
+      box-shadow: 0 6px 16px rgba(25, 19, 22, 0.24);
+    }
+
+    /* =====================================================================
+       VARIANT C: BLUSH BENTO
+       Inspiração Amie / Arc / Material You delicado.
+       Branco puro com blocos modulares em blush suave (sem bordas duras nem sombras pesadas),
+       anel circular de progresso, pílula ativa moderna na barra inferior.
+       ===================================================================== */
+    .vc {
+      --bg: #FFFFFF;
+      --blush: #FAF1F4;
+      --blush-2: #F3E2E8;
+      --blush-3: #EAD0D9;
+      --ink: #231A1E;
+      --muted: #7C6870;
+      --accent: #B24E6A;
+      --accent-deep: #913852;
+      --display: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      --body: 'Inter', -apple-system, sans-serif;
+
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--body);
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    .vc-shell { display: flex; flex: 1; min-height: 100vh; }
+    body.stage-mobile .vc-shell { display: flex; flex-direction: column; min-height: 0; }
+
+    .vc-sidebar {
+      width: 236px; flex-shrink: 0;
+      background: var(--blush);
+      padding: 24px 16px; display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh;
+    }
+    .vc-brand {
+      font-family: var(--display); font-size: 17px; font-weight: 700; letter-spacing: -0.02em;
+      padding: 6px 12px 24px; color: var(--ink);
+    }
+    .vc-nav { display: flex; flex-direction: column; gap: 4px; }
+    .vc-nav-btn {
+      display: flex; align-items: center; gap: 11px;
+      padding: 11px 14px; border-radius: 14px;
+      font-size: 14px; font-weight: 600; color: var(--muted); text-align: left;
+    }
+    .vc-nav-btn:hover { background: rgba(255,255,255,0.6); color: var(--ink); }
+    .vc-nav-btn.active { background: #FFFFFF; color: var(--accent-deep); }
+    .vc-side-add {
+      margin-top: auto;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      background: var(--accent); color: #FFF;
+      padding: 12px 16px; border-radius: 16px;
+      font-family: var(--display); font-size: 14px; font-weight: 600;
+    }
+
+    .vc-main {
+      flex: 1; min-width: 0;
+      padding: 30px 38px 52px;
+      max-width: 1080px;
+    }
+    .vc-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; margin-bottom: 22px;
+    }
+    .vc-h1 {
+      font-family: var(--display); font-size: 27px; font-weight: 700; letter-spacing: -0.03em;
+    }
+    .vc-search-wrap { position: relative; width: 290px; }
+    .vc-search-wrap svg {
+      position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); pointer-events: none;
+    }
+    .vc-search {
+      width: 100%; padding: 11px 14px 11px 38px;
+      background: var(--blush); border: 1.5px solid transparent;
+      border-radius: 16px; font-size: 14px; outline: none;
+    }
+    .vc-search:focus { border-color: var(--accent); background: #FFF; }
+
+    /* Bento Reading Module */
+    .vc-reading-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
+      margin-bottom: 16px;
+    }
+    .vc-bento-read {
+      background: var(--blush);
+      border-radius: 24px;
+      padding: 18px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .vc-br-top { display: flex; gap: 14px; align-items: center; }
+    .vc-br-cover {
+      width: 78px; aspect-ratio: 2/3; border-radius: 12px; overflow: hidden; flex-shrink: 0;
+      box-shadow: 0 8px 18px rgba(72, 32, 46, 0.14);
+    }
+    .vc-br-info { flex: 1; min-width: 0; }
+    .vc-br-title {
+      font-family: var(--display); font-size: 16.5px; font-weight: 700;
+      letter-spacing: -0.02em; line-height: 1.24; margin-bottom: 3px;
+    }
+    .vc-br-author { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+    .vc-ring-row {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .vc-ring {
+      width: 36px; height: 36px; flex-shrink: 0; position: relative;
+      display: grid; place-items: center;
+    }
+    .vc-ring svg { transform: rotate(-90deg); }
+    .vc-ring-val {
+      font-size: 10px; font-weight: 700; color: var(--accent-deep);
+      position: absolute;
+    }
+    .vc-ring-meta { font-size: 12.5px; color: var(--muted); line-height: 1.3; }
+    .vc-ring-meta strong { display: block; color: var(--ink); font-weight: 600; }
+    .vc-br-actions { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; }
+    .vc-btn-w {
+      background: #FFFFFF; color: var(--accent-deep);
+      padding: 10px 12px; border-radius: 14px; font-size: 13px; font-weight: 600;
+      text-align: center;
+    }
+    .vc-btn-w:hover { background: var(--accent); color: #FFF; }
+    .vc-btn-soft {
+      background: rgba(255, 255, 255, 0.56); color: var(--ink);
+      padding: 10px 12px; border-radius: 14px; font-size: 13px; font-weight: 600;
+      text-align: center;
+    }
+    .vc-btn-soft:hover { background: #FFFFFF; }
+
+    /* Bento Shortcuts */
+    .vc-bento-shortcuts {
+      display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 10px;
+      margin-bottom: 28px;
+    }
+    .vc-bento-tile {
+      background: var(--blush); border-radius: 20px; padding: 15px 16px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      min-height: 82px; text-align: left;
+      transition: background 140ms ease;
+    }
+    .vc-bento-tile:hover { background: var(--blush-2); }
+    .vc-bento-tile.accent-tile { background: var(--blush-2); }
+    .vc-bt-num {
+      font-family: var(--display); font-size: 23px; font-weight: 700; color: var(--accent-deep);
+      line-height: 1;
+    }
+    .vc-bt-label { font-size: 13px; font-weight: 600; color: var(--ink); margin-top: 8px; }
+
+    .vc-sec-head {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
+    }
+    .vc-sec-title { font-family: var(--display); font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .vc-sec-link { font-size: 13px; font-weight: 600; color: var(--accent); }
+
+    /* Bento Library Controls & Grid */
+    .vc-filter-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 18px;
+    }
+    .vc-seg {
+      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+    }
+    .vc-seg::-webkit-scrollbar { display: none; }
+    .vc-seg-btn {
+      padding: 8px 14px; border-radius: 14px; font-size: 13px; font-weight: 600;
+      background: var(--blush); color: var(--muted); white-space: nowrap;
+    }
+    .vc-seg-btn.active { background: var(--accent); color: #FFF; }
+    .vc-view-btn {
+      width: 36px; height: 34px; border-radius: 12px; background: var(--blush);
+      display: grid; place-items: center; color: var(--accent-deep); flex-shrink: 0;
+    }
+
+    .vc-grid {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px 16px;
+    }
+    .vc-card { text-align: left; }
+    .vc-cover {
+      width: 100%; aspect-ratio: 2/3; border-radius: 14px; overflow: hidden;
+      position: relative; margin-bottom: 8px;
+      background: var(--blush);
+      box-shadow: 0 6px 16px rgba(72, 32, 46, 0.09);
+      transition: transform 160ms ease;
+    }
+    .vc-card:hover .vc-cover { transform: translateY(-2px); }
+    .vc-cover-prog {
+      position: absolute; left: 8px; right: 8px; bottom: 8px; height: 4px;
+      border-radius: 99px; background: rgba(255,255,255,0.75); overflow: hidden;
+    }
+    .vc-cover-prog > span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+    .vc-card-title { font-family: var(--display); font-size: 13.5px; font-weight: 700; line-height: 1.24; margin-bottom: 2px; }
+    .vc-card-author { font-size: 12px; color: var(--muted); }
+    .vc-card-meta { font-size: 11.5px; font-weight: 600; color: var(--accent); margin-top: 2px; }
+
+    /* Bento Clean Blush Typographic Fallback */
+    .vc-fallback {
+      width: 100%; height: 100%;
+      background: #F4E2E8;
+      padding: 10%; display: flex;
+      color: #361C25;
+    }
+    .vc-fb-card {
+      flex: 1; border-radius: 8px; background: rgba(255, 255, 255, 0.45);
+      padding: 13% 11%; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .vc-fb-dot { width: 10px; height: 10px; border-radius: 99px; background: #B8536F; margin-bottom: 8px; }
+    .vc-fb-title {
+      font-family: var(--display); font-size: clamp(11.5px, 1.25vw, 15.5px); font-weight: 700;
+      line-height: 1.18; letter-spacing: -0.02em;
+    }
+    .vc-fb-author { font-size: clamp(8.5px, 0.78vw, 10px); font-weight: 600; color: #744454; }
+
+    .vc-list { display: flex; flex-direction: column; gap: 8px; }
+    .vc-list-row {
+      display: flex; align-items: center; gap: 13px;
+      background: var(--blush); border-radius: 16px; padding: 10px 13px;
+    }
+    .vc-list-thumb { width: 40px; aspect-ratio: 2/3; border-radius: 8px; overflow: hidden; flex-shrink: 0; }
+
+    /* Material You / Modern Pill Tab Bar */
+    .vc-mnav { display: none; }
+
+    .is-mobile .vc-sidebar { display: none; }
+    .is-mobile .vc-main { padding: 8px 18px 24px; max-width: 100%; }
+    .is-mobile .vc-head { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 18px; }
+    .is-mobile .vc-h1 { font-size: 26px; }
+    .is-mobile .vc-search-wrap { width: 100%; }
+    .is-mobile .vc-reading-grid {
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+      gap: 12px; margin: 0 -18px 14px; padding: 0 18px 4px; scrollbar-width: none;
+    }
+    .is-mobile .vc-reading-grid::-webkit-scrollbar { display: none; }
+    .is-mobile .vc-bento-read { flex: 0 0 88%; scroll-snap-align: start; padding: 16px; }
+    .is-mobile .vc-br-cover { width: 72px; }
+    .is-mobile .vc-bento-shortcuts { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 24px; }
+    .is-mobile .vc-bento-tile { padding: 12px; min-height: 74px; border-radius: 18px; }
+    .is-mobile .vc-bt-num { font-size: 20px; }
+    .is-mobile .vc-bt-label { font-size: 11.5px; }
+    .is-mobile .vc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px 10px; }
+    .is-mobile .vc-grid.recent-rail {
+      display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+      gap: 11px; margin: 0 -18px; padding: 0 18px 4px; scrollbar-width: none;
+    }
+    .is-mobile .vc-grid.recent-rail::-webkit-scrollbar { display: none; }
+    .is-mobile .vc-grid.recent-rail .vc-card { flex: 0 0 112px; scroll-snap-align: start; }
+    .is-mobile .vc-card-title { font-size: 12px; }
+    .is-mobile .vc-card-author { font-size: 10.5px; }
+    .is-mobile .vc-fb-title { font-size: 11px; }
+    .is-mobile .vc-fb-author { font-size: 8px; }
+    .is-mobile .vc-mnav {
+      display: flex; align-items: center; justify-content: space-around;
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+      background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(16px);
+      border-top: 1px solid var(--blush-2); padding: 8px 10px 18px;
+    }
+    body.stage-mobile .vc-mnav { position: absolute; }
+    .vc-mnav-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 10.5px; font-weight: 600; color: var(--muted);
+    }
+    .vc-mnav-pill {
+      width: 50px; height: 30px; border-radius: 999px;
+      display: grid; place-items: center; transition: background 150ms ease;
+    }
+    .vc-mnav-btn.active { color: var(--accent-deep); }
+    .vc-mnav-btn.active .vc-mnav-pill { background: var(--blush-2); color: var(--accent-deep); }
+    .vc-mnav-plus {
+      width: 44px; height: 44px; border-radius: 16px;
+      background: var(--accent); color: #FFF;
+      display: grid; place-items: center;
+    }
+
+    .recs-box {
+      background: rgba(192, 79, 109, 0.06);
+      border-radius: 20px; padding: 32px 22px; text-align: center;
+    }
+    .recs-box h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .recs-box p { font-size: 13.5px; opacity: 0.75; line-height: 1.5; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <div id="app-stage"></div>
+
+  <!-- Floating Prototype Switcher -->
+  <nav class="proto-bar" aria-label="Alternador de variantes do protótipo">
+    <span class="proto-badge">Protótipo v3</span>
+    <button class="proto-arrow" id="btn-prev" title="Variante anterior (←)" aria-label="Variante anterior">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <div class="proto-label" id="proto-label"></div>
+    <button class="proto-arrow" id="btn-next" title="Próxima variante (→)" aria-label="Próxima variante">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+    <span class="proto-sep"></span>
+    <div class="proto-vp-group" role="group" aria-label="Tamanho de tela">
+      <button class="proto-vp-btn" data-vp="mobile">Celular</button>
+      <button class="proto-vp-btn" data-vp="desktop">Desktop</button>
+    </div>
+    <span class="proto-sep"></span>
+    <span class="proto-state" id="proto-state"></span>
+  </nav>
+
+  <script>
+    const VARIANTS = [
+      { key: 'A', name: 'Soft Modern' },
+      { key: 'B', name: 'Galeria Imersiva' },
+      { key: 'C', name: 'Blush Bento' },
+    ];
+
+    const state = {
+      variant: 'A',
+      viewport: 'mobile', // mobile-first default!
+      screen: 'inicio',
+      filter: 'todos',
+      shelf: null,
+      viewMode: 'grid',
+      query: '',
+      modal: null,
+      books: [
+        {
+          id: 1, title: 'A Hora da Estrela', author: 'Clarice Lispector',
+          posse: 'No acervo', estado: 'Lendo', currentPage: 64, totalPages: 88, percent: 73,
+          avaliacao: null, prateleiras: ['Favoritos da vida', 'Autoras brasileiras'],
+          cover: 'estrela', recent: true, lastNote: '“Enquanto eu tiver perguntas continuarei a escrever.”'
+        },
+        {
+          id: 2, title: 'Os Sete Maridos de Evelyn Hugo', author: 'Taylor Jenkins Reid',
+          posse: 'No acervo', estado: 'Lendo', currentPage: 142, totalPages: 360, percent: 39,
+          avaliacao: null, prateleiras: ['Para ler no fim de semana'],
+          cover: 'evelyn', recent: true, lastNote: 'Ritmo excelente a partir da metade.'
+        },
+        {
+          id: 3, title: 'Torto Arado', author: 'Itamar Vieira Junior',
+          posse: 'No acervo', estado: 'Lido', percent: 100, avaliacao: 5,
+          prateleiras: ['Favoritos da vida', 'Autoras brasileiras'], cover: null, recent: true
+        },
+        {
+          id: 4, title: 'Pachinko', author: 'Min Jin Lee',
+          posse: 'No acervo', estado: 'Lido', percent: 100, avaliacao: 4.5,
+          prateleiras: ['Favoritos da vida'], cover: 'pachinko', recent: true
+        },
+        {
+          id: 5, title: 'Tudo é Rio', author: 'Carla Madeira',
+          posse: 'Lista de desejos', estado: 'Não iniciado', percent: 0, avaliacao: null,
+          prateleiras: ['Autoras brasileiras'], cover: null, recent: true
+        },
+        {
+          id: 6, title: 'Pessoas Normais', author: 'Sally Rooney',
+          posse: 'No acervo', estado: 'Pausado', percent: 48, avaliacao: null,
+          prateleiras: ['Para ler no fim de semana'], cover: 'normais', recent: false
+        },
+        {
+          id: 7, title: 'Circe', author: 'Madeline Miller',
+          posse: 'No acervo', estado: 'Lido', percent: 100, avaliacao: 5,
+          prateleiras: ['Favoritos da vida'], cover: 'circe', recent: false
+        },
+        {
+          id: 8, title: 'A Biblioteca da Meia-Noite', author: 'Matt Haig',
+          posse: 'Lista de desejos', estado: 'Não iniciado', percent: 0, avaliacao: null,
+          prateleiras: ['Para ler no fim de semana'], cover: 'meianoite', recent: false
+        },
+        {
+          id: 9, title: 'O Ano do Pensamento Mágico', author: 'Joan Didion',
+          posse: 'No acervo', estado: 'Não iniciado', percent: 0, avaliacao: null,
+          prateleiras: [], cover: 'didion', recent: false
+        },
+        {
+          id: 10, title: 'A Cabeça do Santo', author: 'Socorro Acioli',
+          posse: 'Lista de desejos', estado: 'Não iniciado', percent: 0, avaliacao: null,
+          prateleiras: ['Autoras brasileiras'], cover: null, recent: false
+        },
+        {
+          id: 11, title: 'O Nome do Vento', author: 'Patrick Rothfuss',
+          posse: 'No acervo', estado: 'Lido', percent: 100, avaliacao: 4.5,
+          prateleiras: ['Favoritos da vida'], cover: 'vento', recent: false
+        },
+        {
+          id: 12, title: 'Quarto de Despejo', author: 'Carolina Maria de Jesus',
+          posse: 'No acervo', estado: 'Lido', percent: 100, avaliacao: 5,
+          prateleiras: ['Autoras brasileiras', 'Favoritos da vida'], cover: 'despejo', recent: false
+        }
+      ]
+    };
+
+    const PRATELEIRAS = ['Favoritos da vida', 'Autoras brasileiras', 'Para ler no fim de semana'];
+
+    function readVariantFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const v = (params.get('variant') || '').toUpperCase();
+      if (VARIANTS.some(item => item.key === v)) return v;
+      const hashMatch = window.location.hash.match(/variant=([ABC])/i);
+      if (hashMatch) return hashMatch[1].toUpperCase();
+      return 'A';
+    }
+
+    function writeVariantToUrl(key) {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set('variant', key);
+        window.history.replaceState(null, '', url.toString());
+      } catch {
+        window.location.hash = 'variant=' + key;
+      }
+    }
+
+    state.variant = readVariantFromUrl();
+
+    // =========================================================================
+    // CRISP EDITORIAL BOOK COVERS
+    // =========================================================================
+    function renderArtCover(book) {
+      const arts = {
+        estrela: `<svg class="cover-svg" viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="300" fill="#1D2436"/>
+          <rect x="0" y="0" width="8" height="300" fill="#131826"/>
+          <line x1="24" y1="36" x2="176" y2="36" stroke="#D1BA8E" stroke-width="0.9"/>
+          <text x="24" y="60" fill="#D1BA8E" font-family="sans-serif" font-size="9" letter-spacing="2">CLARICE LISPECTOR</text>
+          <text x="24" y="128" fill="#F7F3EB" font-family="Georgia,serif" font-size="29">A hora</text>
+          <text x="24" y="160" fill="#F7F3EB" font-family="Georgia,serif" font-size="29">da estrela</text>
+          <rect x="24" y="196" width="152" height="72" rx="3" fill="#2A344D"/>
+          <circle cx="144" cy="226" r="4" fill="#EBD4A4"/>
+        </svg>`,
+        evelyn: `<svg class="cover-svg" viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="300" fill="#164A3F"/>
+          <rect x="0" y="0" width="8" height="300" fill="#0E342C"/>
+          <rect x="20" y="20" width="160" height="260" fill="none" stroke="#DEC387" stroke-width="1"/>
+          <text x="100" y="76" text-anchor="middle" fill="#DEC387" font-family="sans-serif" font-size="8" letter-spacing="2">OS SETE MARIDOS DE</text>
+          <text x="100" y="114" text-anchor="middle" fill="#FFF9EE" font-family="Georgia,serif" font-size="24">Evelyn Hugo</text>
+          <line x1="76" y1="142" x2="124" y2="142" stroke="#DEC387" stroke-width="0.9"/>
+          <text x="100" y="252" text-anchor="middle" fill="#DEC387" font-family="sans-serif" font-size="8.5" letter-spacing="1.6">TAYLOR JENKINS REID</text>
+        </svg>`,
+        pachinko: `<svg class="cover-svg" viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="300" fill="#BD3B30"/>
+          <rect x="0" y="0" width="8" height="300" fill="#952B22"/>
+          <rect x="20" y="138" width="160" height="140" fill="#F6F0E5"/>
+          <text x="22" y="64" fill="#FCF6ED" font-family="Georgia,serif" font-size="27" letter-spacing="2">PACHINKO</text>
+          <text x="24" y="90" fill="#F4C9BF" font-family="sans-serif" font-size="9.5" letter-spacing="2">MIN JIN LEE</text>
+          <circle cx="100" cy="208" r="34" fill="#BD3B30"/>
+          <circle cx="100" cy="208" r="14" fill="#F6F0E5"/>
+        </svg>`,
+        normais: `<svg class="cover-svg" viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="300" fill="#E6EEF8"/>
+          <rect x="0" y="0" width="200" height="124" fill="#234E96"/>
+          <rect x="0" y="0" width="7" height="300" fill="rgba(0,0,0,0.08)"/>
+          <text x="24" y="54" fill="#FFFFFF" font-family="sans-serif" font-size="21" font-weight="700">Pessoas</text>
+          <text x="24" y="80" fill="#FFFFFF" font-family="sans-serif" font-size="21" font-weight="700">normais</text>
+          <text x="24" y="268" fill="#234E96" font-family="sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4">SALLY ROONEY</text>
+        </svg>`,
+        circe: `<svg class="cover-svg" viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="300" fill="#1B191E"/>
+          <rect x="0" y="0" width="8" height="300" fill="#100F13"/>
+          <circle cx="100" cy="146" r="46" fill="none" stroke="#D5A655" stroke-width="1.2"/>
+          <text x="100" y="154" text-anchor="middle" fill="#F0CB82" font-family="Georgia,serif" font-size="28" letter-spacing="6">CIRCE</text>
+          <text x="100" y="264" text-anchor="middle" fill="#AEA088" font-family="sans-serif" font-size="8.5" letter-spacing="2">MADELINE MILLER</text>
+        </svg>`,
+        meianoite: `<svg class="cover-svg" viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="300" fill="#173C47"/>
+          <rect x="0" y="0" width="8" height="300" fill="#0F2A33"/>
+          <rect x="24" y="28" width="152" height="1" fill="#DCB16B" opacity="0.65"/>
+          <text x="24" y="64" fill="#F4E6CB" font-family="Georgia,serif" font-size="16">A Biblioteca</text>
+          <text x="24" y="88" fill="#EBC178" font-family="Georgia,serif" font-size="21">da Meia-Noite</text>
+          <rect x="24" y="146" width="152" height="90" rx="3" fill="#21505E"/>
+          <rect x="86" y="170" width="28" height="66" fill="#EBC178" opacity="0.34"/>
+          <text x="24" y="268" fill="#A9C6CF" font-family="sans-serif" font-size="9" letter-spacing="2">MATT HAIG</text>
+        </svg>`,
+        didion: `<svg class="cover-svg" viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="300" fill="#F5F0E6"/>
+          <rect x="0" y="0" width="7" height="300" fill="rgba(0,0,0,0.06)"/>
+          <rect x="0" y="196" width="200" height="38" fill="#922933"/>
+          <text x="24" y="66" fill="#231E1D" font-family="Georgia,serif" font-size="19">O ano do</text>
+          <text x="24" y="92" fill="#231E1D" font-family="Georgia,serif" font-size="19" font-style="italic">pensamento</text>
+          <text x="24" y="118" fill="#231E1D" font-family="Georgia,serif" font-size="19" font-style="italic">mágico</text>
+          <text x="24" y="219" fill="#F5F0E6" font-family="sans-serif" font-size="10.5" letter-spacing="2.2" font-weight="600">JOAN DIDION</text>
+        </svg>`,
+        vento: `<svg class="cover-svg" viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="300" fill="#273937"/>
+          <rect x="0" y="0" width="8" height="300" fill="#1B2826"/>
+          <text x="24" y="72" fill="#ECDCC8" font-family="Georgia,serif" font-size="16">O nome do</text>
+          <text x="24" y="104" fill="#DF9F70" font-family="Georgia,serif" font-size="29">Vento</text>
+          <line x1="24" y1="130" x2="108" y2="130" stroke="#DF9F70" stroke-width="1.2"/>
+          <text x="24" y="266" fill="#B1C1BF" font-family="sans-serif" font-size="8.5" letter-spacing="1.8">PATRICK ROTHFUSS</text>
+        </svg>`,
+        despejo: `<svg class="cover-svg" viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg">
+          <rect width="200" height="300" fill="#C97542"/>
+          <rect x="0" y="0" width="8" height="300" fill="#A1582C"/>
+          <rect x="18" y="18" width="164" height="264" fill="none" stroke="#291D16" stroke-width="1.4"/>
+          <text x="32" y="72" fill="#FBF3E7" font-family="Georgia,serif" font-size="22">Quarto de</text>
+          <text x="32" y="99" fill="#FBF3E7" font-family="Georgia,serif" font-size="22">despejo</text>
+          <line x1="32" y1="228" x2="168" y2="228" stroke="#291D16" stroke-width="1"/>
+          <text x="32" y="250" fill="#291D16" font-family="sans-serif" font-size="8" font-weight="700" letter-spacing="1.1">CAROLINA MARIA DE JESUS</text>
+        </svg>`,
+      };
+      return arts[book.cover] || '';
+    }
+
+    function renderCover(book, vKey) {
+      if (book.cover) return renderArtCover(book);
+      if (vKey === 'A') {
+        return `<div class="va-fallback">
+          <div><div class="va-fb-bar"></div><div class="va-fb-title">${escapeHtml(book.title)}</div></div>
+          <div class="va-fb-author">${escapeHtml(book.author)}</div>
+        </div>`;
+      }
+      if (vKey === 'B') {
+        const cls = book.id % 2 === 1 ? ' soft' : '';
+        return `<div class="vb-fallback${cls}">
+          <div class="vb-fb-title">${escapeHtml(book.title)}</div>
+          <div class="vb-fb-author">${escapeHtml(book.author)}</div>
+        </div>`;
+      }
+      return `<div class="vc-fallback">
+        <div class="vc-fb-card">
+          <div><div class="vc-fb-dot"></div><div class="vc-fb-title">${escapeHtml(book.title)}</div></div>
+          <div class="vc-fb-author">${escapeHtml(book.author)}</div>
+        </div>
+      </div>`;
+    }
+
+    function icon(name, stroke = 1.9, size = 19) {
+      const paths = {
+        home: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V19a1.5 1.5 0 001.5 1.5h10A1.5 1.5 0 0018.5 19V9.5"/>',
+        books: '<path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/>',
+        compass: '<circle cx="12" cy="12" r="9"/><polygon points="15.5,8.5 13.5,13.5 8.5,15.5 10.5,10.5"/>',
+        plus: '<path d="M12 5v14M5 12h14"/>',
+        search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+        grid: '<rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/>',
+        list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+      };
+      return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
+    }
+
+    function phoneStatusBar() {
+      return `<div class="phone-status">
+        <span>20:50</span>
+        <div class="phone-pill-notch"></div>
+        <div class="phone-status-icons">
+          <svg width="14" height="11" viewBox="0 0 14 11" fill="currentColor"><rect x="0" y="7" width="2.4" height="4" rx="0.8"/><rect x="3.8" y="5" width="2.4" height="6" rx="0.8"/><rect x="7.6" y="2.5" width="2.4" height="8.5" rx="0.8"/><rect x="11.4" y="0" width="2.4" height="11" rx="0.8"/></svg>
+          <svg width="20" height="11" viewBox="0 0 22 11" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="0.8" y="0.8" width="17.5" height="9.4" rx="2.4"/><rect x="2.6" y="2.6" width="12.5" height="5.8" rx="1.2" fill="currentColor"/><path d="M20 3.6v3.8" stroke-linecap="round"/></svg>
+        </div>
+      </div>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+    function getReadingBooks() { return state.books.filter(b => b.estado === 'Lendo'); }
+    function getFilteredBooks() {
+      const q = state.query.trim().toLowerCase();
+      return state.books.filter(b => {
+        if (state.filter === 'acervo' && b.posse !== 'No acervo') return false;
+        if (state.filter === 'desejos' && b.posse !== 'Lista de desejos') return false;
+        if (state.filter === 'prateleiras') {
+          if (state.shelf && !b.prateleiras.includes(state.shelf)) return false;
+          if (!state.shelf && b.prateleiras.length === 0) return false;
+        }
+        if (q && !(b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q))) return false;
+        return true;
+      });
+    }
+    function getCounts() {
+      return {
+        todos: state.books.length,
+        acervo: state.books.filter(b => b.posse === 'No acervo').length,
+        desejos: state.books.filter(b => b.posse === 'Lista de desejos').length,
+        prateleiras: PRATELEIRAS.length,
+      };
+    }
+    function formatProgress(b) { return b.totalPages ? `Página ${b.currentPage} de ${b.totalPages}` : `${b.percent}%`; }
+    function formatMeta(b) {
+      if (b.estado === 'Lendo') return `Lendo · ${b.percent}%`;
+      if (b.avaliacao) return `★ ${String(b.avaliacao).replace('.', ',')}`;
+      if (b.posse === 'Lista de desejos') return 'Lista de desejos';
+      return b.estado;
+    }
+
+    // =========================================================================
+    // VARIANT A: SOFT MODERN
+    // =========================================================================
+    function VariantA() {
+      const counts = getCounts();
+      const reading = getReadingBooks();
+      const filtered = getFilteredBooks();
+      const recent = state.books.filter(b => b.recent);
+
+      const main = state.screen === 'inicio'
+        ? `
+          <header class="va-top">
+            <h1 class="va-h1">Início</h1>
+            <div class="va-search-wrap">
+              ${icon('search', 1.9, 16)}
+              <input class="va-search" data-action="search" value="${escapeHtml(state.query)}" placeholder="Buscar Livro ou Autor..." />
+            </div>
+          </header>
+
+          ${state.query.trim() ? `
+            <div class="va-sec-row"><h2 class="va-sec-title">Resultados (${filtered.length})</h2></div>
+            <div class="va-grid">${filtered.map(b => renderSoftCard(b)).join('')}</div>
+          ` : `
+            <div class="va-sec-row">
+              <h2 class="va-sec-title">Lendo agora</h2>
+              <span style="font-size:12.5px;color:var(--muted);font-weight:600;">${reading.length} Livros</span>
+            </div>
+            <section class="va-reading-row">
+              ${reading.map(b => `
+                <article class="va-reading-card">
+                  <div class="va-rc-top">
+                    <div class="va-rc-cover">${renderCover(b, 'A')}</div>
+                    <div class="va-rc-info">
+                      <h3 class="va-rc-title line-clamp-2">${escapeHtml(b.title)}</h3>
+                      <div class="va-rc-author line-clamp-1">${escapeHtml(b.author)}</div>
+                      <div class="va-rc-prog-head">
+                        <span>${formatProgress(b)}</span>
+                        <strong>${b.percent}%</strong>
+                      </div>
+                      <div class="va-prog-track"><span style="width:${b.percent}%"></span></div>
+                    </div>
+                  </div>
+                  <div class="va-rc-actions">
+                    <button class="va-btn-primary" data-open-modal="progress" data-book-id="${b.id}">Atualizar progresso</button>
+                    <button class="va-btn-sec" data-open-modal="note" data-book-id="${b.id}">Anotar</button>
+                  </div>
+                </article>
+              `).join('')}
+            </section>
+
+            <section class="va-tiles">
+              <button class="va-tile" data-go-library="acervo">
+                <div><div class="va-tile-label">Acervo</div><div class="va-tile-sub">Livros que possui</div></div>
+                <span class="va-tile-num">${counts.acervo}</span>
+              </button>
+              <button class="va-tile" data-go-library="desejos">
+                <div><div class="va-tile-label">Lista de desejos</div><div class="va-tile-sub">Para adquirir</div></div>
+                <span class="va-tile-num">${counts.desejos}</span>
+              </button>
+              <button class="va-tile" data-go-library="prateleiras">
+                <div><div class="va-tile-label">Prateleiras</div><div class="va-tile-sub">Organização pessoal</div></div>
+                <span class="va-tile-num">${counts.prateleiras}</span>
+              </button>
+            </section>
+
+            <div class="va-sec-row">
+              <h2 class="va-sec-title">Adicionados recentemente</h2>
+              <button class="va-sec-link" data-go-library="todos">Ver tudo</button>
+            </div>
+            <section class="va-grid recent-rail">
+              ${recent.map(b => renderSoftCard(b)).join('')}
+            </section>
+          `}
+        `
+        : state.screen === 'biblioteca'
+        ? `
+          <header class="va-top">
+            <h1 class="va-h1">Biblioteca</h1>
+            <div class="va-search-wrap">
+              ${icon('search', 1.9, 16)}
+              <input class="va-search" data-action="search" value="${escapeHtml(state.query)}" placeholder="Título ou Autor..." />
+            </div>
+          </header>
+
+          <div class="va-bar">
+            <div class="va-chips">
+              <button class="va-chip ${state.filter==='todos'?'active':''}" data-filter="todos">Todos</button>
+              <button class="va-chip ${state.filter==='acervo'?'active':''}" data-filter="acervo">Acervo</button>
+              <button class="va-chip ${state.filter==='desejos'?'active':''}" data-filter="desejos">Lista de desejos</button>
+              <button class="va-chip ${state.filter==='prateleiras'?'active':''}" data-filter="prateleiras">Prateleiras</button>
+            </div>
+            <div class="va-view-pill">
+              <button class="va-view-btn ${state.viewMode==='grid'?'active':''}" data-view="grid" aria-label="Grade">${icon('grid', 1.9, 15)}</button>
+              <button class="va-view-btn ${state.viewMode==='list'?'active':''}" data-view="list" aria-label="Lista">${icon('list', 1.9, 15)}</button>
+            </div>
+          </div>
+
+          ${state.filter === 'prateleiras' ? renderShelfRow('va-chip') : ''}
+
+          ${state.viewMode === 'grid'
+            ? `<div class="va-grid">${filtered.map(b => renderSoftCard(b)).join('')}</div>`
+            : `<div class="va-list">${filtered.map(b => `
+                <div class="va-list-row">
+                  <div class="va-list-thumb">${renderCover(b, 'A')}</div>
+                  <div style="flex:1;min-width:0;">
+                    <div class="va-book-title line-clamp-1">${escapeHtml(b.title)}</div>
+                    <div class="va-book-author line-clamp-1">${escapeHtml(b.author)}</div>
+                  </div>
+                  <div class="va-list-meta">${formatMeta(b)}</div>
+                </div>`).join('')}</div>`
+          }
+        `
+        : renderRecsStub('A');
+
+      return `
+        <div class="va">
+          ${phoneStatusBar()}
+          <div class="va-shell">
+            <aside class="va-sidebar">
+              <div class="va-brand">
+                <span class="va-brand-dot">${icon('books', 2, 16)}</span>
+                <span>Biblioteca</span>
+              </div>
+              <nav class="va-nav">
+                <button class="va-nav-btn ${state.screen==='inicio'?'active':''}" data-screen="inicio">${icon('home', 1.9, 18)} Início</button>
+                <button class="va-nav-btn ${state.screen==='biblioteca'?'active':''}" data-screen="biblioteca">${icon('books', 1.9, 18)} Biblioteca</button>
+                <button class="va-nav-btn ${state.screen==='recomendacoes'?'active':''}" data-screen="recomendacoes">${icon('compass', 1.9, 18)} Recomendações</button>
+              </nav>
+              <button class="va-side-add" data-open-modal="add">${icon('plus', 2.2, 17)} Adicionar Livro</button>
+            </aside>
+            <div class="mobile-scroll-body" style="flex:1;min-width:0;">
+              <main class="va-main">${main}</main>
+            </div>
+          </div>
+          <div class="va-dock-wrap">
+            <nav class="va-dock">
+              <button class="va-dock-btn ${state.screen==='inicio'?'active':''}" data-screen="inicio">${icon('home', 2, 19)}<span>Início</span></button>
+              <button class="va-dock-btn ${state.screen==='biblioteca'?'active':''}" data-screen="biblioteca">${icon('books', 2, 19)}<span>Biblioteca</span></button>
+              <button class="va-dock-btn ${state.screen==='recomendacoes'?'active':''}" data-screen="recomendacoes">${icon('compass', 2, 19)}<span>Recomendações</span></button>
+            </nav>
+            <button class="va-dock-plus" data-open-modal="add" aria-label="Adicionar Livro">${icon('plus', 2.3, 21)}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSoftCard(b) {
+      return `<article class="va-book">
+        <div class="va-book-cover">
+          ${renderCover(b, 'A')}
+          ${b.avaliacao ? `<span class="va-book-star">★ ${String(b.avaliacao).replace('.', ',')}</span>` : ''}
+          ${b.estado === 'Lendo' ? `<div class="va-book-prog"><span style="width:${b.percent}%"></span></div>` : ''}
+        </div>
+        <div class="va-book-title line-clamp-2">${escapeHtml(b.title)}</div>
+        <div class="va-book-author line-clamp-1">${escapeHtml(b.author)}</div>
+      </article>`;
+    }
+
+    // =========================================================================
+    // VARIANT B: GALERIA IMERSIVA
+    // =========================================================================
+    function VariantB() {
+      const counts = getCounts();
+      const reading = getReadingBooks();
+      const filtered = getFilteredBooks();
+      const recent = state.books.filter(b => b.recent);
+
+      const main = state.screen === 'inicio'
+        ? `
+          <header class="vb-head">
+            <h1 class="vb-h1">Início</h1>
+            <div class="vb-search-wrap">
+              ${icon('search', 2, 16)}
+              <input class="vb-search" data-action="search" value="${escapeHtml(state.query)}" placeholder="Buscar na Biblioteca..." />
+            </div>
+          </header>
+
+          ${state.query.trim() ? `
+            <div class="vb-sec-head"><h2 class="vb-sec-title">Resultados (${filtered.length})</h2></div>
+            <div class="vb-grid">${filtered.map(b => renderImmersiveCard(b)).join('')}</div>
+          ` : `
+            <section class="vb-hero-row">
+              ${reading.map((b, i) => `
+                <article class="vb-hero-card ${i > 0 ? 'alt' : ''}">
+                  <div class="vb-hero-cover">${renderCover(b, 'B')}</div>
+                  <div class="vb-hero-body">
+                    <span class="vb-hero-pill">Lendo · ${b.percent}%</span>
+                    <h2 class="vb-hero-title line-clamp-2">${escapeHtml(b.title)}</h2>
+                    <div class="vb-hero-author line-clamp-1">${escapeHtml(b.author)}</div>
+                    <div class="vb-bar"><span style="width:${b.percent}%"></span></div>
+                    <div class="vb-bar-meta">${formatProgress(b)}</div>
+                    <div class="vb-hero-btns">
+                      <button class="vb-btn-dark" data-open-modal="progress" data-book-id="${b.id}">Progresso</button>
+                      <button class="vb-btn-white" data-open-modal="note" data-book-id="${b.id}">Anotar</button>
+                    </div>
+                  </div>
+                </article>
+              `).join('')}
+            </section>
+
+            <section class="vb-pills">
+              <button class="vb-pill" data-go-library="acervo">Acervo <em>${counts.acervo}</em></button>
+              <button class="vb-pill" data-go-library="desejos">Lista de desejos <em>${counts.desejos}</em></button>
+              <button class="vb-pill" data-go-library="prateleiras">Prateleiras <em>${counts.prateleiras}</em></button>
+            </section>
+
+            <div class="vb-sec-head">
+              <h2 class="vb-sec-title">Adicionados recentemente</h2>
+              <button class="vb-sec-link" data-go-library="todos">Abrir Biblioteca</button>
+            </div>
+            <section class="vb-grid recent-rail">
+              ${recent.map(b => renderImmersiveCard(b)).join('')}
+            </section>
+          `}
+        `
+        : state.screen === 'biblioteca'
+        ? `
+          <header class="vb-head">
+            <h1 class="vb-h1">Biblioteca</h1>
+            <div class="vb-search-wrap">
+              ${icon('search', 2, 16)}
+              <input class="vb-search" data-action="search" value="${escapeHtml(state.query)}" placeholder="Título ou Autor..." />
+            </div>
+          </header>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px;">
+            <div class="vb-pills" style="margin-bottom:0;">
+              <button class="vb-pill ${state.filter==='todos'?'active':''}" data-filter="todos">Todos <em>${counts.todos}</em></button>
+              <button class="vb-pill ${state.filter==='acervo'?'active':''}" data-filter="acervo">Acervo <em>${counts.acervo}</em></button>
+              <button class="vb-pill ${state.filter==='desejos'?'active':''}" data-filter="desejos">Lista de desejos <em>${counts.desejos}</em></button>
+              <button class="vb-pill ${state.filter==='prateleiras'?'active':''}" data-filter="prateleiras">Prateleiras</button>
+            </div>
+            <button class="vb-pill" style="padding:8px 10px;flex-shrink:0;" data-view="${state.viewMode==='grid'?'list':'grid'}" aria-label="Alternar visualização">
+              ${state.viewMode === 'grid' ? icon('list', 2, 16) : icon('grid', 2, 16)}
+            </button>
+          </div>
+
+          ${state.filter === 'prateleiras' ? renderShelfRow('vb-pill') : ''}
+
+          ${state.viewMode === 'grid'
+            ? `<div class="vb-grid">${filtered.map(b => renderImmersiveCard(b)).join('')}</div>`
+            : `<div class="vb-list">${filtered.map(b => `
+                <div class="vb-list-row">
+                  <div class="vb-list-thumb">${renderCover(b, 'B')}</div>
+                  <div style="flex:1;min-width:0;">
+                    <div class="vb-card-title line-clamp-1">${escapeHtml(b.title)}</div>
+                    <div class="vb-card-author line-clamp-1">${escapeHtml(b.author)}</div>
+                  </div>
+                  <span style="font-size:12px;font-weight:700;color:var(--accent);">${formatMeta(b)}</span>
+                </div>`).join('')}</div>`
+          }
+        `
+        : renderRecsStub('B');
+
+      return `
+        <div class="vb">
+          ${phoneStatusBar()}
+          <div class="vb-shell">
+            <aside class="vb-sidebar">
+              <div class="vb-brand"><span class="vb-brand-pill"></span><span>Biblioteca</span></div>
+              <nav class="vb-nav">
+                <button class="vb-nav-btn ${state.screen==='inicio'?'active':''}" data-screen="inicio">${icon('home', 2, 18)} Início</button>
+                <button class="vb-nav-btn ${state.screen==='biblioteca'?'active':''}" data-screen="biblioteca">${icon('books', 2, 18)} Biblioteca</button>
+                <button class="vb-nav-btn ${state.screen==='recomendacoes'?'active':''}" data-screen="recomendacoes">${icon('compass', 2, 18)} Recomendações</button>
+              </nav>
+              <button class="vb-side-add" data-open-modal="add">${icon('plus', 2.2, 16)} Adicionar Livro</button>
+            </aside>
+            <div class="mobile-scroll-body" style="flex:1;min-width:0;">
+              <main class="vb-main">${main}</main>
+            </div>
+          </div>
+          <nav class="vb-tabbar">
+            <button class="vb-tab-btn ${state.screen==='inicio'?'active':''}" data-screen="inicio">${icon('home', 2, 20)}<span>Início</span></button>
+            <button class="vb-tab-btn ${state.screen==='biblioteca'?'active':''}" data-screen="biblioteca">${icon('books', 2, 20)}<span>Biblioteca</span></button>
+            <button class="vb-tab-plus" data-open-modal="add" aria-label="Adicionar Livro">${icon('plus', 2.3, 21)}</button>
+            <button class="vb-tab-btn ${state.screen==='recomendacoes'?'active':''}" data-screen="recomendacoes">${icon('compass', 2, 20)}<span>Recomendações</span></button>
+          </nav>
+        </div>
+      `;
+    }
+
+    function renderImmersiveCard(b) {
+      return `<article class="vb-card">
+        <div class="vb-cover">
+          ${renderCover(b, 'B')}
+          ${b.avaliacao ? `<span class="vb-cover-badge">★ ${String(b.avaliacao).replace('.', ',')}</span>` : ''}
+          ${b.estado === 'Lendo' ? `<div class="vb-cover-prog"><span style="width:${b.percent}%"></span></div>` : ''}
+        </div>
+        <div class="vb-card-title line-clamp-2">${escapeHtml(b.title)}</div>
+        <div class="vb-card-author line-clamp-1">${escapeHtml(b.author)}</div>
+      </article>`;
+    }
+
+    // =========================================================================
+    // VARIANT C: BLUSH BENTO
+    // =========================================================================
+    function renderProgressRing(pct) {
+      const r = 14;
+      const c = 2 * Math.PI * r;
+      const offset = c * (1 - pct / 100);
+      return `<div class="vc-ring">
+        <svg width="36" height="36" viewBox="0 0 36 36">
+          <circle cx="18" cy="18" r="${r}" fill="none" stroke="#E8CFD8" stroke-width="3.2"/>
+          <circle cx="18" cy="18" r="${r}" fill="none" stroke="#B24E6A" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"/>
+        </svg>
+        <span class="vc-ring-val">${pct}%</span>
+      </div>`;
+    }
+
+    function VariantC() {
+      const counts = getCounts();
+      const reading = getReadingBooks();
+      const filtered = getFilteredBooks();
+      const recent = state.books.filter(b => b.recent);
+
+      const main = state.screen === 'inicio'
+        ? `
+          <header class="vc-head">
+            <h1 class="vc-h1">Início</h1>
+            <div class="vc-search-wrap">
+              ${icon('search', 1.9, 16)}
+              <input class="vc-search" data-action="search" value="${escapeHtml(state.query)}" placeholder="Buscar Livro ou Autor..." />
+            </div>
+          </header>
+
+          ${state.query.trim() ? `
+            <div class="vc-sec-head"><h2 class="vc-sec-title">Resultados (${filtered.length})</h2></div>
+            <div class="vc-grid">${filtered.map(b => renderBentoCard(b)).join('')}</div>
+          ` : `
+            <div class="vc-sec-head">
+              <h2 class="vc-sec-title">Lendo</h2>
+              <span style="font-size:12.5px;font-weight:600;color:var(--muted);">${reading.length} Livros</span>
+            </div>
+            <section class="vc-reading-grid">
+              ${reading.map(b => `
+                <article class="vc-bento-read">
+                  <div class="vc-br-top">
+                    <div class="vc-br-cover">${renderCover(b, 'C')}</div>
+                    <div class="vc-br-info">
+                      <h3 class="vc-br-title line-clamp-2">${escapeHtml(b.title)}</h3>
+                      <div class="vc-br-author line-clamp-1">${escapeHtml(b.author)}</div>
+                      <div class="vc-ring-row">
+                        ${renderProgressRing(b.percent)}
+                        <div class="vc-ring-meta">
+                          <strong>${formatProgress(b)}</strong>
+                          <span>Progresso de leitura</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="vc-br-actions">
+                    <button class="vc-btn-w" data-open-modal="progress" data-book-id="${b.id}">Atualizar progresso</button>
+                    <button class="vc-btn-soft" data-open-modal="note" data-book-id="${b.id}">Anotar</button>
+                  </div>
+                </article>
+              `).join('')}
+            </section>
+
+            <section class="vc-bento-shortcuts">
+              <button class="vc-bento-tile accent-tile" data-go-library="acervo">
+                <span class="vc-bt-num">${counts.acervo}</span>
+                <span class="vc-bt-label">Acervo</span>
+              </button>
+              <button class="vc-bento-tile" data-go-library="desejos">
+                <span class="vc-bt-num">${counts.desejos}</span>
+                <span class="vc-bt-label">Lista de desejos</span>
+              </button>
+              <button class="vc-bento-tile" data-go-library="prateleiras">
+                <span class="vc-bt-num">${counts.prateleiras}</span>
+                <span class="vc-bt-label">Prateleiras</span>
+              </button>
+            </section>
+
+            <div class="vc-sec-head">
+              <h2 class="vc-sec-title">Adicionados recentemente</h2>
+              <button class="vc-sec-link" data-go-library="todos">Ver Biblioteca</button>
+            </div>
+            <section class="vc-grid recent-rail">
+              ${recent.map(b => renderBentoCard(b)).join('')}
+            </section>
+          `}
+        `
+        : state.screen === 'biblioteca'
+        ? `
+          <header class="vc-head">
+            <h1 class="vc-h1">Biblioteca</h1>
+            <div class="vc-search-wrap">
+              ${icon('search', 1.9, 16)}
+              <input class="vc-search" data-action="search" value="${escapeHtml(state.query)}" placeholder="Título ou Autor..." />
+            </div>
+          </header>
+
+          <div class="vc-filter-row">
+            <div class="vc-seg">
+              <button class="vc-seg-btn ${state.filter==='todos'?'active':''}" data-filter="todos">Todos</button>
+              <button class="vc-seg-btn ${state.filter==='acervo'?'active':''}" data-filter="acervo">Acervo</button>
+              <button class="vc-seg-btn ${state.filter==='desejos'?'active':''}" data-filter="desejos">Lista de desejos</button>
+              <button class="vc-seg-btn ${state.filter==='prateleiras'?'active':''}" data-filter="prateleiras">Prateleiras</button>
+            </div>
+            <button class="vc-view-btn" data-view="${state.viewMode==='grid'?'list':'grid'}" aria-label="Alternar grade ou lista">
+              ${state.viewMode === 'grid' ? icon('list', 1.9, 16) : icon('grid', 1.9, 16)}
+            </button>
+          </div>
+
+          ${state.filter === 'prateleiras' ? renderShelfRow('vc-seg-btn') : ''}
+
+          ${state.viewMode === 'grid'
+            ? `<div class="vc-grid">${filtered.map(b => renderBentoCard(b)).join('')}</div>`
+            : `<div class="vc-list">${filtered.map(b => `
+                <div class="vc-list-row">
+                  <div class="vc-list-thumb">${renderCover(b, 'C')}</div>
+                  <div style="flex:1;min-width:0;">
+                    <div class="vc-card-title line-clamp-1">${escapeHtml(b.title)}</div>
+                    <div class="vc-card-author line-clamp-1">${escapeHtml(b.author)}</div>
+                  </div>
+                  <div class="vc-card-meta">${formatMeta(b)}</div>
+                </div>`).join('')}</div>`
+          }
+        `
+        : renderRecsStub('C');
+
+      return `
+        <div class="vc">
+          ${phoneStatusBar()}
+          <div class="vc-shell">
+            <aside class="vc-sidebar">
+              <div class="vc-brand">Biblioteca</div>
+              <nav class="vc-nav">
+                <button class="vc-nav-btn ${state.screen==='inicio'?'active':''}" data-screen="inicio">${icon('home', 1.9, 18)} Início</button>
+                <button class="vc-nav-btn ${state.screen==='biblioteca'?'active':''}" data-screen="biblioteca">${icon('books', 1.9, 18)} Biblioteca</button>
+                <button class="vc-nav-btn ${state.screen==='recomendacoes'?'active':''}" data-screen="recomendacoes">${icon('compass', 1.9, 18)} Recomendações</button>
+              </nav>
+              <button class="vc-side-add" data-open-modal="add">${icon('plus', 2.2, 17)} Adicionar Livro</button>
+            </aside>
+            <div class="mobile-scroll-body" style="flex:1;min-width:0;">
+              <main class="vc-main">${main}</main>
+            </div>
+          </div>
+          <nav class="vc-mnav">
+            <button class="vc-mnav-btn ${state.screen==='inicio'?'active':''}" data-screen="inicio">
+              <span class="vc-mnav-pill">${icon('home', 2, 19)}</span><span>Início</span>
+            </button>
+            <button class="vc-mnav-btn ${state.screen==='biblioteca'?'active':''}" data-screen="biblioteca">
+              <span class="vc-mnav-pill">${icon('books', 2, 19)}</span><span>Biblioteca</span>
+            </button>
+            <button class="vc-mnav-plus" data-open-modal="add" aria-label="Adicionar Livro">${icon('plus', 2.3, 21)}</button>
+            <button class="vc-mnav-btn ${state.screen==='recomendacoes'?'active':''}" data-screen="recomendacoes">
+              <span class="vc-mnav-pill">${icon('compass', 2, 19)}</span><span>Recomendações</span>
+            </button>
+          </nav>
+        </div>
+      `;
+    }
+
+    function renderBentoCard(b) {
+      return `<article class="vc-card">
+        <div class="vc-cover">
+          ${renderCover(b, 'C')}
+          ${b.estado === 'Lendo' ? `<div class="vc-cover-prog"><span style="width:${b.percent}%"></span></div>` : ''}
+        </div>
+        <div class="vc-card-title line-clamp-2">${escapeHtml(b.title)}</div>
+        <div class="vc-card-author line-clamp-1">${escapeHtml(b.author)}</div>
+        <div class="vc-card-meta">${formatMeta(b)}</div>
+      </article>`;
+    }
+
+    function renderShelfRow(cls) {
+      return `<div style="display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:-6px 0 18px;padding-bottom:2px;">
+        <button class="${cls} ${!state.shelf ? 'active' : ''}" data-shelf="">Todas</button>
+        ${PRATELEIRAS.map(p => `<button class="${cls} ${state.shelf === p ? 'active' : ''}" data-shelf="${escapeHtml(p)}">${escapeHtml(p)}</button>`).join('')}
+      </div>`;
+    }
+
+    function renderRecsStub(vKey) {
+      const btnCls = vKey === 'A' ? 'va-btn-primary' : vKey === 'B' ? 'vb-btn-dark' : 'vc-btn-w';
+      return `<div class="recs-box">
+        <h2>Recomendações</h2>
+        <p>Esta prévia compara a direção visual no <strong>Início</strong> e na <strong>Biblioteca</strong>. O fluxo de Recomendações será desenhado em seu ticket próprio.</p>
+        <button class="${btnCls}" data-screen="biblioteca">Voltar para a Biblioteca</button>
+      </div>`;
+    }
+
+    function renderModal() {
+      if (!state.modal) return '';
+      const book = state.modal.bookId ? state.books.find(b => b.id === state.modal.bookId) : null;
+      if (state.modal.type === 'progress' && book) {
+        return `<div class="modal-backdrop" data-close-modal="1">
+          <div class="modal-card" onclick="event.stopPropagation()">
+            <div class="sheet-handle"></div>
+            <div class="modal-head">
+              <div>
+                <div class="modal-title">Atualizar progresso</div>
+                <div class="modal-sub">${escapeHtml(book.title)} · ${escapeHtml(book.author)}</div>
+              </div>
+              <button class="modal-close" data-close-modal="1" aria-label="Fechar">✕</button>
+            </div>
+            <div class="modal-field">
+              <label class="modal-label">Página atual (de ${book.totalPages || 100})</label>
+              <input class="modal-input" id="input-page" type="number" min="0" max="${book.totalPages || 100}" value="${book.currentPage || Math.round(book.percent)}" />
+              <input class="modal-range" id="input-range" type="range" min="0" max="100" value="${book.percent}" />
+              <div style="font-size:13px;font-weight:600;color:#8E3B53;" id="range-preview">${book.percent}% concluído</div>
+            </div>
+            <div class="modal-actions">
+              <button class="modal-btn-ghost" data-close-modal="1">Cancelar</button>
+              <button class="modal-btn-primary" id="save-progress" data-book-id="${book.id}">Salvar</button>
+            </div>
+          </div>
+        </div>`;
+      }
+      if (state.modal.type === 'note' && book) {
+        return `<div class="modal-backdrop" data-close-modal="1">
+          <div class="modal-card" onclick="event.stopPropagation()">
+            <div class="sheet-handle"></div>
+            <div class="modal-head">
+              <div>
+                <div class="modal-title">Nova Anotação</div>
+                <div class="modal-sub">${escapeHtml(book.title)}</div>
+              </div>
+              <button class="modal-close" data-close-modal="1" aria-label="Fechar">✕</button>
+            </div>
+            <div class="modal-field">
+              <label class="modal-label">Pensamento, citação ou lembrete</label>
+              <textarea class="modal-textarea" id="input-note" rows="4" placeholder="Escreva sua anotação...">${escapeHtml(book.lastNote || '')}</textarea>
+            </div>
+            <div class="modal-actions">
+              <button class="modal-btn-ghost" data-close-modal="1">Cancelar</button>
+              <button class="modal-btn-primary" id="save-note" data-book-id="${book.id}">Salvar</button>
+            </div>
+          </div>
+        </div>`;
+      }
+      return `<div class="modal-backdrop" data-close-modal="1">
+        <div class="modal-card" onclick="event.stopPropagation()">
+          <div class="sheet-handle"></div>
+          <div class="modal-head">
+            <div>
+              <div class="modal-title">Adicionar Livro</div>
+              <div class="modal-sub">Ação global de cadastro</div>
+            </div>
+            <button class="modal-close" data-close-modal="1" aria-label="Fechar">✕</button>
+          </div>
+          <p style="font-size:13.5px;line-height:1.5;color:#66555B;">O fluxo de catalogação será definido no ticket de catalogação. Este botão valida o acesso rápido na barra de navegação.</p>
+          <div class="modal-actions">
+            <button class="modal-btn-primary" data-close-modal="1">Fechar</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function render() {
+      const stage = document.getElementById('app-stage');
+      const isNarrow = window.innerWidth < 768;
+      const mobileActive = state.viewport === 'mobile' || isNarrow;
+
+      document.body.classList.toggle('stage-mobile', state.viewport === 'mobile' && !isNarrow);
+      stage.classList.toggle('is-mobile', mobileActive);
+
+      let html = '';
+      if (state.variant === 'A') html = VariantA();
+      else if (state.variant === 'B') html = VariantB();
+      else html = VariantC();
+
+      stage.innerHTML = html + renderModal();
+
+      const current = VARIANTS.find(v => v.key === state.variant);
+      document.getElementById('proto-label').innerHTML = `<strong>${current.key}</strong> (${current.name})`;
+      const screenLabel = state.screen === 'inicio' ? 'Início' : state.screen === 'biblioteca' ? 'Biblioteca' : 'Recomendações';
+      document.getElementById('proto-state').textContent = `${screenLabel} · ${mobileActive ? 'Celular' : 'Desktop'}`;
+
+      document.querySelectorAll('.proto-vp-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.vp === state.viewport);
+      });
+
+      bindEvents();
+    }
+
+    function bindEvents() {
+      const stage = document.getElementById('app-stage');
+
+      stage.querySelectorAll('[data-screen]').forEach(el => {
+        el.addEventListener('click', () => { state.screen = el.dataset.screen; state.query = ''; render(); });
+      });
+      stage.querySelectorAll('[data-go-library]').forEach(el => {
+        el.addEventListener('click', () => { state.screen = 'biblioteca'; state.filter = el.dataset.goLibrary; state.shelf = null; render(); });
+      });
+      stage.querySelectorAll('[data-filter]').forEach(el => {
+        el.addEventListener('click', () => { state.filter = el.dataset.filter; state.shelf = null; render(); });
+      });
+      stage.querySelectorAll('[data-shelf]').forEach(el => {
+        el.addEventListener('click', () => { state.shelf = el.dataset.shelf || null; render(); });
+      });
+      stage.querySelectorAll('[data-view]').forEach(el => {
+        el.addEventListener('click', () => { state.viewMode = el.dataset.view; render(); });
+      });
+      stage.querySelectorAll('[data-action="search"]').forEach(input => {
+        input.addEventListener('input', e => {
+          const pos = e.target.selectionStart;
+          state.query = e.target.value;
+          render();
+          const fresh = stage.querySelector('[data-action="search"]');
+          if (fresh) { fresh.focus(); fresh.setSelectionRange(pos, pos); }
+        });
+      });
+      stage.querySelectorAll('[data-open-modal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.modal = { type: btn.dataset.openModal, bookId: btn.dataset.bookId ? Number(btn.dataset.bookId) : null };
+          render();
+        });
+      });
+      stage.querySelectorAll('[data-close-modal]').forEach(el => {
+        el.addEventListener('click', () => { state.modal = null; render(); });
+      });
+
+      const pageInput = stage.querySelector('#input-page');
+      const rangeInput = stage.querySelector('#input-range');
+      const preview = stage.querySelector('#range-preview');
+      if (pageInput && rangeInput && state.modal && state.modal.bookId) {
+        const book = state.books.find(b => b.id === state.modal.bookId);
+        const total = book.totalPages || 100;
+        pageInput.addEventListener('input', () => {
+          const p = Math.max(0, Math.min(total, Number(pageInput.value) || 0));
+          const pct = Math.round((p / total) * 100);
+          rangeInput.value = pct;
+          preview.textContent = `${pct}% concluído`;
+        });
+        rangeInput.addEventListener('input', () => {
+          const pct = Number(rangeInput.value);
+          pageInput.value = Math.round((pct / 100) * total);
+          preview.textContent = `${pct}% concluído`;
+        });
+      }
+
+      const saveProgress = stage.querySelector('#save-progress');
+      if (saveProgress) {
+        saveProgress.addEventListener('click', () => {
+          const book = state.books.find(b => b.id === Number(saveProgress.dataset.bookId));
+          const total = book.totalPages || 100;
+          const p = Math.max(0, Math.min(total, Number(pageInput.value) || 0));
+          book.currentPage = p;
+          book.percent = Math.round((p / total) * 100);
+          state.modal = null;
+          render();
+        });
+      }
+
+      const saveNote = stage.querySelector('#save-note');
+      if (saveNote) {
+        saveNote.addEventListener('click', () => {
+          const book = state.books.find(b => b.id === Number(saveNote.dataset.bookId));
+          const txt = stage.querySelector('#input-note').value.trim();
+          if (txt) book.lastNote = txt;
+          state.modal = null;
+          render();
+        });
+      }
+    }
+
+    function cycleVariant(delta) {
+      const idx = VARIANTS.findIndex(v => v.key === state.variant);
+      const next = VARIANTS[(idx + delta + VARIANTS.length) % VARIANTS.length];
+      state.variant = next.key;
+      writeVariantToUrl(next.key);
+      render();
+    }
+
+    document.getElementById('btn-prev').addEventListener('click', () => cycleVariant(-1));
+    document.getElementById('btn-next').addEventListener('click', () => cycleVariant(1));
+    document.querySelectorAll('.proto-vp-btn').forEach(btn => {
+      btn.addEventListener('click', () => { state.viewport = btn.dataset.vp; render(); });
+    });
+
+    document.addEventListener('keydown', e => {
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (document.activeElement && document.activeElement.isContentEditable)) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); cycleVariant(-1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); cycleVariant(1); }
+      if (e.key === 'Escape' && state.modal) { state.modal = null; render(); }
+    });
+
+    window.addEventListener('resize', () => render());
+
+    writeVariantToUrl(state.variant);
+    render();
+  </script>
+</body>
+</html>
