@@ -8,95 +8,71 @@ import type {
 } from '@shared/books';
 import { parseErrorMessage, type ApiResult } from './api';
 
-export async function fetchBootstrap(): Promise<ApiResult<BootstrapResponse>> {
+async function requestJson<T>(
+  url: string,
+  init: RequestInit,
+  fallbackError: string,
+): Promise<ApiResult<T>> {
   try {
-    const res = await fetch('/api/bootstrap', {
-      method: 'GET',
+    const res = await fetch(url, {
       credentials: 'include',
+      ...init,
     });
     if (!res.ok) {
-      const message = await parseErrorMessage(res, 'Não foi possível carregar sua Biblioteca.');
+      const message = await parseErrorMessage(res, fallbackError);
       return { ok: false, message };
     }
-    const data = (await res.json()) as BootstrapResponse;
+    const data = (await res.json()) as T;
     return { ok: true, data };
   } catch {
     return { ok: false, message: 'Não foi possível conectar ao servidor.' };
   }
 }
 
-export async function fetchBook(id: string): Promise<ApiResult<Book>> {
-  try {
-    const res = await fetch(`/api/books/${encodeURIComponent(id)}`, {
-      method: 'GET',
-      credentials: 'include',
-    });
-    if (!res.ok) {
-      const message = await parseErrorMessage(res, 'Não foi possível carregar este Livro.');
-      return { ok: false, message };
-    }
-    const data = (await res.json()) as BookResponse;
-    return { ok: true, data: data.book };
-  } catch {
-    return { ok: false, message: 'Não foi possível conectar ao servidor.' };
-  }
+export async function fetchBootstrap(): Promise<ApiResult<BootstrapResponse>> {
+  return requestJson<BootstrapResponse>(
+    '/api/bootstrap',
+    { method: 'GET' },
+    'Não foi possível carregar sua Biblioteca.',
+  );
 }
 
 export async function createBook(input: CreateBookInput): Promise<ApiResult<Book>> {
-  try {
-    const payload: CreateBookInput = {
-      ...input,
-      id: input.id ?? crypto.randomUUID(),
-    };
-    const res = await fetch('/api/books', {
+  const payload: CreateBookInput = {
+    ...input,
+    id: input.id ?? crypto.randomUUID(),
+  };
+  const result = await requestJson<BookResponse>(
+    '/api/books',
+    {
       method: 'POST',
-      credentials: 'include',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const message = await parseErrorMessage(res, 'Não foi possível salvar o Livro.');
-      return { ok: false, message };
-    }
-    const data = (await res.json()) as BookResponse;
-    return { ok: true, data: data.book };
-  } catch {
-    return { ok: false, message: 'Não foi possível conectar ao servidor.' };
-  }
+    },
+    'Não foi possível salvar o Livro.',
+  );
+  if (!result.ok) return result;
+  return { ok: true, data: result.data.book };
 }
 
 export async function updateBook(id: string, input: UpdateBookInput): Promise<ApiResult<Book>> {
-  try {
-    const res = await fetch(`/api/books/${encodeURIComponent(id)}`, {
+  const result = await requestJson<BookResponse>(
+    `/api/books/${encodeURIComponent(id)}`,
+    {
       method: 'PATCH',
-      credentials: 'include',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(input),
-    });
-    if (!res.ok) {
-      const message = await parseErrorMessage(res, 'Não foi possível atualizar o Livro.');
-      return { ok: false, message };
-    }
-    const data = (await res.json()) as BookResponse;
-    return { ok: true, data: data.book };
-  } catch {
-    return { ok: false, message: 'Não foi possível conectar ao servidor.' };
-  }
+    },
+    'Não foi possível atualizar o Livro.',
+  );
+  if (!result.ok) return result;
+  return { ok: true, data: result.data.book };
 }
 
 export async function deleteBook(id: string): Promise<ApiResult<DeleteBookResponse>> {
-  try {
-    const res = await fetch(`/api/books/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    });
-    if (!res.ok) {
-      const message = await parseErrorMessage(res, 'Não foi possível excluir o Livro.');
-      return { ok: false, message };
-    }
-    const data = (await res.json()) as DeleteBookResponse;
-    return { ok: true, data };
-  } catch {
-    return { ok: false, message: 'Não foi possível conectar ao servidor.' };
-  }
+  return requestJson<DeleteBookResponse>(
+    `/api/books/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+    'Não foi possível excluir o Livro.',
+  );
 }

@@ -1,12 +1,4 @@
-import {
-  ArrowLeft,
-  BookOpen,
-  Check,
-  Headphones,
-  MoreHorizontal,
-  Tablet,
-  Trash2,
-} from 'lucide-react';
+import { ArrowLeft, Check, MoreHorizontal, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -16,9 +8,9 @@ import {
   READING_STATUSES,
   READING_STATUS_LABELS,
   type Book,
-  type BookFormat,
   type OwnershipStatus,
   type ReadingStatus,
+  type UpdateBookInput,
 } from '@shared/books';
 import { BookCover } from '../components/BookCover';
 import {
@@ -28,21 +20,10 @@ import {
   type BookFormState,
 } from '../components/BookMetadataFields';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
-import { deleteBook, fetchBook, updateBook } from '../lib/books-api';
+import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
+import { deleteBook, fetchBootstrap, updateBook } from '../lib/books-api';
 
 type DetailTab = 'resumo' | 'anotacoes' | 'detalhes';
-
-const OWNERSHIP_PILL_STYLE: Record<OwnershipStatus, string> = {
-  no_acervo: 'bg-[var(--acervo-bg)] text-[var(--acervo-fg)] border-[var(--acervo-fg)]/20',
-  lista_de_desejos: 'bg-[var(--desejos-bg)] text-[var(--desejos-fg)] border-[var(--desejos-fg)]/20',
-  nao_possuo: 'bg-[var(--naopossuo-bg)] text-[var(--naopossuo-fg)] border-[var(--naopossuo-fg)]/20',
-};
-
-const FORMAT_ICONS: Record<BookFormat, typeof BookOpen> = {
-  fisico: BookOpen,
-  ebook: Tablet,
-  audiobook: Headphones,
-};
 
 interface BookDetailLocationState {
   statusMessage?: string;
@@ -82,13 +63,19 @@ export function BookDetailPage() {
       }
       setLoading(true);
       setNotFoundError(null);
-      const result = await fetchBook(id);
+      const result = await fetchBootstrap();
       if (!active) return;
-      if (result.ok) {
-        setBook(result.data);
-        setForm(bookToFormState(result.data));
-      } else {
+      if (!result.ok) {
         setNotFoundError(result.message);
+        setLoading(false);
+        return;
+      }
+      const found = result.data.books.find((item) => item.id === id);
+      if (!found) {
+        setNotFoundError('Livro não encontrado.');
+      } else {
+        setBook(found);
+        setForm(bookToFormState(found));
       }
       setLoading(false);
     }
@@ -114,11 +101,14 @@ export function BookDetailPage() {
     };
   }, [menuOpen]);
 
-  async function handleOwnershipChange(nextOwnership: OwnershipStatus) {
-    if (!book || book.ownershipStatus === nextOwnership) return;
+  async function handleQuickStatusChange(
+    patch: Pick<UpdateBookInput, 'ownershipStatus'> | Pick<UpdateBookInput, 'readingStatus'>,
+    successMessage: string,
+  ) {
+    if (!book) return;
     setUpdatingStatus(true);
     setFeedback(null);
-    const result = await updateBook(book.id, { ownershipStatus: nextOwnership });
+    const result = await updateBook(book.id, patch);
     setUpdatingStatus(false);
 
     if (!result.ok) {
@@ -128,34 +118,15 @@ export function BookDetailPage() {
 
     setBook(result.data);
     setForm((prev) =>
-      prev ? { ...prev, ownershipStatus: result.data.ownershipStatus } : bookToFormState(result.data),
+      prev
+        ? {
+            ...prev,
+            ownershipStatus: result.data.ownershipStatus,
+            readingStatus: result.data.readingStatus,
+          }
+        : bookToFormState(result.data),
     );
-    setFeedback({
-      tone: 'success',
-      message: `Situação de posse atualizada para ${OWNERSHIP_STATUS_LABELS[result.data.ownershipStatus]}.`,
-    });
-  }
-
-  async function handleReadingStatusChange(nextReading: ReadingStatus) {
-    if (!book || book.readingStatus === nextReading) return;
-    setUpdatingStatus(true);
-    setFeedback(null);
-    const result = await updateBook(book.id, { readingStatus: nextReading });
-    setUpdatingStatus(false);
-
-    if (!result.ok) {
-      setFeedback({ tone: 'error', message: result.message });
-      return;
-    }
-
-    setBook(result.data);
-    setForm((prev) =>
-      prev ? { ...prev, readingStatus: result.data.readingStatus } : bookToFormState(result.data),
-    );
-    setFeedback({
-      tone: 'success',
-      message: `Estado de leitura atualizado para ${READING_STATUS_LABELS[result.data.readingStatus]}.`,
-    });
+    setFeedback({ tone: 'success', message: successMessage });
   }
 
   async function handleSaveDetails(event: FormEvent<HTMLFormElement>) {
@@ -303,7 +274,6 @@ export function BookDetailPage() {
               authors={book.authors}
               coverUrl={book.coverUrl}
               coverSource={book.coverSource}
-              size="md"
             />
           </div>
 
@@ -328,9 +298,14 @@ export function BookDetailPage() {
                   aria-label="Situação de posse"
                   disabled={updatingStatus}
                   value={book.ownershipStatus}
-                  onChange={(e) =>
-                    void handleOwnershipChange(e.target.value as OwnershipStatus)
-                  }
+                  onChange={(e) => {
+                    const next = e.target.value as OwnershipStatus;
+                    if (next === book.ownershipStatus) return;
+                    void handleQuickStatusChange(
+                      { ownershipStatus: next },
+                      `Situação de posse atualizada para ${OWNERSHIP_STATUS_LABELS[next]}.`,
+                    );
+                  }}
                   className={[
                     'px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors',
                     OWNERSHIP_PILL_STYLE[book.ownershipStatus],
@@ -353,9 +328,14 @@ export function BookDetailPage() {
                   aria-label="Estado de leitura"
                   disabled={updatingStatus}
                   value={book.readingStatus}
-                  onChange={(e) =>
-                    void handleReadingStatusChange(e.target.value as ReadingStatus)
-                  }
+                  onChange={(e) => {
+                    const next = e.target.value as ReadingStatus;
+                    if (next === book.readingStatus) return;
+                    void handleQuickStatusChange(
+                      { readingStatus: next },
+                      `Estado de leitura atualizado para ${READING_STATUS_LABELS[next]}.`,
+                    );
+                  }}
                   className="px-3 py-1.5 rounded-full text-[12.5px] font-semibold border border-[var(--accent)]/25 bg-[var(--soft)] text-[var(--accent-dark)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors"
                 >
                   {READING_STATUSES.map((status) => (

@@ -1,14 +1,23 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
+  date,
   index,
   integer,
   numeric,
   pgTable,
+  smallint,
   text,
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type {
+  BookFormat,
+  CoverSource,
+  OwnershipStatus,
+  ReadingStatus,
+} from '../../../shared/books.js';
 
 export const books = pgTable(
   'books',
@@ -19,11 +28,12 @@ export const books = pgTable(
     isbn: text('isbn'),
     language: text('language'),
     publisher: text('publisher'),
-    publishedYear: integer('published_year'),
+    publishedYear: smallint('published_year'),
     totalPages: integer('total_pages'),
     synopsis: text('synopsis'),
     formats: text('formats')
       .array()
+      .$type<BookFormat[]>()
       .notNull()
       .default(sql`'{}'::text[]`),
     genres: text('genres')
@@ -31,16 +41,22 @@ export const books = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     coverUrl: text('cover_url'),
-    coverSource: text('cover_source').notNull().default('typographic'),
+    coverSource: text('cover_source').$type<CoverSource>().notNull().default('typographic'),
     externalRating: numeric('external_rating', { precision: 3, scale: 2 }),
     externalRatingsCount: integer('external_ratings_count'),
-    ownershipStatus: text('ownership_status').notNull().default('no_acervo'),
-    readingStatus: text('reading_status').notNull().default('nao_iniciado'),
+    ownershipStatus: text('ownership_status')
+      .$type<OwnershipStatus>()
+      .notNull()
+      .default('no_acervo'),
+    readingStatus: text('reading_status')
+      .$type<ReadingStatus>()
+      .notNull()
+      .default('nao_iniciado'),
     currentPage: integer('current_page'),
-    progressPercent: integer('progress_percent').notNull().default(0),
-    startedAt: timestamp('started_at', { withTimezone: true }),
-    finishedAt: timestamp('finished_at', { withTimezone: true }),
-    ratingHalfStars: integer('rating_half_stars'),
+    progressPercent: smallint('progress_percent').notNull().default(0),
+    startedAt: date('started_at', { mode: 'string' }),
+    finishedAt: date('finished_at', { mode: 'string' }),
+    ratingHalfStars: smallint('rating_half_stars'),
     impressionText: text('impression_text'),
     isFavorite: boolean('is_favorite').notNull().default(false),
     abandonmentReason: text('abandonment_reason'),
@@ -48,7 +64,17 @@ export const books = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('books_isbn_idx').on(table.isbn)],
+  (table) => [
+    index('books_isbn_idx').on(table.isbn),
+    check(
+      'books_progress_percent_check',
+      sql`${table.progressPercent} >= 0 AND ${table.progressPercent} <= 100`,
+    ),
+    check(
+      'books_rating_half_stars_check',
+      sql`${table.ratingHalfStars} IS NULL OR (${table.ratingHalfStars} >= 1 AND ${table.ratingHalfStars} <= 10)`,
+    ),
+  ],
 );
 
 export type BookRow = typeof books.$inferSelect;

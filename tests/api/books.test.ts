@@ -303,10 +303,11 @@ describe('API de Livros e bootstrap da Biblioteca', () => {
     const deleted = (await deleteRes.json()) as { deletedId: string };
     expect(deleted.deletedId).toBe(book.id);
 
-    const getAfterDelete = await app.request(`/api/books/${book.id}`, {
+    const deleteAgain = await app.request(`/api/books/${book.id}`, {
+      method: 'DELETE',
       headers: { cookie },
     });
-    expect(getAfterDelete.status).toBe(404);
+    expect(deleteAgain.status).toBe(404);
 
     const bootstrapRes = await app.request('/api/bootstrap', { headers: { cookie } });
     const bootstrap = (await bootstrapRes.json()) as BootstrapResponse;

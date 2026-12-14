@@ -1,18 +1,15 @@
 import crypto from 'node:crypto';
 import { desc, eq } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   bookIdSchema,
   createBookSchema,
   updateBookSchema,
   type Book,
-  type BookFormat,
   type BookResponse,
   type BootstrapResponse,
   type CoverSource,
   type DeleteBookResponse,
-  type OwnershipStatus,
-  type ReadingStatus,
 } from '../../shared/books.js';
 import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
@@ -29,18 +26,18 @@ export function serializeBook(row: BookRow): Book {
     publishedYear: row.publishedYear,
     totalPages: row.totalPages,
     synopsis: row.synopsis,
-    formats: row.formats as BookFormat[],
+    formats: row.formats,
     genres: row.genres,
     coverUrl: row.coverUrl,
-    coverSource: row.coverSource as CoverSource,
+    coverSource: row.coverSource,
     externalRating: row.externalRating !== null ? Number(row.externalRating) : null,
     externalRatingsCount: row.externalRatingsCount,
-    ownershipStatus: row.ownershipStatus as OwnershipStatus,
-    readingStatus: row.readingStatus as ReadingStatus,
+    ownershipStatus: row.ownershipStatus,
+    readingStatus: row.readingStatus,
     currentPage: row.currentPage,
     progressPercent: row.progressPercent,
-    startedAt: row.startedAt ? row.startedAt.toISOString() : null,
-    finishedAt: row.finishedAt ? row.finishedAt.toISOString() : null,
+    startedAt: row.startedAt,
+    finishedAt: row.finishedAt,
     ratingHalfStars: row.ratingHalfStars,
     impressionText: row.impressionText,
     isFavorite: row.isFavorite,
@@ -49,6 +46,17 @@ export function serializeBook(row: BookRow): Book {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+function parseBookIdParam(c: Context<{ Variables: AppVariables }>) {
+  const result = bookIdSchema.safeParse(c.req.param('id'));
+  if (!result.success) {
+    return {
+      ok: false as const,
+      response: c.json({ error: result.error.issues[0]?.message ?? 'ID inválido.' }, 400),
+    };
+  }
+  return { ok: true as const, id: result.data };
 }
 
 export function createBootstrapRoutes(db: AppDatabase) {
@@ -132,27 +140,9 @@ export function createBookRoutes(db: AppDatabase) {
     return c.json(payload, 200);
   });
 
-  routes.get('/:id', async (c) => {
-    const idResult = bookIdSchema.safeParse(c.req.param('id'));
-    if (!idResult.success) {
-      return c.json({ error: idResult.error.issues[0]?.message ?? 'ID inválido.' }, 400);
-    }
-
-    const rows = await db.select().from(books).where(eq(books.id, idResult.data)).limit(1);
-    const row = rows[0];
-    if (!row) {
-      return c.json({ error: 'Livro não encontrado.' }, 404);
-    }
-
-    const payload: BookResponse = { book: serializeBook(row) };
-    return c.json(payload);
-  });
-
   routes.patch('/:id', async (c) => {
-    const idResult = bookIdSchema.safeParse(c.req.param('id'));
-    if (!idResult.success) {
-      return c.json({ error: idResult.error.issues[0]?.message ?? 'ID inválido.' }, 400);
-    }
+    const idParam = parseBookIdParam(c);
+    if (!idParam.ok) return idParam.response;
 
     let rawBody: unknown;
     try {
@@ -172,7 +162,7 @@ export function createBookRoutes(db: AppDatabase) {
     const existingRows = await db
       .select()
       .from(books)
-      .where(eq(books.id, idResult.data))
+      .where(eq(books.id, idParam.id))
       .limit(1);
     const existing = existingRows[0];
     if (!existing) {
@@ -182,7 +172,6 @@ export function createBookRoutes(db: AppDatabase) {
     const data = parsed.data;
     const incomingUpdatedAt = data.updatedAt ? new Date(data.updatedAt) : new Date();
 
-    // Política last-write-wins (LWW) para reconciliação futura de mutações offline
     if (data.updatedAt && incomingUpdatedAt.getTime() < existing.updatedAt.getTime()) {
       const payload: BookResponse = { book: serializeBook(existing) };
       return c.json(payload);
@@ -215,7 +204,7 @@ export function createBookRoutes(db: AppDatabase) {
     const updatedRows = await db
       .update(books)
       .set(updates)
-      .where(eq(books.id, idResult.data))
+      .where(eq(books.id, idParam.id))
       .returning();
 
     const updated = updatedRows[0];
@@ -228,14 +217,12 @@ export function createBookRoutes(db: AppDatabase) {
   });
 
   routes.delete('/:id', async (c) => {
-    const idResult = bookIdSchema.safeParse(c.req.param('id'));
-    if (!idResult.success) {
-      return c.json({ error: idResult.error.issues[0]?.message ?? 'ID inválido.' }, 400);
-    }
+    const idParam = parseBookIdParam(c);
+    if (!idParam.ok) return idParam.response;
 
     const deleted = await db
       .delete(books)
-      .where(eq(books.id, idResult.data))
+      .where(eq(books.id, idParam.id))
       .returning({ id: books.id });
 
     const removed = deleted[0];

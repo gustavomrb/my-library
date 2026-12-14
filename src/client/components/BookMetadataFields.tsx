@@ -1,12 +1,4 @@
-import {
-  BookOpen,
-  ChevronDown,
-  ChevronUp,
-  Headphones,
-  Plus,
-  Tablet,
-  X,
-} from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import {
   BASE_GENRES,
@@ -21,6 +13,7 @@ import {
   type OwnershipStatus,
   type ReadingStatus,
 } from '@shared/books';
+import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 
 export interface BookFormState {
   title: string;
@@ -137,18 +130,6 @@ export function parseBookFormState(
     },
   };
 }
-
-const OWNERSHIP_ACTIVE_STYLE: Record<OwnershipStatus, string> = {
-  no_acervo: 'bg-[var(--acervo-bg)] text-[var(--acervo-fg)] border-[var(--acervo-fg)]/30',
-  lista_de_desejos: 'bg-[var(--desejos-bg)] text-[var(--desejos-fg)] border-[var(--desejos-fg)]/30',
-  nao_possuo: 'bg-[var(--naopossuo-bg)] text-[var(--naopossuo-fg)] border-[var(--naopossuo-fg)]/30',
-};
-
-const FORMAT_ICONS: Record<BookFormat, typeof BookOpen> = {
-  fisico: BookOpen,
-  ebook: Tablet,
-  audiobook: Headphones,
-};
 
 const BASE_GENRES_LOWER = new Set<string>(
   BASE_GENRES.map((genre) => genre.toLocaleLowerCase('pt-BR')),
@@ -316,7 +297,7 @@ export function BookMetadataFields({
                   className={[
                     'px-3.5 py-2 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
                     selected
-                      ? OWNERSHIP_ACTIVE_STYLE[status]
+                      ? OWNERSHIP_PILL_STYLE[status]
                       : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
                   ].join(' ')}
                 >

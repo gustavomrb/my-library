@@ -1,5 +1,5 @@
 {
-  "id": "f0364822-e8c6-4cb8-ac2d-769b54a1896a",
+  "id": "49deffdd-ea4f-417b-b6c2-ea0d0b72e669",
   "prevId": "785b7aad-b4d6-46ec-b77d-27a5fa9cdd78",
   "version": "7",
   "dialect": "postgresql",
@@ -355,7 +355,7 @@
         },
         "published_year": {
           "name": "published_year",
-          "type": "integer",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": false
         },
@@ -432,26 +432,26 @@
         },
         "progress_percent": {
           "name": "progress_percent",
-          "type": "integer",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "started_at": {
           "name": "started_at",
-          "type": "timestamp with time zone",
+          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
         "finished_at": {
           "name": "finished_at",
-          "type": "timestamp with time zone",
+          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
         "rating_half_stars": {
           "name": "rating_half_stars",
-          "type": "integer",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": false
         },
@@ -516,7 +516,16 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "books_progress_percent_check": {
+          "name": "books_progress_percent_check",
+          "value": "\"books\".\"progress_percent\" >= 0 AND \"books\".\"progress_percent\" <= 100"
+        },
+        "books_rating_half_stars_check": {
+          "name": "books_rating_half_stars_check",
+          "value": "\"books\".\"rating_half_stars\" IS NULL OR (\"books\".\"rating_half_stars\" >= 1 AND \"books\".\"rating_half_stars\" <= 10)"
+        }
+      },
       "isRLSEnabled": false
     }
   },

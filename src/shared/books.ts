@@ -88,6 +88,12 @@ function optionalNullableText(maxLength: number, maxMessage: string) {
     });
 }
 
+const titleSchema = z
+  .string()
+  .trim()
+  .min(1, 'Informe o título do Livro.')
+  .max(500, 'O título pode ter no máximo 500 caracteres.');
+
 const authorsSchema = z
   .array(z.string())
   .transform((list) => deduplicateStrings(list))
@@ -152,52 +158,39 @@ const optionalCoverUrlSchema = z
     },
   );
 
+const optionalBookMetadataShape = {
+  isbn: optionalNullableText(32, 'O ISBN pode ter no máximo 32 caracteres.'),
+  language: optionalNullableText(60, 'O idioma pode ter no máximo 60 caracteres.'),
+  publisher: optionalNullableText(200, 'A editora pode ter no máximo 200 caracteres.'),
+  publishedYear: optionalYearSchema,
+  totalPages: optionalTotalPagesSchema,
+  synopsis: optionalNullableText(10000, 'A sinopse pode ter no máximo 10.000 caracteres.'),
+  coverUrl: optionalCoverUrlSchema,
+  coverSource: z.enum(COVER_SOURCES).optional(),
+  updatedAt: z.iso.datetime({ offset: true }).optional(),
+};
+
 export const bookIdSchema = z.uuid('Identificador de Livro inválido.');
 
 export const createBookSchema = z.object({
   id: bookIdSchema.optional(),
-  title: z
-    .string()
-    .trim()
-    .min(1, 'Informe o título do Livro.')
-    .max(500, 'O título pode ter no máximo 500 caracteres.'),
+  title: titleSchema,
   authors: authorsSchema,
   ownershipStatus: z.enum(OWNERSHIP_STATUSES).optional().default('no_acervo'),
   readingStatus: z.enum(READING_STATUSES).optional().default('nao_iniciado'),
   formats: formatsSchema.optional().default([]),
   genres: genresSchema.optional().default([]),
-  isbn: optionalNullableText(32, 'O ISBN pode ter no máximo 32 caracteres.'),
-  language: optionalNullableText(60, 'O idioma pode ter no máximo 60 caracteres.'),
-  publisher: optionalNullableText(200, 'A editora pode ter no máximo 200 caracteres.'),
-  publishedYear: optionalYearSchema,
-  totalPages: optionalTotalPagesSchema,
-  synopsis: optionalNullableText(10000, 'A sinopse pode ter no máximo 10.000 caracteres.'),
-  coverUrl: optionalCoverUrlSchema,
-  coverSource: z.enum(COVER_SOURCES).optional(),
-  updatedAt: z.iso.datetime({ offset: true }).optional(),
+  ...optionalBookMetadataShape,
 });
 
 export const updateBookSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(1, 'Informe o título do Livro.')
-    .max(500, 'O título pode ter no máximo 500 caracteres.')
-    .optional(),
+  title: titleSchema.optional(),
   authors: authorsSchema.optional(),
   ownershipStatus: z.enum(OWNERSHIP_STATUSES).optional(),
   readingStatus: z.enum(READING_STATUSES).optional(),
   formats: formatsSchema.optional(),
   genres: genresSchema.optional(),
-  isbn: optionalNullableText(32, 'O ISBN pode ter no máximo 32 caracteres.'),
-  language: optionalNullableText(60, 'O idioma pode ter no máximo 60 caracteres.'),
-  publisher: optionalNullableText(200, 'A editora pode ter no máximo 200 caracteres.'),
-  publishedYear: optionalYearSchema,
-  totalPages: optionalTotalPagesSchema,
-  synopsis: optionalNullableText(10000, 'A sinopse pode ter no máximo 10.000 caracteres.'),
-  coverUrl: optionalCoverUrlSchema,
-  coverSource: z.enum(COVER_SOURCES).optional(),
-  updatedAt: z.iso.datetime({ offset: true }).optional(),
+  ...optionalBookMetadataShape,
 });
 
 export type CreateBookInput = z.input<typeof createBookSchema>;

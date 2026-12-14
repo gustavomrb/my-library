@@ -5,7 +5,7 @@ CREATE TABLE "books" (
 	"isbn" text,
 	"language" text,
 	"publisher" text,
-	"published_year" integer,
+	"published_year" smallint,
 	"total_pages" integer,
 	"synopsis" text,
 	"formats" text[] DEFAULT '{}'::text[] NOT NULL,
@@ -17,16 +17,18 @@ CREATE TABLE "books" (
 	"ownership_status" text DEFAULT 'no_acervo' NOT NULL,
 	"reading_status" text DEFAULT 'nao_iniciado' NOT NULL,
 	"current_page" integer,
-	"progress_percent" integer DEFAULT 0 NOT NULL,
-	"started_at" timestamp with time zone,
-	"finished_at" timestamp with time zone,
-	"rating_half_stars" integer,
+	"progress_percent" smallint DEFAULT 0 NOT NULL,
+	"started_at" date,
+	"finished_at" date,
+	"rating_half_stars" smallint,
 	"impression_text" text,
 	"is_favorite" boolean DEFAULT false NOT NULL,
 	"abandonment_reason" text,
 	"abandonment_note" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "books_progress_percent_check" CHECK ("books"."progress_percent" >= 0 AND "books"."progress_percent" <= 100),
+	CONSTRAINT "books_rating_half_stars_check" CHECK ("books"."rating_half_stars" IS NULL OR ("books"."rating_half_stars" >= 1 AND "books"."rating_half_stars" <= 10))
 );
 --> statement-breakpoint
 CREATE INDEX "books_isbn_idx" ON "books" USING btree ("isbn");
