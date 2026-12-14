@@ -7,15 +7,14 @@ import { migrate as migrateNeon } from 'drizzle-orm/neon-http/migrator';
 import { drizzle as drizzleNodePg } from 'drizzle-orm/node-postgres';
 import { migrate as migrateNodePg } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
+import { isNeonUrl } from './client.js';
 import * as schema from './schema/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const MIGRATIONS_FOLDER = path.resolve(__dirname, '../../../drizzle');
 
 export async function runMigrations(databaseUrl: string): Promise<void> {
-  const isNeon = databaseUrl.includes('neon.tech');
-
-  if (isNeon) {
+  if (isNeonUrl(databaseUrl)) {
     const sql = neon(databaseUrl);
     const db = drizzleNeon(sql, { schema });
     await migrateNeon(db, { migrationsFolder: MIGRATIONS_FOLDER });

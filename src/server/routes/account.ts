@@ -8,23 +8,6 @@ import { user } from '../db/schema/index.js';
 export function createAccountRoutes(db: AppDatabase) {
   const routes = new Hono<{ Variables: AppVariables }>();
 
-  routes.get('/profile', async (c) => {
-    const authUser = c.get('user');
-    const rows = await db
-      .select({ id: user.id, name: user.name, email: user.email })
-      .from(user)
-      .where(eq(user.id, authUser.id))
-      .limit(1);
-
-    const current = rows[0];
-    if (!current) {
-      return c.json({ error: 'Conta não encontrada.' }, 404);
-    }
-
-    const payload: AccountProfileResponse = { user: current };
-    return c.json(payload);
-  });
-
   routes.patch('/profile', async (c) => {
     let rawBody: unknown;
     try {

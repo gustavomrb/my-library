@@ -1,12 +1,7 @@
-import { PGlite } from '@electric-sql/pglite';
 import { serve } from '@hono/node-server';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import { createApp } from '../../src/server/app.js';
 import { seedUser } from '../../src/server/cli/seed-user.js';
-import type { AppDatabase } from '../../src/server/db/client.js';
-import { MIGRATIONS_FOLDER } from '../../src/server/db/migrate.js';
-import * as schema from '../../src/server/db/schema/index.js';
+import { createTestDatabase, type TestDatabaseHandle } from '../api/helpers/test-db.js';
 
 export const E2E_USER = {
   email: 'leitora@exemplo.com',
@@ -24,28 +19,24 @@ const env = {
   trustedOrigins: [webUrl, `http://127.0.0.1:${apiPort}`],
 };
 
-let currentClient: PGlite | null = null;
+let currentHandle: TestDatabaseHandle | null = null;
 let currentApp: ReturnType<typeof createApp> | null = null;
 
 async function resetState() {
-  if (currentClient) {
-    await currentClient.close();
+  if (currentHandle) {
+    await currentHandle.close();
   }
-  const client = new PGlite();
-  const db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
-
-  const appDb = db as unknown as AppDatabase;
+  const handle = await createTestDatabase();
   await seedUser({
-    db: appDb,
+    db: handle.db,
     env,
     email: E2E_USER.email,
     password: E2E_USER.password,
     name: E2E_USER.name,
   });
 
-  currentClient = client;
-  currentApp = createApp({ db: appDb, env });
+  currentHandle = handle;
+  currentApp = createApp({ db: handle.db, env });
 }
 
 await resetState();

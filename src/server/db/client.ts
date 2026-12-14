@@ -13,7 +13,7 @@ export interface DatabaseHandle {
   close: () => Promise<void>;
 }
 
-function isNeonUrl(databaseUrl: string): boolean {
+export function isNeonUrl(databaseUrl: string): boolean {
   try {
     const parsed = new URL(databaseUrl);
     return parsed.hostname.endsWith('.neon.tech') || parsed.hostname.includes('neon.tech');

@@ -1,16 +1,24 @@
 import type { AccountProfile, AccountProfileResponse } from '@shared/account';
 
-export interface AuthErrorResult {
+export interface ApiErrorResult {
   ok: false;
   message: string;
 }
 
-export interface AuthSuccessResult<T = void> {
+export interface ApiSuccessResult<T = void> {
   ok: true;
   data: T;
 }
 
-export type ApiResult<T = void> = AuthSuccessResult<T> | AuthErrorResult;
+export type ApiResult<T = void> = ApiSuccessResult<T> | ApiErrorResult;
+
+interface BetterAuthSessionResponse {
+  user?: {
+    id: string;
+    name: string;
+    email: string;
+  };
+}
 
 async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
   try {
@@ -37,18 +45,22 @@ async function parseErrorMessage(res: Response, fallback: string): Promise<strin
 }
 
 export async function fetchCurrentProfile(): Promise<AccountProfile | null> {
-  const res = await fetch('/api/account/profile', {
+  const res = await fetch('/api/auth/get-session', {
     method: 'GET',
     credentials: 'include',
   });
-  if (res.status === 401) {
-    return null;
-  }
   if (!res.ok) {
     return null;
   }
-  const data = (await res.json()) as AccountProfileResponse;
-  return data.user;
+  const data = (await res.json()) as BetterAuthSessionResponse | null;
+  if (!data?.user) {
+    return null;
+  }
+  return {
+    id: data.user.id,
+    name: data.user.name,
+    email: data.user.email,
+  };
 }
 
 export async function signInWithEmail(

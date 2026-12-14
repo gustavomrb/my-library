@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { StatusBanner } from '../components/StatusBanner';
 import { useAuth } from '../context/AuthContext';
 import { changeAccountPassword } from '../lib/api';
 
@@ -149,19 +150,7 @@ export function SettingsPage() {
             />
           </div>
 
-          {nameStatus && (
-            <div
-              role={nameStatus.type === 'error' ? 'alert' : 'status'}
-              className={[
-                'rounded-xl px-3.5 py-2.5 text-[13px] font-medium border',
-                nameStatus.type === 'success'
-                  ? 'bg-[var(--acervo-bg)] text-[var(--acervo-fg)] border-[rgba(43,110,84,0.16)]'
-                  : 'bg-[var(--accent-tint)] text-[var(--danger)] border-[rgba(180,55,76,0.16)]',
-              ].join(' ')}
-            >
-              {nameStatus.text}
-            </div>
-          )}
+          {nameStatus && <StatusBanner tone={nameStatus.type} message={nameStatus.text} />}
 
           <button
             type="submit"
@@ -238,17 +227,7 @@ export function SettingsPage() {
           </div>
 
           {passwordStatus && (
-            <div
-              role={passwordStatus.type === 'error' ? 'alert' : 'status'}
-              className={[
-                'rounded-xl px-3.5 py-2.5 text-[13px] font-medium border',
-                passwordStatus.type === 'success'
-                  ? 'bg-[var(--acervo-bg)] text-[var(--acervo-fg)] border-[rgba(43,110,84,0.16)]'
-                  : 'bg-[var(--accent-tint)] text-[var(--danger)] border-[rgba(180,55,76,0.16)]',
-              ].join(' ')}
-            >
-              {passwordStatus.text}
-            </div>
+            <StatusBanner tone={passwordStatus.type} message={passwordStatus.text} />
           )}
 
           <button
@@ -270,14 +249,7 @@ export function SettingsPage() {
           Encerre sua sessão neste dispositivo sempre que precisar.
         </p>
 
-        {signOutError && (
-          <div
-            role="alert"
-            className="mt-3 rounded-xl px-3.5 py-2.5 text-[13px] font-medium bg-[var(--accent-tint)] text-[var(--danger)] border border-[rgba(180,55,76,0.16)]"
-          >
-            {signOutError}
-          </div>
-        )}
+        {signOutError && <StatusBanner tone="error" message={signOutError} className="mt-3" />}
 
         <button
           type="button"

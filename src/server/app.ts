@@ -3,16 +3,10 @@ import { createAuth, type AppAuth, type AuthEnv } from './auth.js';
 import type { AppDatabase } from './db/client.js';
 import { createAccountRoutes } from './routes/account.js';
 
-export interface AppAdapters {
-  // Fronteira única de adaptadores externos (estendida nos próximos marcos:
-  // llmProvider, bookMetadataClient, coverStorage)
-}
-
 export interface CreateAppOptions {
   db: AppDatabase;
   env: AuthEnv;
   auth?: AppAuth;
-  adapters?: AppAdapters;
 }
 
 export interface AppVariables {
@@ -24,7 +18,7 @@ export function createApp(options: CreateAppOptions) {
   const auth = options.auth ?? createAuth(options.db, options.env);
   const app = new Hono<{ Variables: AppVariables }>();
 
-  app.on(['POST', 'GET'], '/api/auth/*', (c) => {
+  app.all('/api/auth/*', (c) => {
     return auth.handler(c.req.raw);
   });
 
@@ -33,8 +27,9 @@ export function createApp(options: CreateAppOptions) {
       return next();
     }
 
-    const sessionData = await auth.api.getSession({
+    const { response: sessionData, headers } = await auth.api.getSession({
       headers: c.req.raw.headers,
+      returnHeaders: true,
     });
 
     if (!sessionData) {
@@ -43,7 +38,13 @@ export function createApp(options: CreateAppOptions) {
 
     c.set('user', sessionData.user);
     c.set('session', sessionData.session);
-    return next();
+    await next();
+
+    // Repassa cookies renovados pelo Better Auth (renovação deslizante de 90 dias)
+    const setCookies = headers.getSetCookie?.() ?? [];
+    for (const cookie of setCookies) {
+      c.header('Set-Cookie', cookie, { append: true });
+    }
   });
 
   app.route('/api/account', createAccountRoutes(options.db));

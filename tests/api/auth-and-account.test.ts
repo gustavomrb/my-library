@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '@server/app.js';
 import { resetPassword } from '@server/cli/reset-password.js';
 import { seedUser } from '@server/cli/seed-user.js';
@@ -10,10 +10,27 @@ const TEST_ENV = {
   authUrl: 'http://localhost:5173',
 };
 
+type TestApp = ReturnType<typeof createApp>;
+
+async function signInAs(app: TestApp, email: string, password: string) {
+  const res = await app.request('/api/auth/sign-in/email', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: TEST_ENV.authUrl,
+    },
+    body: JSON.stringify({ email, password }),
+  });
+  const setCookie = res.headers.get('set-cookie') ?? '';
+  const cookie = setCookie.split(';')[0] ?? '';
+  return { res, setCookie, cookie };
+}
+
 describe('API de autenticação privada e configurações de conta', () => {
   const handles: TestDatabaseHandle[] = [];
 
   afterEach(async () => {
+    vi.useRealTimers();
     while (handles.length > 0) {
       const handle = handles.pop();
       if (handle) {
@@ -34,9 +51,6 @@ describe('API de autenticação privada e configurações de conta', () => {
 
   it('rejeita chamadas a rotas /api/* protegidas sem sessão válida com 401', async () => {
     const { app } = await setup();
-
-    const profileRes = await app.request('/api/account/profile');
-    expect(profileRes.status).toBe(401);
 
     const patchRes = await app.request('/api/account/profile', {
       method: 'PATCH',
@@ -69,17 +83,7 @@ describe('API de autenticação privada e configurações de conta', () => {
     expect(signUpRes.status).toBeLessThan(500);
 
     // Garante que nenhuma conta foi criada para o e-mail rejeitado
-    const signInRes = await app.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: TEST_ENV.authUrl,
-      },
-      body: JSON.stringify({
-        email: 'intruso@exemplo.com',
-        password: 'SenhaSegura123!',
-      }),
-    });
+    const { res: signInRes } = await signInAs(app, 'intruso@exemplo.com', 'SenhaSegura123!');
     expect(signInRes.status).toBe(401);
   });
 
@@ -117,22 +121,65 @@ describe('API de autenticação privada e configurações de conta', () => {
     expect(second.status).toBe('already_exists');
 
     // Login funciona com a senha original e retorna cookie HttpOnly de 90 dias
-    const signInRes = await app.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: TEST_ENV.authUrl,
-      },
-      body: JSON.stringify({
-        email: 'leitora@exemplo.com',
-        password: 'SenhaInicial123!',
-      }),
-    });
+    const { res: signInRes, setCookie } = await signInAs(
+      app,
+      'leitora@exemplo.com',
+      'SenhaInicial123!',
+    );
     expect(signInRes.status).toBe(200);
-
-    const setCookie = signInRes.headers.get('set-cookie') ?? '';
     expect(setCookie).toContain('HttpOnly');
     expect(setCookie).toContain('Max-Age=7776000');
+  });
+
+  it('renova o cookie de sessão de 90 dias de forma deslizante após 24 horas', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const start = new Date('2026-01-01T12:00:00.000Z');
+    vi.setSystemTime(start);
+
+    const { db, app } = await setup();
+    await seedUser({
+      db,
+      env: TEST_ENV,
+      password: 'SenhaSegura123!',
+      name: 'Clara',
+    });
+
+    const { res: signInRes, cookie } = await signInAs(app, TEST_ENV.allowedEmail, 'SenhaSegura123!');
+    expect(signInRes.status).toBe(200);
+
+    const initialSessionRes = await app.request('/api/auth/get-session', {
+      headers: { cookie },
+    });
+    const initialSession = (await initialSessionRes.json()) as {
+      session: { expiresAt: string };
+    };
+    const initialExpiresAt = new Date(initialSession.session.expiresAt).getTime();
+
+    // Avança 2 dias (acima de updateAge = 24h)
+    vi.setSystemTime(new Date(start.getTime() + 1000 * 60 * 60 * 48));
+
+    const protectedRes = await app.request('/api/account/profile', {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        cookie,
+      },
+      body: JSON.stringify({ name: 'Clara Renovada' }),
+    });
+    expect(protectedRes.status).toBe(200);
+
+    const renewedCookie = protectedRes.headers.get('set-cookie') ?? '';
+    expect(renewedCookie).toContain('HttpOnly');
+    expect(renewedCookie).toContain('Max-Age=7776000');
+
+    const renewedSessionRes = await app.request('/api/auth/get-session', {
+      headers: { cookie },
+    });
+    const renewedSession = (await renewedSessionRes.json()) as {
+      session: { expiresAt: string };
+    };
+    const renewedExpiresAt = new Date(renewedSession.session.expiresAt).getTime();
+    expect(renewedExpiresAt).toBeGreaterThan(initialExpiresAt);
   });
 
   it('redefine a senha via resetPassword sem SMTP e invalida sessões anteriores', async () => {
@@ -145,19 +192,12 @@ describe('API de autenticação privada e configurações de conta', () => {
       name: 'Clara',
     });
 
-    const initialLogin = await app.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: TEST_ENV.authUrl,
-      },
-      body: JSON.stringify({
-        email: TEST_ENV.allowedEmail,
-        password: 'SenhaAntiga123!',
-      }),
-    });
+    const { res: initialLogin, cookie: oldCookie } = await signInAs(
+      app,
+      TEST_ENV.allowedEmail,
+      'SenhaAntiga123!',
+    );
     expect(initialLogin.status).toBe(200);
-    const oldCookie = (initialLogin.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
 
     const resetResult = await resetPassword({
       db,
@@ -168,36 +208,24 @@ describe('API de autenticação privada e configurações de conta', () => {
 
     // Sessão antiga foi revogada
     const sessionCheck = await app.request('/api/account/profile', {
-      headers: { cookie: oldCookie },
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        cookie: oldCookie,
+      },
+      body: JSON.stringify({ name: 'Tentativa' }),
     });
     expect(sessionCheck.status).toBe(401);
 
-    // Senha antiga não entra mais
-    const oldLogin = await app.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: TEST_ENV.authUrl,
-      },
-      body: JSON.stringify({
-        email: TEST_ENV.allowedEmail,
-        password: 'SenhaAntiga123!',
-      }),
-    });
+    // Senha antiga não entra mais e nova senha funciona
+    const { res: oldLogin } = await signInAs(app, TEST_ENV.allowedEmail, 'SenhaAntiga123!');
     expect(oldLogin.status).toBe(401);
 
-    // Nova senha funciona
-    const newLogin = await app.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: TEST_ENV.authUrl,
-      },
-      body: JSON.stringify({
-        email: TEST_ENV.allowedEmail,
-        password: 'SenhaNovaSuperSegura456!',
-      }),
-    });
+    const { res: newLogin } = await signInAs(
+      app,
+      TEST_ENV.allowedEmail,
+      'SenhaNovaSuperSegura456!',
+    );
     expect(newLogin.status).toBe(200);
   });
 
@@ -211,18 +239,7 @@ describe('API de autenticação privada e configurações de conta', () => {
       name: 'Clara',
     });
 
-    const signInRes = await app.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: TEST_ENV.authUrl,
-      },
-      body: JSON.stringify({
-        email: TEST_ENV.allowedEmail,
-        password: 'SenhaSegura123!',
-      }),
-    });
-    const cookie = (signInRes.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+    const { cookie } = await signInAs(app, TEST_ENV.allowedEmail, 'SenhaSegura123!');
 
     const invalidRes = await app.request('/api/account/profile', {
       method: 'PATCH',
@@ -247,12 +264,14 @@ describe('API de autenticação privada e configurações de conta', () => {
     expect(patched.user.name).toBe('Mariana');
     expect(patched.user.email).toBe(TEST_ENV.allowedEmail);
 
-    const getRes = await app.request('/api/account/profile', {
+    const sessionRes = await app.request('/api/auth/get-session', {
       headers: { cookie },
     });
-    expect(getRes.status).toBe(200);
-    const fetched = (await getRes.json()) as { user: { name: string; email: string } };
-    expect(fetched.user.name).toBe('Mariana');
+    expect(sessionRes.status).toBe(200);
+    const sessionPayload = (await sessionRes.json()) as {
+      user: { name: string; email: string };
+    };
+    expect(sessionPayload.user.name).toBe('Mariana');
   });
 
   it('permite trocar a senha autenticada e encerrar a sessão via logout', async () => {
@@ -265,18 +284,7 @@ describe('API de autenticação privada e configurações de conta', () => {
       name: 'Clara',
     });
 
-    const signInRes = await app.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: TEST_ENV.authUrl,
-      },
-      body: JSON.stringify({
-        email: TEST_ENV.allowedEmail,
-        password: 'SenhaInicial123!',
-      }),
-    });
-    const cookie = (signInRes.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+    const { cookie } = await signInAs(app, TEST_ENV.allowedEmail, 'SenhaInicial123!');
 
     // Troca de senha
     const changeRes = await app.request('/api/auth/change-password', {
@@ -307,35 +315,20 @@ describe('API de autenticação privada e configurações de conta', () => {
     expect(signOutRes.status).toBe(200);
 
     const afterLogout = await app.request('/api/account/profile', {
-      headers: { cookie },
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        cookie,
+      },
+      body: JSON.stringify({ name: 'Bloqueada' }),
     });
     expect(afterLogout.status).toBe(401);
 
     // Login com senha nova funciona e antiga falha
-    const oldLogin = await app.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: TEST_ENV.authUrl,
-      },
-      body: JSON.stringify({
-        email: TEST_ENV.allowedEmail,
-        password: 'SenhaInicial123!',
-      }),
-    });
+    const { res: oldLogin } = await signInAs(app, TEST_ENV.allowedEmail, 'SenhaInicial123!');
     expect(oldLogin.status).toBe(401);
 
-    const newLogin = await app.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: TEST_ENV.authUrl,
-      },
-      body: JSON.stringify({
-        email: TEST_ENV.allowedEmail,
-        password: 'SenhaTrocada789!',
-      }),
-    });
+    const { res: newLogin } = await signInAs(app, TEST_ENV.allowedEmail, 'SenhaTrocada789!');
     expect(newLogin.status).toBe(200);
   });
 });

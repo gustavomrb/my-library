@@ -24,12 +24,6 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
   if (source.VERCEL_URL) {
     trustedOrigins.add(`https://${source.VERCEL_URL}`);
   }
-  if (source.TRUSTED_ORIGINS) {
-    for (const origin of source.TRUSTED_ORIGINS.split(',')) {
-      const trimmed = origin.trim();
-      if (trimmed) trustedOrigins.add(trimmed);
-    }
-  }
 
   return {
     databaseUrl,

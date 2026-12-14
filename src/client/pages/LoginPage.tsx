@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { BookOpen } from 'lucide-react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { StatusBanner } from '../components/StatusBanner';
 import { useAuth } from '../context/AuthContext';
 
 export function LoginPage() {
@@ -105,14 +106,7 @@ export function LoginPage() {
             />
           </div>
 
-          {error && (
-            <div
-              role="alert"
-              className="rounded-xl px-3.5 py-2.5 text-[13px] font-medium bg-[var(--accent-tint)] text-[var(--danger)] border border-[rgba(180,55,76,0.16)]"
-            >
-              {error}
-            </div>
-          )}
+          {error && <StatusBanner tone="error" message={error} />}
 
           <button
             type="submit"

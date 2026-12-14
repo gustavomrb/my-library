@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
-import { createAuth, normalizeEmail, type AuthEnv } from '../auth.js';
+import { createAuth, type AuthEnv } from '../auth.js';
 import type { AppDatabase } from '../db/client.js';
 import { user } from '../db/schema/index.js';
+import { resolveAllowedEmail } from './shared.js';
 
 export interface SeedUserOptions {
   db: AppDatabase;
@@ -18,18 +19,7 @@ export interface SeedUserResult {
 }
 
 export async function seedUser(options: SeedUserOptions): Promise<SeedUserResult> {
-  const allowedEmail = normalizeEmail(options.env.allowedEmail);
-  const targetEmail = normalizeEmail(options.email ?? allowedEmail);
-
-  if (!allowedEmail) {
-    throw new Error('ALLOWED_EMAIL deve estar configurado.');
-  }
-
-  if (targetEmail !== allowedEmail) {
-    throw new Error(
-      `E-mail "${targetEmail}" não corresponde ao ALLOWED_EMAIL configurado ("${allowedEmail}").`,
-    );
-  }
+  const targetEmail = resolveAllowedEmail(options.env.allowedEmail, options.email);
 
   const existing = await options.db
     .select({ id: user.id, email: user.email })

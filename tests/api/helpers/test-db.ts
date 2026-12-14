@@ -1,9 +1,9 @@
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
-import type { AppDatabase } from '@server/db/client.js';
-import { MIGRATIONS_FOLDER } from '@server/db/migrate.js';
-import * as schema from '@server/db/schema/index.js';
+import type { AppDatabase } from '../../../src/server/db/client.js';
+import { MIGRATIONS_FOLDER } from '../../../src/server/db/migrate.js';
+import * as schema from '../../../src/server/db/schema/index.js';
 
 export interface TestDatabaseHandle {
   db: AppDatabase;
