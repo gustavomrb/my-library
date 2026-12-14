@@ -38,6 +38,70 @@ export const BOOK_FORMAT_LABELS: Record<BookFormat, string> = {
 export const COVER_SOURCES = ['typographic', 'external', 'upload'] as const;
 export type CoverSource = (typeof COVER_SOURCES)[number];
 
+export const ABANDONMENT_REASONS = [
+  'nao_me_prendeu',
+  'escrita_ou_ritmo',
+  'nao_e_meu_estilo',
+  'gatilho_ou_tema_pesado',
+  'momento_errado',
+  'outro',
+] as const;
+export type AbandonmentReason = (typeof ABANDONMENT_REASONS)[number];
+
+export const ABANDONMENT_REASON_LABELS: Record<AbandonmentReason, string> = {
+  nao_me_prendeu: 'Não me prendeu',
+  escrita_ou_ritmo: 'Escrita ou ritmo',
+  nao_e_meu_estilo: 'Não é meu estilo',
+  gatilho_ou_tema_pesado: 'Gatilho ou tema pesado',
+  momento_errado: 'Momento errado',
+  outro: 'Outro',
+};
+
+export function canRateReadingStatus(status: ReadingStatus): boolean {
+  return status !== 'nao_iniciado';
+}
+
+export function canFavoriteReadingStatus(status: ReadingStatus): boolean {
+  return status === 'lendo' || status === 'pausado' || status === 'lido';
+}
+
+export function hasEvaluationOrFavorite(book: {
+  ratingHalfStars: number | null;
+  impressionText: string | null;
+  isFavorite: boolean;
+}): boolean {
+  return (
+    book.ratingHalfStars !== null ||
+    (book.impressionText !== null && book.impressionText.trim().length > 0) ||
+    book.isFavorite
+  );
+}
+
+export function formatHalfStars(halfStars: number): string {
+  return (halfStars / 2).toFixed(1).replace('.', ',');
+}
+
+export function getLocalTodayIsoDate(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function isValidIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [yearStr, monthStr, dayStr] = value.split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
 export const BASE_GENRES = [
   'Romance',
   'Fantasia',
@@ -137,6 +201,87 @@ const optionalTotalPagesSchema = z
   ])
   .optional();
 
+const optionalCurrentPageSchema = z
+  .union([
+    z
+      .number()
+      .int('A página atual deve ser um número inteiro.')
+      .min(0, 'A página atual não pode ser negativa.')
+      .max(100000, 'A página atual é inválida.'),
+    z.null(),
+  ])
+  .optional();
+
+const optionalProgressPercentSchema = z
+  .number()
+  .int('O percentual de progresso deve ser um número inteiro.')
+  .min(0, 'O percentual de progresso deve estar entre 0 e 100.')
+  .max(100, 'O percentual de progresso deve estar entre 0 e 100.')
+  .optional();
+
+const optionalRatingHalfStarsSchema = z
+  .union([
+    z
+      .number()
+      .int('A pontuação em estrelas deve usar passos de 0,5 (1 a 10).')
+      .min(1, 'A pontuação mínima é 0,5 estrela.')
+      .max(10, 'A pontuação máxima é 5,0 estrelas.'),
+    z.null(),
+  ])
+  .optional();
+
+const optionalAbandonmentReasonSchema = z
+  .union([
+    z.enum(ABANDONMENT_REASONS, {
+      error: 'Informe um Motivo de abandono válido.',
+    }),
+    z.null(),
+  ])
+  .optional();
+
+const optionalIsoDateSchema = z
+  .union([z.string(), z.null()])
+  .optional()
+  .transform((value) => {
+    if (value === undefined) return undefined;
+    if (value === null) return null;
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  })
+  .refine((value) => value === undefined || value === null || isValidIsoDate(value), {
+    message: 'Informe uma data válida no formato AAAA-MM-DD.',
+  });
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+export interface NormalizedProgress {
+  currentPage: number | null;
+  progressPercent: number;
+}
+
+export function normalizeProgressFromPage(
+  currentPage: number,
+  totalPages: number,
+): NormalizedProgress {
+  const safePage = clamp(Math.round(currentPage), 0, totalPages);
+  const progressPercent = clamp(Math.round((safePage / totalPages) * 100), 0, 100);
+  return { currentPage: safePage, progressPercent };
+}
+
+export function normalizeProgressFromPercent(
+  progressPercent: number,
+  totalPages: number | null,
+): NormalizedProgress {
+  const safePercent = clamp(Math.round(progressPercent), 0, 100);
+  if (totalPages === null || totalPages <= 0) {
+    return { currentPage: null, progressPercent: safePercent };
+  }
+  const currentPage = clamp(Math.round((safePercent / 100) * totalPages), 0, totalPages);
+  return { currentPage, progressPercent: safePercent };
+}
+
 const optionalCoverUrlSchema = z
   .union([z.string(), z.null()])
   .optional()
@@ -167,6 +312,15 @@ const optionalBookMetadataShape = {
   synopsis: optionalNullableText(10000, 'A sinopse pode ter no máximo 10.000 caracteres.'),
   coverUrl: optionalCoverUrlSchema,
   coverSource: z.enum(COVER_SOURCES).optional(),
+  currentPage: optionalCurrentPageSchema,
+  progressPercent: optionalProgressPercentSchema,
+  startedAt: optionalIsoDateSchema,
+  finishedAt: optionalIsoDateSchema,
+  ratingHalfStars: optionalRatingHalfStarsSchema,
+  impressionText: optionalNullableText(10000, 'A impressão geral pode ter no máximo 10.000 caracteres.'),
+  isFavorite: z.boolean().optional(),
+  abandonmentReason: optionalAbandonmentReasonSchema,
+  abandonmentNote: optionalNullableText(500, 'A nota de abandono pode ter no máximo 500 caracteres.'),
   updatedAt: z.iso.datetime({ offset: true }).optional(),
 };
 
@@ -221,7 +375,7 @@ export interface Book {
   ratingHalfStars: number | null;
   impressionText: string | null;
   isFavorite: boolean;
-  abandonmentReason: string | null;
+  abandonmentReason: AbandonmentReason | null;
   abandonmentNote: string | null;
   createdAt: string;
   updatedAt: string;

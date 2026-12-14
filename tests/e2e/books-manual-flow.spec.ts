@@ -108,6 +108,10 @@ test('cadastro manual mínimo e completo, recortes da Biblioteca com capa tipogr
   await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
 
   await page.getByLabel('Estado de leitura').selectOption('lido');
+  const closureDialog = page.getByRole('dialog', { name: 'Leitura concluída' });
+  await expect(closureDialog).toBeVisible();
+  await closureDialog.getByRole('button', { name: 'Agora não' }).click();
+  await expect(closureDialog).toBeHidden();
   await expect(page.getByLabel('Estado de leitura')).toHaveValue('lido');
   await expect(page.getByLabel('Situação de posse')).toHaveValue('no_acervo');
 

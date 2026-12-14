@@ -3,13 +3,19 @@ import { desc, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import {
   bookIdSchema,
+  canFavoriteReadingStatus,
+  canRateReadingStatus,
   createBookSchema,
+  getLocalTodayIsoDate,
+  normalizeProgressFromPage,
+  normalizeProgressFromPercent,
   updateBookSchema,
   type Book,
   type BookResponse,
   type BootstrapResponse,
   type CoverSource,
   type DeleteBookResponse,
+  type ReadingStatus,
 } from '../../shared/books.js';
 import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
@@ -59,6 +65,38 @@ function parseBookIdParam(c: Context<{ Variables: AppVariables }>) {
   return { ok: true as const, id: result.data };
 }
 
+function validateStatusRestrictions(
+  readingStatus: ReadingStatus,
+  fields: {
+    ratingHalfStars?: number | null;
+    impressionText?: string | null;
+    isFavorite?: boolean;
+    abandonmentReason?: string | null;
+    abandonmentNote?: string | null;
+  },
+): string | null {
+  if (!canRateReadingStatus(readingStatus)) {
+    if (fields.ratingHalfStars !== undefined && fields.ratingHalfStars !== null) {
+      return 'Avaliação só está disponível após iniciar a leitura do Livro.';
+    }
+    if (fields.impressionText !== undefined && fields.impressionText !== null) {
+      return 'Impressão geral só está disponível após iniciar a leitura do Livro.';
+    }
+  }
+  if (!canFavoriteReadingStatus(readingStatus) && fields.isFavorite === true) {
+    return 'Favorito só está disponível para Livros em Lendo, Pausado ou Lido.';
+  }
+  if (readingStatus !== 'abandonado') {
+    if (fields.abandonmentReason !== undefined && fields.abandonmentReason !== null) {
+      return 'Motivo de abandono só está disponível para Livros em Abandonado.';
+    }
+    if (fields.abandonmentNote !== undefined && fields.abandonmentNote !== null) {
+      return 'Nota de abandono só está disponível para Livros em Abandonado.';
+    }
+  }
+  return null;
+}
+
 export function createBootstrapRoutes(db: AppDatabase) {
   const routes = new Hono<{ Variables: AppVariables }>();
 
@@ -94,11 +132,53 @@ export function createBookRoutes(db: AppDatabase) {
     }
 
     const data = parsed.data;
+    const createRestrictionError = validateStatusRestrictions(data.readingStatus, data);
+    if (createRestrictionError) {
+      return c.json({ error: createRestrictionError }, 400);
+    }
+
     const id = data.id ?? crypto.randomUUID();
     const now = data.updatedAt ? new Date(data.updatedAt) : new Date();
+    const today = getLocalTodayIsoDate(now);
     const coverUrl = data.coverUrl ?? null;
     const coverSource: CoverSource =
       data.coverSource ?? (coverUrl ? 'external' : 'typographic');
+    const totalPages = data.totalPages ?? null;
+
+    let initialCurrentPage: number | null = null;
+    let initialProgressPercent = 0;
+
+    if (data.currentPage !== undefined && data.currentPage !== null) {
+      if (totalPages === null || totalPages <= 0) {
+        return c.json(
+          { error: 'Informe o total de páginas para atualizar o Progresso de leitura por página atual.' },
+          400,
+        );
+      }
+      const normalized = normalizeProgressFromPage(data.currentPage, totalPages);
+      initialCurrentPage = normalized.currentPage;
+      initialProgressPercent = normalized.progressPercent;
+    } else if (data.progressPercent !== undefined) {
+      const normalized = normalizeProgressFromPercent(data.progressPercent, totalPages);
+      initialCurrentPage = normalized.currentPage;
+      initialProgressPercent = normalized.progressPercent;
+    } else if (data.readingStatus === 'lido') {
+      initialProgressPercent = 100;
+      initialCurrentPage = totalPages !== null && totalPages > 0 ? totalPages : null;
+    }
+
+    const initialStartedAt =
+      data.startedAt !== undefined
+        ? data.startedAt
+        : data.readingStatus === 'lendo'
+          ? today
+          : null;
+    const initialFinishedAt =
+      data.finishedAt !== undefined
+        ? data.finishedAt
+        : data.readingStatus === 'lido'
+          ? today
+          : null;
 
     const inserted = await db
       .insert(books)
@@ -114,10 +194,19 @@ export function createBookRoutes(db: AppDatabase) {
         language: data.language ?? null,
         publisher: data.publisher ?? null,
         publishedYear: data.publishedYear ?? null,
-        totalPages: data.totalPages ?? null,
+        totalPages,
         synopsis: data.synopsis ?? null,
         coverUrl,
         coverSource,
+        currentPage: initialCurrentPage,
+        progressPercent: initialProgressPercent,
+        startedAt: initialStartedAt,
+        finishedAt: initialFinishedAt,
+        ratingHalfStars: data.ratingHalfStars ?? null,
+        impressionText: data.impressionText ?? null,
+        isFavorite: data.isFavorite ?? false,
+        abandonmentReason: data.abandonmentReason ?? null,
+        abandonmentNote: data.abandonmentNote ?? null,
         createdAt: now,
         updatedAt: now,
       })
@@ -177,6 +266,12 @@ export function createBookRoutes(db: AppDatabase) {
       return c.json(payload);
     }
 
+    const effectiveReadingStatus = data.readingStatus ?? existing.readingStatus;
+    const patchRestrictionError = validateStatusRestrictions(effectiveReadingStatus, data);
+    if (patchRestrictionError) {
+      return c.json({ error: patchRestrictionError }, 400);
+    }
+
     const updates: Partial<typeof books.$inferInsert> = {
       updatedAt: incomingUpdatedAt,
     };
@@ -200,6 +295,92 @@ export function createBookRoutes(db: AppDatabase) {
       }
     }
     if (data.coverSource !== undefined) updates.coverSource = data.coverSource;
+    if (data.startedAt !== undefined) updates.startedAt = data.startedAt;
+    if (data.finishedAt !== undefined) updates.finishedAt = data.finishedAt;
+    if (data.ratingHalfStars !== undefined) updates.ratingHalfStars = data.ratingHalfStars;
+    if (data.impressionText !== undefined) updates.impressionText = data.impressionText;
+    if (data.isFavorite !== undefined) updates.isFavorite = data.isFavorite;
+    if (data.abandonmentReason !== undefined) updates.abandonmentReason = data.abandonmentReason;
+    if (data.abandonmentNote !== undefined) updates.abandonmentNote = data.abandonmentNote;
+
+    const effectiveTotalPages =
+      data.totalPages !== undefined ? data.totalPages : existing.totalPages;
+    const hasExplicitProgress =
+      data.currentPage !== undefined || data.progressPercent !== undefined;
+    const statusChanged =
+      data.readingStatus !== undefined && data.readingStatus !== existing.readingStatus;
+    const today = getLocalTodayIsoDate(incomingUpdatedAt);
+
+    if (statusChanged) {
+      if (existing.readingStatus === 'abandonado') {
+        updates.abandonmentReason = null;
+        updates.abandonmentNote = null;
+      }
+
+      if (data.readingStatus === 'lendo') {
+        if (data.startedAt === undefined && existing.startedAt === null) {
+          updates.startedAt = today;
+        }
+        if (existing.readingStatus === 'lido' && !hasExplicitProgress) {
+          updates.progressPercent = 0;
+          updates.currentPage =
+            effectiveTotalPages !== null && effectiveTotalPages > 0 ? 0 : null;
+        }
+      } else if (data.readingStatus === 'lido') {
+        if (data.finishedAt === undefined && existing.finishedAt === null) {
+          updates.finishedAt = today;
+        }
+        if (!hasExplicitProgress) {
+          updates.progressPercent = 100;
+          updates.currentPage =
+            effectiveTotalPages !== null && effectiveTotalPages > 0
+              ? effectiveTotalPages
+              : null;
+        }
+      } else if (data.readingStatus === 'abandonado') {
+        updates.isFavorite = false;
+      } else if (data.readingStatus === 'nao_iniciado') {
+        updates.progressPercent = 0;
+        updates.currentPage = null;
+        updates.ratingHalfStars = null;
+        updates.impressionText = null;
+        updates.isFavorite = false;
+        updates.abandonmentReason = null;
+        updates.abandonmentNote = null;
+      }
+    }
+
+    if (data.currentPage !== undefined && data.currentPage !== null) {
+      if (effectiveTotalPages === null || effectiveTotalPages <= 0) {
+        return c.json(
+          { error: 'Informe o total de páginas para atualizar o Progresso de leitura por página atual.' },
+          400,
+        );
+      }
+      const normalized = normalizeProgressFromPage(data.currentPage, effectiveTotalPages);
+      updates.currentPage = normalized.currentPage;
+      updates.progressPercent = normalized.progressPercent;
+    } else if (data.progressPercent !== undefined) {
+      const normalized = normalizeProgressFromPercent(data.progressPercent, effectiveTotalPages);
+      updates.currentPage = normalized.currentPage;
+      updates.progressPercent = normalized.progressPercent;
+    } else if (data.currentPage === null) {
+      updates.currentPage = null;
+      if (effectiveTotalPages !== null && effectiveTotalPages > 0) {
+        updates.progressPercent = 0;
+      }
+    } else if (data.totalPages !== undefined && !statusChanged) {
+      if (effectiveTotalPages === null || effectiveTotalPages <= 0) {
+        updates.currentPage = null;
+      } else if (existing.progressPercent > 0 || existing.currentPage !== null) {
+        const normalized = normalizeProgressFromPercent(
+          existing.progressPercent,
+          effectiveTotalPages,
+        );
+        updates.currentPage = normalized.currentPage;
+        updates.progressPercent = normalized.progressPercent;
+      }
+    }
 
     const updatedRows = await db
       .update(books)

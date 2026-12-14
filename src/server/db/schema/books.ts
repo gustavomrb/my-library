@@ -13,6 +13,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type {
+  AbandonmentReason,
   BookFormat,
   CoverSource,
   OwnershipStatus,
@@ -59,7 +60,7 @@ export const books = pgTable(
     ratingHalfStars: smallint('rating_half_stars'),
     impressionText: text('impression_text'),
     isFavorite: boolean('is_favorite').notNull().default(false),
-    abandonmentReason: text('abandonment_reason'),
+    abandonmentReason: text('abandonment_reason').$type<AbandonmentReason>(),
     abandonmentNote: text('abandonment_note'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
