@@ -6,7 +6,6 @@ interface StarRatingInputProps {
   onChange: (next: number | null) => void;
   disabled?: boolean;
   size?: 'sm' | 'md';
-  showClearButton?: boolean;
   ariaLabel?: string;
 }
 
@@ -23,7 +22,6 @@ export function StarRatingInput({
   onChange,
   disabled = false,
   size = 'md',
-  showClearButton = true,
   ariaLabel = 'Pontuação em estrelas',
 }: StarRatingInputProps) {
   const [hovered, setHovered] = useState<number | null>(null);
@@ -135,16 +133,14 @@ export function StarRatingInput({
           <span className="text-[13px] font-bold text-[var(--accent-dark)] tabular-nums">
             {formatHalfStars(value)} / 5,0
           </span>
-          {showClearButton && (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onChange(null)}
-              className="text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] transition-colors cursor-pointer disabled:opacity-50"
-            >
-              Remover estrelas
-            </button>
-          )}
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(null)}
+            className="text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] transition-colors cursor-pointer disabled:opacity-50"
+          >
+            Remover estrelas
+          </button>
         </div>
       ) : (
         <span className="text-[12px] text-[var(--muted)]">Toque nas meias estrelas</span>

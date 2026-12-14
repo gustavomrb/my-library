@@ -1,4 +1,4 @@
-import { CheckCircle2, Heart, X } from 'lucide-react';
+import { CheckCircle2, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ABANDONMENT_REASONS,
@@ -10,6 +10,7 @@ import {
   type Book,
 } from '@shared/books';
 import { ProgressRing } from './ProgressRing';
+import { FavoriteTogglePill } from './ReadingSummaryCards';
 import { StarRatingInput } from './StarRatingInput';
 
 interface ModalShellProps {
@@ -333,24 +334,11 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
             <span className="text-[12.5px] font-semibold text-[var(--ink-2)]">
               Pontuação em estrelas (opcional)
             </span>
-            <button
-              type="button"
-              aria-pressed={isFavorite}
+            <FavoriteTogglePill
+              isFavorite={isFavorite}
+              disabled={busy}
               onClick={() => setIsFavorite((prev) => !prev)}
-              className={[
-                'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer',
-                isFavorite
-                  ? 'bg-[var(--accent-tint)] text-[var(--accent-dark)] border-[var(--accent)]/35'
-                  : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--ink)]',
-              ].join(' ')}
-            >
-              <Heart
-                className="w-3.5 h-3.5"
-                fill={isFavorite ? 'var(--accent)' : 'none'}
-                stroke={isFavorite ? 'var(--accent)' : 'currentColor'}
-              />
-              <span>{isFavorite ? 'Favorito' : 'Favoritar'}</span>
-            </button>
+            />
           </div>
           <StarRatingInput
             value={ratingHalfStars}

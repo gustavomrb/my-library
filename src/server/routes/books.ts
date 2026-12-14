@@ -73,6 +73,8 @@ function validateStatusRestrictions(
     isFavorite?: boolean;
     abandonmentReason?: string | null;
     abandonmentNote?: string | null;
+    currentPage?: number | null;
+    progressPercent?: number;
   },
 ): string | null {
   if (!canRateReadingStatus(readingStatus)) {
@@ -81,6 +83,12 @@ function validateStatusRestrictions(
     }
     if (fields.impressionText !== undefined && fields.impressionText !== null) {
       return 'Impressão geral só está disponível após iniciar a leitura do Livro.';
+    }
+    if (
+      (fields.progressPercent !== undefined && fields.progressPercent > 0) ||
+      (fields.currentPage !== undefined && fields.currentPage !== null && fields.currentPage > 0)
+    ) {
+      return 'Não é possível registrar Progresso de leitura em um Livro com Estado Não iniciado.';
     }
   }
   if (!canFavoriteReadingStatus(readingStatus) && fields.isFavorite === true) {
@@ -95,6 +103,50 @@ function validateStatusRestrictions(
     }
   }
   return null;
+}
+
+type ExplicitProgressResult =
+  | { ok: true; applied: false }
+  | { ok: true; applied: true; currentPage: number | null; progressPercent?: number }
+  | { ok: false; error: string };
+
+function resolveExplicitProgress(
+  input: { currentPage?: number | null; progressPercent?: number },
+  totalPages: number | null,
+): ExplicitProgressResult {
+  if (input.currentPage !== undefined && input.currentPage !== null) {
+    if (totalPages === null || totalPages <= 0) {
+      return {
+        ok: false,
+        error: 'Informe o total de páginas para atualizar o Progresso de leitura por página atual.',
+      };
+    }
+    const normalized = normalizeProgressFromPage(input.currentPage, totalPages);
+    return {
+      ok: true,
+      applied: true,
+      currentPage: normalized.currentPage,
+      progressPercent: normalized.progressPercent,
+    };
+  }
+  if (input.progressPercent !== undefined) {
+    const normalized = normalizeProgressFromPercent(input.progressPercent, totalPages);
+    return {
+      ok: true,
+      applied: true,
+      currentPage: normalized.currentPage,
+      progressPercent: normalized.progressPercent,
+    };
+  }
+  if (input.currentPage === null) {
+    return {
+      ok: true,
+      applied: true,
+      currentPage: null,
+      progressPercent: totalPages !== null && totalPages > 0 ? 0 : undefined,
+    };
+  }
+  return { ok: true, applied: false };
 }
 
 export function createBootstrapRoutes(db: AppDatabase) {
@@ -148,20 +200,13 @@ export function createBookRoutes(db: AppDatabase) {
     let initialCurrentPage: number | null = null;
     let initialProgressPercent = 0;
 
-    if (data.currentPage !== undefined && data.currentPage !== null) {
-      if (totalPages === null || totalPages <= 0) {
-        return c.json(
-          { error: 'Informe o total de páginas para atualizar o Progresso de leitura por página atual.' },
-          400,
-        );
-      }
-      const normalized = normalizeProgressFromPage(data.currentPage, totalPages);
-      initialCurrentPage = normalized.currentPage;
-      initialProgressPercent = normalized.progressPercent;
-    } else if (data.progressPercent !== undefined) {
-      const normalized = normalizeProgressFromPercent(data.progressPercent, totalPages);
-      initialCurrentPage = normalized.currentPage;
-      initialProgressPercent = normalized.progressPercent;
+    const createProgress = resolveExplicitProgress(data, totalPages);
+    if (!createProgress.ok) {
+      return c.json({ error: createProgress.error }, 400);
+    }
+    if (createProgress.applied) {
+      initialCurrentPage = createProgress.currentPage;
+      initialProgressPercent = createProgress.progressPercent ?? 0;
     } else if (data.readingStatus === 'lido') {
       initialProgressPercent = 100;
       initialCurrentPage = totalPages !== null && totalPages > 0 ? totalPages : null;
@@ -350,26 +395,21 @@ export function createBookRoutes(db: AppDatabase) {
       }
     }
 
-    if (data.currentPage !== undefined && data.currentPage !== null) {
-      if (effectiveTotalPages === null || effectiveTotalPages <= 0) {
-        return c.json(
-          { error: 'Informe o total de páginas para atualizar o Progresso de leitura por página atual.' },
-          400,
-        );
+    const patchProgress = resolveExplicitProgress(data, effectiveTotalPages);
+    if (!patchProgress.ok) {
+      return c.json({ error: patchProgress.error }, 400);
+    }
+
+    if (effectiveReadingStatus !== 'nao_iniciado' && patchProgress.applied) {
+      updates.currentPage = patchProgress.currentPage;
+      if (patchProgress.progressPercent !== undefined) {
+        updates.progressPercent = patchProgress.progressPercent;
       }
-      const normalized = normalizeProgressFromPage(data.currentPage, effectiveTotalPages);
-      updates.currentPage = normalized.currentPage;
-      updates.progressPercent = normalized.progressPercent;
-    } else if (data.progressPercent !== undefined) {
-      const normalized = normalizeProgressFromPercent(data.progressPercent, effectiveTotalPages);
-      updates.currentPage = normalized.currentPage;
-      updates.progressPercent = normalized.progressPercent;
-    } else if (data.currentPage === null) {
-      updates.currentPage = null;
-      if (effectiveTotalPages !== null && effectiveTotalPages > 0) {
-        updates.progressPercent = 0;
-      }
-    } else if (data.totalPages !== undefined && !statusChanged) {
+    } else if (
+      data.totalPages !== undefined &&
+      updates.progressPercent === undefined &&
+      updates.currentPage === undefined
+    ) {
       if (effectiveTotalPages === null || effectiveTotalPages <= 0) {
         updates.currentPage = null;
       } else if (existing.progressPercent > 0 || existing.currentPage !== null) {

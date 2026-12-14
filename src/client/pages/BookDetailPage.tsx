@@ -1,6 +1,5 @@
 import {
   ArrowLeft,
-  Calendar,
   Check,
   CheckCircle2,
   Gauge,
@@ -9,12 +8,10 @@ import {
   PenLine,
   Star,
   Trash2,
-  X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  ABANDONMENT_REASON_LABELS,
   BOOK_FORMAT_LABELS,
   OWNERSHIP_STATUSES,
   OWNERSHIP_STATUS_LABELS,
@@ -38,14 +35,16 @@ import {
   parseBookFormState,
   type BookFormState,
 } from '../components/BookMetadataFields';
-import { ProgressRing } from '../components/ProgressRing';
+import {
+  BookEvaluationCard,
+  ReadingProgressCard,
+} from '../components/ReadingSummaryCards';
 import {
   AbandonmentModal,
   ClosureModal,
   ConfirmResetModal,
   ProgressModal,
 } from '../components/ReadingTransitionModals';
-import { StarRatingInput } from '../components/StarRatingInput';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import { deleteBook, fetchBootstrap, updateBook } from '../lib/books-api';
@@ -237,14 +236,6 @@ export function BookDetailPage() {
       return;
     }
 
-    if (next === 'nao_iniciado') {
-      await patchCurrentBook(
-        { readingStatus: 'nao_iniciado' },
-        'Estado de leitura atualizado para Não iniciado.',
-      );
-      return;
-    }
-
     await patchCurrentBook(
       { readingStatus: next },
       `Estado de leitura atualizado para ${READING_STATUS_LABELS[next]}.`,
@@ -361,8 +352,14 @@ export function BookDetailPage() {
       return;
     }
 
+    const {
+      ownershipStatus: _ignoredOwnership,
+      readingStatus: _ignoredReading,
+      ...metadataUpdates
+    } = parsed.data;
+
     setSaving(true);
-    const result = await updateBook(book.id, parsed.data);
+    const result = await updateBook(book.id, metadataUpdates);
     setSaving(false);
 
     if (!result.ok) {
@@ -768,248 +765,28 @@ export function BookDetailPage() {
       {/* Conteúdo das abas */}
       {activeTab === 'resumo' && (
         <div className="space-y-4">
-          {/* Card de Progresso de leitura, Motivo de abandono e Datas */}
-          <section className="soft-card rounded-[22px] p-5 sm:p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <ProgressRing percent={book.progressPercent} size={58} strokeWidth={4.5} />
-                <div>
-                  <h2 className="font-display text-[15px] font-bold text-[var(--ink)]">
-                    Progresso de leitura
-                  </h2>
-                  <p className="text-[13.5px] text-[var(--muted)] mt-0.5">
-                    {book.totalPages !== null && book.totalPages > 0 ? (
-                      book.currentPage !== null ? (
-                        <>
-                          Página <strong className="text-[var(--ink)]">{book.currentPage}</strong>{' '}
-                          de {book.totalPages} ({book.progressPercent}%)
-                        </>
-                      ) : (
-                        <>
-                          {book.progressPercent}% de {book.totalPages} páginas
-                        </>
-                      )
-                    ) : (
-                      <>{book.progressPercent}% concluído</>
-                    )}
-                  </p>
-                </div>
-              </div>
+          <ReadingProgressCard
+            book={book}
+            busy={updatingBook}
+            onOpenProgress={() => setActiveModal('progress')}
+            onOpenAbandonment={() => setActiveModal('abandonment')}
+            onDateChange={(field, value) => void handleDateChange(field, value)}
+          />
 
-              {canUpdateProgress && (
-                <button
-                  type="button"
-                  disabled={updatingBook}
-                  onClick={() => setActiveModal('progress')}
-                  className="px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
-                >
-                  Atualizar progresso
-                </button>
-              )}
-            </div>
-
-            {book.readingStatus === 'abandonado' && (
-              <div className="rounded-2xl bg-[var(--bg)] border border-[var(--border)] p-4 flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <div className="text-[12px] font-semibold text-[var(--muted)]">
-                    Motivo de abandono
-                  </div>
-                  <div className="text-[14px] font-semibold text-[var(--ink)]">
-                    {book.abandonmentReason
-                      ? ABANDONMENT_REASON_LABELS[book.abandonmentReason]
-                      : 'Nenhum motivo registrado'}
-                  </div>
-                  {book.abandonmentNote && (
-                    <p className="text-[13px] text-[var(--ink-2)] leading-relaxed">
-                      {book.abandonmentNote}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  disabled={updatingBook}
-                  onClick={() => setActiveModal('abandonment')}
-                  className="px-3 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border-strong)] hover:bg-[var(--soft)] transition-colors cursor-pointer shrink-0"
-                >
-                  Editar motivo
-                </button>
-              </div>
-            )}
-
-            {/* Datas de início e término (sempre editáveis e removíveis) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--border)]">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="reading-started-at"
-                    className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ink-2)]"
-                  >
-                    <Calendar className="w-3.5 h-3.5 text-[var(--muted)]" />
-                    <span>Data de início</span>
-                  </label>
-                  {book.startedAt && (
-                    <button
-                      type="button"
-                      disabled={updatingBook}
-                      aria-label="Limpar data de início"
-                      onClick={() => void handleDateChange('startedAt', null)}
-                      className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      <span>Limpar</span>
-                    </button>
-                  )}
-                </div>
-                <input
-                  id="reading-started-at"
-                  type="date"
-                  disabled={updatingBook}
-                  value={book.startedAt ?? ''}
-                  onChange={(e) => {
-                    const next = e.target.value.trim() || null;
-                    void handleDateChange('startedAt', next);
-                  }}
-                  className="soft-input"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="reading-finished-at"
-                    className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ink-2)]"
-                  >
-                    <Calendar className="w-3.5 h-3.5 text-[var(--muted)]" />
-                    <span>Data de término</span>
-                  </label>
-                  {book.finishedAt && (
-                    <button
-                      type="button"
-                      disabled={updatingBook}
-                      aria-label="Limpar data de término"
-                      onClick={() => void handleDateChange('finishedAt', null)}
-                      className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      <span>Limpar</span>
-                    </button>
-                  )}
-                </div>
-                <input
-                  id="reading-finished-at"
-                  type="date"
-                  disabled={updatingBook}
-                  value={book.finishedAt ?? ''}
-                  onChange={(e) => {
-                    const next = e.target.value.trim() || null;
-                    void handleDateChange('finishedAt', next);
-                  }}
-                  className="soft-input"
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Card de Sua Avaliação & Favorito */}
-          <section
-            ref={evaluationSectionRef}
-            aria-label="Sua Avaliação"
-            className="soft-card rounded-[22px] p-5 sm:p-6 space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-[15px] font-bold text-[var(--ink)]">
-                Sua Avaliação
-              </h2>
-
-              {canFavorite ? (
-                <button
-                  type="button"
-                  disabled={updatingBook}
-                  aria-pressed={book.isFavorite}
-                  onClick={() => void handleToggleFavorite()}
-                  className={[
-                    'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer',
-                    book.isFavorite
-                      ? 'bg-[var(--accent-tint)] text-[var(--accent-dark)] border-[var(--accent)]/35'
-                      : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--ink)]',
-                  ].join(' ')}
-                >
-                  <Heart
-                    className="w-3.5 h-3.5"
-                    fill={book.isFavorite ? 'var(--accent)' : 'none'}
-                    stroke={book.isFavorite ? 'var(--accent)' : 'currentColor'}
-                  />
-                  <span>{book.isFavorite ? 'Favorito' : 'Favoritar'}</span>
-                </button>
-              ) : (
-                <span className="text-[12px] text-[var(--muted)]">
-                  Favorito indisponível em {READING_STATUS_LABELS[book.readingStatus]}
-                </span>
-              )}
-            </div>
-
-            {canRate ? (
-              <div className="space-y-4">
-                <StarRatingInput
-                  value={book.ratingHalfStars}
-                  onChange={(next) => void handleRatingChange(next)}
-                  disabled={updatingBook}
-                />
-
-                <div className="space-y-2">
-                  <label
-                    htmlFor="book-impression-text"
-                    className="block text-[12.5px] font-semibold text-[var(--ink-2)]"
-                  >
-                    Impressão geral (100% privada)
-                  </label>
-                  <textarea
-                    id="book-impression-text"
-                    rows={3}
-                    disabled={updatingBook}
-                    value={impressionDraft}
-                    onChange={(e) => setImpressionDraft(e.target.value)}
-                    placeholder="O que ficou desse Livro para você?"
-                    className="soft-input resize-y"
-                  />
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    {book.impressionText && (
-                      <button
-                        type="button"
-                        disabled={updatingBook}
-                        onClick={() => {
-                          setImpressionDraft('');
-                          void patchCurrentBook(
-                            { impressionText: null },
-                            'Impressão geral removida.',
-                          );
-                        }}
-                        className="px-3.5 py-2 rounded-xl text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
-                      >
-                        Limpar impressão
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={
-                        updatingBook ||
-                        (impressionDraft.trim() || null) === (book.impressionText ?? null)
-                      }
-                      onClick={() => void handleSaveImpression()}
-                      className="px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                    >
-                      Salvar impressão
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <p className="text-[13.5px] text-[var(--muted)] leading-relaxed">
-                A Avaliação e o Favorito ficam disponíveis assim que você iniciar a leitura deste
-                Livro.
-              </p>
-            )}
-          </section>
+          <BookEvaluationCard
+            book={book}
+            busy={updatingBook}
+            impressionDraft={impressionDraft}
+            sectionRef={evaluationSectionRef}
+            onImpressionDraftChange={setImpressionDraft}
+            onToggleFavorite={() => void handleToggleFavorite()}
+            onRatingChange={(next) => void handleRatingChange(next)}
+            onSaveImpression={() => void handleSaveImpression()}
+            onClearImpression={() => {
+              setImpressionDraft('');
+              void patchCurrentBook({ impressionText: null }, 'Impressão geral removida.');
+            }}
+          />
 
           {/* Card de Resumo (Gêneros, Sinopse e ficha técnica) */}
           <section className="soft-card rounded-[22px] p-5 sm:p-6 space-y-5">
@@ -1102,6 +879,7 @@ export function BookDetailPage() {
             value={form}
             onChange={setForm}
             collapsibleDetails={false}
+            showStatusControls={false}
             idPrefix="edit-book"
           />
 

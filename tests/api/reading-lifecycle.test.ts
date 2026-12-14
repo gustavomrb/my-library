@@ -415,5 +415,38 @@ describe('Ciclo de leitura: Progresso, Avaliação, Favorito, Motivo de abandono
     ).book;
     expect(noPagesReread.progressPercent).toBe(0);
     expect(noPagesReread.currentPage).toBeNull();
+
+    // Não permite gravar progresso > 0 combinado com transição para Não iniciado
+    const badCombinedReset = await patchBook(noPagesBook.id, {
+      readingStatus: 'nao_iniciado',
+      progressPercent: 50,
+    });
+    expect(badCombinedReset.status).toBe(400);
+
+    // Transição que preserva progresso combinada com alteração/remoção de totalPages ressincroniza currentPage
+    const syncBookRes = await createBook({
+      title: 'Livro Sincronizado',
+      authors: ['Autora'],
+      readingStatus: 'lendo',
+      totalPages: 400,
+      currentPage: 200,
+    });
+    const { book: syncBook } = (await syncBookRes.json()) as { book: Book };
+
+    const pauseRescaled = (
+      (await (await patchBook(syncBook.id, { readingStatus: 'pausado', totalPages: 200 })).json()) as {
+        book: Book;
+      }
+    ).book;
+    expect(pauseRescaled.progressPercent).toBe(50);
+    expect(pauseRescaled.currentPage).toBe(100);
+
+    const abandonClearedTotal = (
+      (await (await patchBook(syncBook.id, { readingStatus: 'abandonado', totalPages: null })).json()) as {
+        book: Book;
+      }
+    ).book;
+    expect(abandonClearedTotal.progressPercent).toBe(50);
+    expect(abandonClearedTotal.currentPage).toBeNull();
   });
 });

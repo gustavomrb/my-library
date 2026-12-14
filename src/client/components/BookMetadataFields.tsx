@@ -139,6 +139,7 @@ interface BookMetadataFieldsProps {
   value: BookFormState;
   onChange: (next: BookFormState) => void;
   collapsibleDetails?: boolean;
+  showStatusControls?: boolean;
   idPrefix?: string;
 }
 
@@ -146,6 +147,7 @@ export function BookMetadataFields({
   value,
   onChange,
   collapsibleDetails = true,
+  showStatusControls = true,
   idPrefix = 'book',
 }: BookMetadataFieldsProps) {
   const [detailsOpen, setDetailsOpen] = useState(!collapsibleDetails);
@@ -280,6 +282,7 @@ export function BookMetadataFields({
       </div>
 
       {/* Situação de posse e Estado de leitura (estritamente independentes) */}
+      {showStatusControls && (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-[var(--border)]">
         <fieldset className="space-y-2">
           <legend className="text-[13px] font-semibold text-[var(--ink-2)]">
@@ -335,6 +338,7 @@ export function BookMetadataFields({
           </div>
         </fieldset>
       </div>
+      )}
 
       {/* Formatos */}
       <fieldset className="space-y-2 pt-2 border-t border-[var(--border)]">
