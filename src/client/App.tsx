@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AddBookPage } from './pages/AddBookPage';
+import { BookDetailPage } from './pages/BookDetailPage';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { LoginPage } from './pages/LoginPage';
@@ -42,6 +43,7 @@ export function App() {
           >
             <Route path="/" element={<HomePage />} />
             <Route path="/biblioteca" element={<LibraryPage />} />
+            <Route path="/livros/:id" element={<BookDetailPage />} />
             <Route path="/recomendacoes" element={<RecommendationsPage />} />
             <Route path="/adicionar" element={<AddBookPage />} />
             <Route path="/configuracoes" element={<SettingsPage />} />

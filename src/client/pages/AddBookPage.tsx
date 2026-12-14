@@ -1,35 +1,116 @@
-import { Plus } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { ArrowLeft, Check } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { OWNERSHIP_STATUSES, type OwnershipStatus } from '@shared/books';
+import {
+  BookMetadataFields,
+  createEmptyBookFormState,
+  parseBookFormState,
+  type BookFormState,
+} from '../components/BookMetadataFields';
+import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+import { createBook } from '../lib/books-api';
+
+function resolveInitialOwnership(param: string | null): OwnershipStatus {
+  if (param && (OWNERSHIP_STATUSES as readonly string[]).includes(param)) {
+    return param as OwnershipStatus;
+  }
+  return 'no_acervo';
+}
 
 export function AddBookPage() {
-  return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-[25px] md:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
-          Adicionar Livro
-        </h1>
-        <p className="text-[13.5px] text-[var(--muted)] mt-1">
-          Cadastre um Livro na sua Biblioteca por busca, código de barras ou manualmente.
-        </p>
-      </header>
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialOwnership = resolveInitialOwnership(searchParams.get('posse'));
 
-      <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
-        <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
-          <Plus className="w-5 h-5" strokeWidth={2.3} />
-        </div>
-        <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
-          Catalogação em breve
-        </h2>
-        <p className="text-[14px] text-[var(--muted)] mt-1 max-w-[44ch]">
-          O cadastro de Livros será habilitado na próxima entrega da Biblioteca.
-        </p>
+  const [form, setForm] = useState<BookFormState>(() =>
+    createEmptyBookFormState(initialOwnership),
+  );
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<StatusBannerProps | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFeedback(null);
+
+    const parsed = parseBookFormState(form);
+    if (!parsed.ok) {
+      setFeedback({ tone: 'error', message: parsed.message });
+      return;
+    }
+
+    setSaving(true);
+    const result = await createBook({
+      ...parsed.data,
+      coverSource: 'typographic',
+    });
+    setSaving(false);
+
+    if (!result.ok) {
+      setFeedback({ tone: 'error', message: result.message });
+      return;
+    }
+
+    navigate(`/livros/${result.data.id}`, {
+      replace: true,
+      state: { statusMessage: 'Livro adicionado à Biblioteca.' },
+    });
+  }
+
+  return (
+    <div className="space-y-6 max-w-[760px]">
+      <header className="space-y-2">
         <Link
           to="/biblioteca"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors mt-5"
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
-          Voltar para Biblioteca
+          <ArrowLeft className="w-4 h-4" />
+          <span>Voltar para Biblioteca</span>
         </Link>
-      </section>
+
+        <div>
+          <h1 className="font-display text-[25px] md:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
+            Adicionar Livro
+          </h1>
+          <p className="text-[13.5px] text-[var(--muted)] mt-1">
+            Cadastro manual: informe ao menos o título e um Autor. Todos os demais campos são
+            opcionais.
+          </p>
+        </div>
+      </header>
+
+      {feedback && <StatusBanner tone={feedback.tone} message={feedback.message} />}
+
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="soft-card rounded-[22px] p-5 sm:p-7 space-y-6"
+      >
+        <BookMetadataFields
+          value={form}
+          onChange={setForm}
+          collapsibleDetails={true}
+          idPrefix="add-book"
+        />
+
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[var(--border)]">
+          <Link
+            to="/biblioteca"
+            className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors"
+          >
+            Cancelar
+          </Link>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="soft-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-[14px] cursor-pointer"
+          >
+            <Check className="w-4 h-4" strokeWidth={2.5} />
+            <span>{saving ? 'Salvando...' : 'Salvar Livro'}</span>
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

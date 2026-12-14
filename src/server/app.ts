@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { createAuth, type AppAuth, type AuthEnv } from './auth.js';
 import type { AppDatabase } from './db/client.js';
 import { createAccountRoutes } from './routes/account.js';
+import { createBookRoutes, createBootstrapRoutes } from './routes/books.js';
 
 export interface CreateAppOptions {
   db: AppDatabase;
@@ -48,6 +49,8 @@ export function createApp(options: CreateAppOptions) {
   });
 
   app.route('/api/account', createAccountRoutes(options.db));
+  app.route('/api/bootstrap', createBootstrapRoutes(options.db));
+  app.route('/api/books', createBookRoutes(options.db));
 
   return app;
 }

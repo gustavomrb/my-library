@@ -1,0 +1,32 @@
+CREATE TABLE "books" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"title" text NOT NULL,
+	"authors" text[] NOT NULL,
+	"isbn" text,
+	"language" text,
+	"publisher" text,
+	"published_year" integer,
+	"total_pages" integer,
+	"synopsis" text,
+	"formats" text[] DEFAULT '{}'::text[] NOT NULL,
+	"genres" text[] DEFAULT '{}'::text[] NOT NULL,
+	"cover_url" text,
+	"cover_source" text DEFAULT 'typographic' NOT NULL,
+	"external_rating" numeric(3, 2),
+	"external_ratings_count" integer,
+	"ownership_status" text DEFAULT 'no_acervo' NOT NULL,
+	"reading_status" text DEFAULT 'nao_iniciado' NOT NULL,
+	"current_page" integer,
+	"progress_percent" integer DEFAULT 0 NOT NULL,
+	"started_at" timestamp with time zone,
+	"finished_at" timestamp with time zone,
+	"rating_half_stars" integer,
+	"impression_text" text,
+	"is_favorite" boolean DEFAULT false NOT NULL,
+	"abandonment_reason" text,
+	"abandonment_note" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX "books_isbn_idx" ON "books" USING btree ("isbn");

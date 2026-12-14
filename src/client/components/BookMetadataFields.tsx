@@ -1,0 +1,595 @@
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  Headphones,
+  Plus,
+  Tablet,
+  X,
+} from 'lucide-react';
+import { useState, type KeyboardEvent } from 'react';
+import {
+  BASE_GENRES,
+  BOOK_FORMATS,
+  BOOK_FORMAT_LABELS,
+  OWNERSHIP_STATUSES,
+  OWNERSHIP_STATUS_LABELS,
+  READING_STATUSES,
+  READING_STATUS_LABELS,
+  type Book,
+  type BookFormat,
+  type OwnershipStatus,
+  type ReadingStatus,
+} from '@shared/books';
+
+export interface BookFormState {
+  title: string;
+  authors: string[];
+  ownershipStatus: OwnershipStatus;
+  readingStatus: ReadingStatus;
+  formats: BookFormat[];
+  genres: string[];
+  isbn: string;
+  language: string;
+  publisher: string;
+  publishedYear: string;
+  totalPages: string;
+  synopsis: string;
+}
+
+export function createEmptyBookFormState(
+  initialOwnership: OwnershipStatus = 'no_acervo',
+): BookFormState {
+  return {
+    title: '',
+    authors: [''],
+    ownershipStatus: initialOwnership,
+    readingStatus: 'nao_iniciado',
+    formats: [],
+    genres: [],
+    isbn: '',
+    language: '',
+    publisher: '',
+    publishedYear: '',
+    totalPages: '',
+    synopsis: '',
+  };
+}
+
+export function bookToFormState(book: Book): BookFormState {
+  return {
+    title: book.title,
+    authors: book.authors.length > 0 ? [...book.authors] : [''],
+    ownershipStatus: book.ownershipStatus,
+    readingStatus: book.readingStatus,
+    formats: [...book.formats],
+    genres: [...book.genres],
+    isbn: book.isbn ?? '',
+    language: book.language ?? '',
+    publisher: book.publisher ?? '',
+    publishedYear: book.publishedYear !== null ? String(book.publishedYear) : '',
+    totalPages: book.totalPages !== null ? String(book.totalPages) : '',
+    synopsis: book.synopsis ?? '',
+  };
+}
+
+export interface ParsedBookFormPayload {
+  title: string;
+  authors: string[];
+  ownershipStatus: OwnershipStatus;
+  readingStatus: ReadingStatus;
+  formats: BookFormat[];
+  genres: string[];
+  isbn: string | null;
+  language: string | null;
+  publisher: string | null;
+  publishedYear: number | null;
+  totalPages: number | null;
+  synopsis: string | null;
+}
+
+export function parseBookFormState(
+  state: BookFormState,
+): { ok: true; data: ParsedBookFormPayload } | { ok: false; message: string } {
+  const title = state.title.trim();
+  if (!title) {
+    return { ok: false, message: 'Informe o título do Livro.' };
+  }
+
+  const authors = state.authors.map((a) => a.trim()).filter(Boolean);
+  if (authors.length === 0) {
+    return { ok: false, message: 'Informe ao menos um Autor.' };
+  }
+
+  let publishedYear: number | null = null;
+  if (state.publishedYear.trim()) {
+    const parsedYear = Number(state.publishedYear.trim());
+    if (!Number.isInteger(parsedYear) || parsedYear < 1 || parsedYear > 9999) {
+      return { ok: false, message: 'Informe um ano de publicação válido.' };
+    }
+    publishedYear = parsedYear;
+  }
+
+  let totalPages: number | null = null;
+  if (state.totalPages.trim()) {
+    const parsedPages = Number(state.totalPages.trim());
+    if (!Number.isInteger(parsedPages) || parsedPages < 1 || parsedPages > 100000) {
+      return { ok: false, message: 'O total de páginas deve ser um número inteiro maior que zero.' };
+    }
+    totalPages = parsedPages;
+  }
+
+  return {
+    ok: true,
+    data: {
+      title,
+      authors,
+      ownershipStatus: state.ownershipStatus,
+      readingStatus: state.readingStatus,
+      formats: state.formats,
+      genres: state.genres,
+      isbn: state.isbn.trim() || null,
+      language: state.language.trim() || null,
+      publisher: state.publisher.trim() || null,
+      publishedYear,
+      totalPages,
+      synopsis: state.synopsis.trim() || null,
+    },
+  };
+}
+
+const OWNERSHIP_ACTIVE_STYLE: Record<OwnershipStatus, string> = {
+  no_acervo: 'bg-[var(--acervo-bg)] text-[var(--acervo-fg)] border-[var(--acervo-fg)]/30',
+  lista_de_desejos: 'bg-[var(--desejos-bg)] text-[var(--desejos-fg)] border-[var(--desejos-fg)]/30',
+  nao_possuo: 'bg-[var(--naopossuo-bg)] text-[var(--naopossuo-fg)] border-[var(--naopossuo-fg)]/30',
+};
+
+const FORMAT_ICONS: Record<BookFormat, typeof BookOpen> = {
+  fisico: BookOpen,
+  ebook: Tablet,
+  audiobook: Headphones,
+};
+
+const BASE_GENRES_LOWER = new Set<string>(
+  BASE_GENRES.map((genre) => genre.toLocaleLowerCase('pt-BR')),
+);
+
+interface BookMetadataFieldsProps {
+  value: BookFormState;
+  onChange: (next: BookFormState) => void;
+  collapsibleDetails?: boolean;
+  idPrefix?: string;
+}
+
+export function BookMetadataFields({
+  value,
+  onChange,
+  collapsibleDetails = true,
+  idPrefix = 'book',
+}: BookMetadataFieldsProps) {
+  const [detailsOpen, setDetailsOpen] = useState(!collapsibleDetails);
+  const [customGenreInput, setCustomGenreInput] = useState('');
+
+  const customGenres = value.genres.filter(
+    (genre) => !BASE_GENRES_LOWER.has(genre.toLocaleLowerCase('pt-BR')),
+  );
+
+  function updateAuthor(index: number, nextAuthor: string) {
+    const authors = [...value.authors];
+    authors[index] = nextAuthor;
+    onChange({ ...value, authors });
+  }
+
+  function addAuthorField() {
+    onChange({ ...value, authors: [...value.authors, ''] });
+  }
+
+  function removeAuthorField(index: number) {
+    if (value.authors.length <= 1) return;
+    onChange({
+      ...value,
+      authors: value.authors.filter((_, idx) => idx !== index),
+    });
+  }
+
+  function toggleFormat(format: BookFormat) {
+    const exists = value.formats.includes(format);
+    const formats = exists
+      ? value.formats.filter((item) => item !== format)
+      : [...value.formats, format];
+    onChange({ ...value, formats });
+  }
+
+  function toggleGenre(genre: string) {
+    const lower = genre.toLocaleLowerCase('pt-BR');
+    const exists = value.genres.some((item) => item.toLocaleLowerCase('pt-BR') === lower);
+    const genres = exists
+      ? value.genres.filter((item) => item.toLocaleLowerCase('pt-BR') !== lower)
+      : [...value.genres, genre];
+    onChange({ ...value, genres });
+  }
+
+  function addCustomGenre() {
+    const trimmed = customGenreInput.trim();
+    if (!trimmed) return;
+    const lower = trimmed.toLocaleLowerCase('pt-BR');
+    const matchingBase = BASE_GENRES.find(
+      (item) => item.toLocaleLowerCase('pt-BR') === lower,
+    );
+    const finalGenre = matchingBase ?? trimmed;
+    const exists = value.genres.some((item) => item.toLocaleLowerCase('pt-BR') === lower);
+    if (!exists) {
+      onChange({ ...value, genres: [...value.genres, finalGenre] });
+    }
+    setCustomGenreInput('');
+  }
+
+  function handleCustomGenreKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      addCustomGenre();
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Título e Autores */}
+      <div className="space-y-4">
+        <div>
+          <label
+            htmlFor={`${idPrefix}-title`}
+            className="block text-[13px] font-semibold text-[var(--ink-2)] mb-1.5"
+          >
+            Título <span className="text-[var(--accent)]">*</span>
+          </label>
+          <input
+            id={`${idPrefix}-title`}
+            type="text"
+            required
+            value={value.title}
+            onChange={(e) => onChange({ ...value, title: e.target.value })}
+            placeholder="Ex.: Torto Arado"
+            className="soft-input"
+          />
+        </div>
+
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor={`${idPrefix}-author-0`}
+              className="block text-[13px] font-semibold text-[var(--ink-2)]"
+            >
+              Autor <span className="text-[var(--accent)]">*</span>
+            </label>
+            <button
+              type="button"
+              onClick={addAuthorField}
+              className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--accent-dark)] hover:text-[var(--accent)] transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" strokeWidth={2.4} />
+              <span>Adicionar outro Autor</span>
+            </button>
+          </div>
+
+          {value.authors.map((author, index) => (
+            <div key={index} className="flex items-center gap-2">
+              <input
+                id={`${idPrefix}-author-${index}`}
+                type="text"
+                required={index === 0}
+                aria-label={index === 0 ? 'Autor' : `Autor ${index + 1}`}
+                value={author}
+                onChange={(e) => updateAuthor(index, e.target.value)}
+                placeholder={index === 0 ? 'Ex.: Itamar Vieira Junior' : 'Nome do coautor'}
+                className="soft-input"
+              />
+              {value.authors.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => removeAuthorField(index)}
+                  aria-label={`Remover Autor ${index + 1}`}
+                  className="w-10 h-10 shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--danger)] grid place-items-center transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Situação de posse e Estado de leitura (estritamente independentes) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-[var(--border)]">
+        <fieldset className="space-y-2">
+          <legend className="text-[13px] font-semibold text-[var(--ink-2)]">
+            Situação de posse
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {OWNERSHIP_STATUSES.map((status) => {
+              const selected = value.ownershipStatus === status;
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => onChange({ ...value, ownershipStatus: status })}
+                  className={[
+                    'px-3.5 py-2 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
+                    selected
+                      ? OWNERSHIP_ACTIVE_STYLE[status]
+                      : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
+                  ].join(' ')}
+                >
+                  {OWNERSHIP_STATUS_LABELS[status]}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <fieldset className="space-y-2">
+          <legend className="text-[13px] font-semibold text-[var(--ink-2)]">
+            Estado de leitura
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {READING_STATUSES.map((status) => {
+              const selected = value.readingStatus === status;
+              return (
+                <button
+                  key={status}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => onChange({ ...value, readingStatus: status })}
+                  className={[
+                    'px-3.5 py-2 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
+                    selected
+                      ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30'
+                      : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
+                  ].join(' ')}
+                >
+                  {READING_STATUS_LABELS[status]}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      </div>
+
+      {/* Formatos */}
+      <fieldset className="space-y-2 pt-2 border-t border-[var(--border)]">
+        <legend className="text-[13px] font-semibold text-[var(--ink-2)]">
+          Formatos <span className="font-normal text-[var(--muted)]">(opcional, múltipla escolha)</span>
+        </legend>
+        <div className="flex flex-wrap gap-2">
+          {BOOK_FORMATS.map((format) => {
+            const selected = value.formats.includes(format);
+            const Icon = FORMAT_ICONS[format];
+            return (
+              <button
+                key={format}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleFormat(format)}
+                className={[
+                  'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-[13px] font-semibold border transition-colors cursor-pointer',
+                  selected
+                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30'
+                    : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
+                ].join(' ')}
+              >
+                <Icon className="w-4 h-4" strokeWidth={2} />
+                <span>{BOOK_FORMAT_LABELS[format]}</span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      {/* Gêneros */}
+      <fieldset className="space-y-3 pt-2 border-t border-[var(--border)]">
+        <legend className="text-[13px] font-semibold text-[var(--ink-2)]">
+          Gêneros <span className="font-normal text-[var(--muted)]">(toque para selecionar ou adicione livremente)</span>
+        </legend>
+
+        <div className="flex flex-wrap gap-1.5">
+          {BASE_GENRES.map((genre) => {
+            const selected = value.genres.some(
+              (item) => item.toLocaleLowerCase('pt-BR') === genre.toLocaleLowerCase('pt-BR'),
+            );
+            return (
+              <button
+                key={genre}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => toggleGenre(genre)}
+                className={[
+                  'px-3 py-1.5 rounded-full text-[12.5px] font-medium border transition-colors cursor-pointer',
+                  selected
+                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30 font-semibold'
+                    : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
+                ].join(' ')}
+              >
+                {genre}
+              </button>
+            );
+          })}
+
+          {customGenres.map((genre) => (
+            <button
+              key={genre}
+              type="button"
+              aria-pressed={true}
+              onClick={() => toggleGenre(genre)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border bg-[var(--accent-tint)] text-[var(--accent-dark)] border-[var(--accent)]/30 cursor-pointer"
+            >
+              <span>{genre}</span>
+              <X className="w-3.5 h-3.5" />
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2 max-w-md">
+          <input
+            id={`${idPrefix}-custom-genre`}
+            type="text"
+            aria-label="Novo Gênero personalizado"
+            value={customGenreInput}
+            onChange={(e) => setCustomGenreInput(e.target.value)}
+            onKeyDown={handleCustomGenreKeyDown}
+            placeholder="Adicionar Gênero personalizado..."
+            className="soft-input !py-2 text-[13.5px]"
+          />
+          <button
+            type="button"
+            onClick={addCustomGenre}
+            className="px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors shrink-0 cursor-pointer"
+          >
+            Adicionar Gênero
+          </button>
+        </div>
+      </fieldset>
+
+      {/* Mais detalhes (expansível no cadastro, aberto em Detalhes) */}
+      <div className="pt-2 border-t border-[var(--border)]">
+        {collapsibleDetails ? (
+          <button
+            type="button"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen((prev) => !prev)}
+            className="w-full flex items-center justify-between py-2 text-left text-[14px] font-display font-bold text-[var(--ink)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
+          >
+            <span>Mais detalhes</span>
+            <span className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--muted)]">
+              <span>{detailsOpen ? 'Ocultar' : 'ISBN, editora, páginas, sinopse'}</span>
+              {detailsOpen ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </span>
+          </button>
+        ) : (
+          <h3 className="text-[14px] font-display font-bold text-[var(--ink)] pb-2">
+            Mais detalhes
+          </h3>
+        )}
+
+        {detailsOpen && (
+          <div className="mt-3 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label
+                  htmlFor={`${idPrefix}-isbn`}
+                  className="block text-[13px] font-semibold text-[var(--ink-2)] mb-1.5"
+                >
+                  ISBN
+                </label>
+                <input
+                  id={`${idPrefix}-isbn`}
+                  type="text"
+                  value={value.isbn}
+                  onChange={(e) => onChange({ ...value, isbn: e.target.value })}
+                  placeholder="Ex.: 9786580309313"
+                  className="soft-input"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${idPrefix}-language`}
+                  className="block text-[13px] font-semibold text-[var(--ink-2)] mb-1.5"
+                >
+                  Idioma
+                </label>
+                <input
+                  id={`${idPrefix}-language`}
+                  type="text"
+                  value={value.language}
+                  onChange={(e) => onChange({ ...value, language: e.target.value })}
+                  placeholder="Ex.: Português"
+                  className="soft-input"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${idPrefix}-publisher`}
+                  className="block text-[13px] font-semibold text-[var(--ink-2)] mb-1.5"
+                >
+                  Editora
+                </label>
+                <input
+                  id={`${idPrefix}-publisher`}
+                  type="text"
+                  value={value.publisher}
+                  onChange={(e) => onChange({ ...value, publisher: e.target.value })}
+                  placeholder="Ex.: Todavia"
+                  className="soft-input"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor={`${idPrefix}-published-year`}
+                    className="block text-[13px] font-semibold text-[var(--ink-2)] mb-1.5"
+                  >
+                    Ano de publicação
+                  </label>
+                  <input
+                    id={`${idPrefix}-published-year`}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={9999}
+                    value={value.publishedYear}
+                    onChange={(e) => onChange({ ...value, publishedYear: e.target.value })}
+                    placeholder="Ex.: 2019"
+                    className="soft-input"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`${idPrefix}-total-pages`}
+                    className="block text-[13px] font-semibold text-[var(--ink-2)] mb-1.5"
+                  >
+                    Total de páginas
+                  </label>
+                  <input
+                    id={`${idPrefix}-total-pages`}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={100000}
+                    value={value.totalPages}
+                    onChange={(e) => onChange({ ...value, totalPages: e.target.value })}
+                    placeholder="Ex.: 264"
+                    className="soft-input"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor={`${idPrefix}-synopsis`}
+                className="block text-[13px] font-semibold text-[var(--ink-2)] mb-1.5"
+              >
+                Sinopse
+              </label>
+              <textarea
+                id={`${idPrefix}-synopsis`}
+                rows={4}
+                value={value.synopsis}
+                onChange={(e) => onChange({ ...value, synopsis: e.target.value })}
+                placeholder="Breve descrição do Livro..."
+                className="soft-input resize-y"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

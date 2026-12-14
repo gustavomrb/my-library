@@ -1,0 +1,55 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  index,
+  integer,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+export const books = pgTable(
+  'books',
+  {
+    id: uuid('id').primaryKey(),
+    title: text('title').notNull(),
+    authors: text('authors').array().notNull(),
+    isbn: text('isbn'),
+    language: text('language'),
+    publisher: text('publisher'),
+    publishedYear: integer('published_year'),
+    totalPages: integer('total_pages'),
+    synopsis: text('synopsis'),
+    formats: text('formats')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    genres: text('genres')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    coverUrl: text('cover_url'),
+    coverSource: text('cover_source').notNull().default('typographic'),
+    externalRating: numeric('external_rating', { precision: 3, scale: 2 }),
+    externalRatingsCount: integer('external_ratings_count'),
+    ownershipStatus: text('ownership_status').notNull().default('no_acervo'),
+    readingStatus: text('reading_status').notNull().default('nao_iniciado'),
+    currentPage: integer('current_page'),
+    progressPercent: integer('progress_percent').notNull().default(0),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    ratingHalfStars: integer('rating_half_stars'),
+    impressionText: text('impression_text'),
+    isFavorite: boolean('is_favorite').notNull().default(false),
+    abandonmentReason: text('abandonment_reason'),
+    abandonmentNote: text('abandonment_note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('books_isbn_idx').on(table.isbn)],
+);
+
+export type BookRow = typeof books.$inferSelect;
+export type NewBookRow = typeof books.$inferInsert;

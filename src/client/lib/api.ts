@@ -20,7 +20,7 @@ interface BetterAuthSessionResponse {
   };
 }
 
-async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
+export async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
   try {
     const body = (await res.json()) as { error?: string; message?: string; code?: string };
     if (body.code === 'INVALID_EMAIL_OR_PASSWORD') {
