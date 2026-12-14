@@ -308,16 +308,69 @@ describe('API de Prateleiras e vínculos com Livros', () => {
     );
 
     // Em uma única chamada, remove bookB e adiciona bookC na shelf1
+    const futureUpdatedAt = new Date(Date.now() + 60_000).toISOString();
+    const staleUpdatedAt = new Date(Date.now() - 60_000).toISOString();
     const batchSwapRes = await app.request(`/api/shelves/${shelf1.id}/books`, {
       method: 'PUT',
       headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ bookIds: [bookA.id, bookC.id] }),
+      body: JSON.stringify({
+        bookIds: [bookA.id, bookC.id],
+        updatedAt: futureUpdatedAt,
+      }),
     });
     expect(batchSwapRes.status).toBe(200);
     const afterBatchSwap = (await batchSwapRes.json()) as ShelfBooksResponse;
     expect(afterBatchSwap.bookShelves.map((item) => item.bookId).sort()).toEqual(
       [bookA.id, bookC.id].sort(),
     );
+
+    // Last-write-wins: PUT com updatedAt mais antigo não sobrescreve vínculos mais novos
+    const stalePutRes = await app.request(`/api/shelves/${shelf1.id}/books`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        bookIds: [bookB.id],
+        updatedAt: staleUpdatedAt,
+      }),
+    });
+    expect(stalePutRes.status).toBe(200);
+    const afterStalePut = (await stalePutRes.json()) as ShelfBooksResponse;
+    expect(afterStalePut.bookShelves.map((item) => item.bookId).sort()).toEqual(
+      [bookA.id, bookC.id].sort(),
+    );
+
+    // Reenvio idempotente de POST /api/books continua retornando 200 mesmo se a Prateleira citada não existir mais
+    const tempShelf = await createShelfHelper('Temporária');
+    const idempotentBookId = crypto.randomUUID();
+    const createWithShelfRes = await app.request('/api/books', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        id: idempotentBookId,
+        title: 'Grande Sertão: Veredas',
+        authors: ['João Guimarães Rosa'],
+        shelfIds: [tempShelf.id],
+      }),
+    });
+    expect(createWithShelfRes.status).toBe(201);
+
+    const delTempShelf = await app.request(`/api/shelves/${tempShelf.id}`, {
+      method: 'DELETE',
+      headers: { cookie },
+    });
+    expect(delTempShelf.status).toBe(200);
+
+    const retryDeletedShelfBookRes = await app.request('/api/books', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        id: idempotentBookId,
+        title: 'Grande Sertão: Veredas',
+        authors: ['João Guimarães Rosa'],
+        shelfIds: [tempShelf.id],
+      }),
+    });
+    expect(retryDeletedShelfBookRes.status).toBe(200);
 
     // Um Livro pode pertencer a várias Prateleiras simultaneamente (via PATCH /api/books/:id)
     const invalidShelfPatch = await app.request(`/api/books/${bookA.id}`, {

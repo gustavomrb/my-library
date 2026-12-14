@@ -50,6 +50,7 @@ import { ShelfSelector } from '../components/ShelfSelector';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import { deleteBook, fetchBootstrap, updateBook } from '../lib/books-api';
+import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
 
 type DetailTab = 'resumo' | 'anotacoes' | 'detalhes';
@@ -377,11 +378,7 @@ export function BookDetailPage() {
       return { ok: false, error: created.message };
     }
     const newShelf = created.data;
-    setShelves((prev) =>
-      [...prev, newShelf].sort((a, b) =>
-        a.normalizedName.localeCompare(b.normalizedName),
-      ),
-    );
+    setShelves((prev) => insertShelfSorted(prev, newShelf));
     const nextShelfIds = [...bookShelfIds, newShelf.id];
     const updated = await patchCurrentBook(
       { shelfIds: nextShelfIds },

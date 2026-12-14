@@ -12,6 +12,7 @@ import {
 import { ShelfSelector } from '../components/ShelfSelector';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { createBook, fetchBootstrap } from '../lib/books-api';
+import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
 
 function resolveInitialOwnership(param: string | null): OwnershipStatus {
@@ -58,11 +59,7 @@ export function AddBookPage() {
     if (!result.ok) {
       return { ok: false, error: result.message };
     }
-    setShelves((prev) =>
-      [...prev, result.data].sort((a, b) =>
-        a.normalizedName.localeCompare(b.normalizedName),
-      ),
-    );
+    setShelves((prev) => insertShelfSorted(prev, result.data));
     setSelectedShelfIds((prev) =>
       prev.includes(result.data.id) ? prev : [...prev, result.data.id],
     );

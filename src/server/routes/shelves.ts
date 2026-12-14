@@ -17,6 +17,8 @@ import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
 import { bookShelves, books, shelves, type BookShelfRow, type ShelfRow } from '../db/schema/index.js';
 
+type DbLike = Pick<AppDatabase, 'select' | 'insert' | 'update' | 'delete'>;
+
 export function serializeShelf(row: ShelfRow): Shelf {
   return {
     id: row.id,
@@ -33,6 +35,79 @@ export function serializeBookShelf(row: BookShelfRow): BookShelf {
     shelfId: row.shelfId,
     addedAt: row.addedAt.toISOString(),
   };
+}
+
+export async function verifyShelvesExist(db: DbLike, shelfIds: string[]): Promise<boolean> {
+  if (shelfIds.length === 0) return true;
+  const found = await db
+    .select({ id: shelves.id })
+    .from(shelves)
+    .where(inArray(shelves.id, shelfIds));
+  return found.length === shelfIds.length;
+}
+
+export async function syncBookShelvesForBook(
+  db: DbLike,
+  bookId: string,
+  shelfIds: string[],
+  now: Date,
+): Promise<void> {
+  const existingLinks = await db
+    .select({ shelfId: bookShelves.shelfId })
+    .from(bookShelves)
+    .where(eq(bookShelves.bookId, bookId));
+  const existingSet = new Set(existingLinks.map((row) => row.shelfId));
+  const nextSet = new Set(shelfIds);
+
+  const toRemove = existingLinks
+    .filter((row) => !nextSet.has(row.shelfId))
+    .map((row) => row.shelfId);
+  const toAdd = shelfIds.filter((shelfId) => !existingSet.has(shelfId));
+
+  if (toRemove.length > 0) {
+    await db
+      .delete(bookShelves)
+      .where(and(eq(bookShelves.bookId, bookId), inArray(bookShelves.shelfId, toRemove)));
+  }
+
+  if (toAdd.length > 0) {
+    await db
+      .insert(bookShelves)
+      .values(toAdd.map((shelfId) => ({ bookId, shelfId, addedAt: now })))
+      .onConflictDoNothing();
+  }
+}
+
+async function syncBookShelvesForShelf(
+  db: DbLike,
+  shelfId: string,
+  bookIds: string[],
+  now: Date,
+): Promise<void> {
+  const existingLinks = await db
+    .select({ bookId: bookShelves.bookId })
+    .from(bookShelves)
+    .where(eq(bookShelves.shelfId, shelfId));
+  const existingSet = new Set(existingLinks.map((row) => row.bookId));
+  const nextSet = new Set(bookIds);
+
+  const toRemove = existingLinks
+    .filter((row) => !nextSet.has(row.bookId))
+    .map((row) => row.bookId);
+  const toAdd = bookIds.filter((bookId) => !existingSet.has(bookId));
+
+  if (toRemove.length > 0) {
+    await db
+      .delete(bookShelves)
+      .where(and(eq(bookShelves.shelfId, shelfId), inArray(bookShelves.bookId, toRemove)));
+  }
+
+  if (toAdd.length > 0) {
+    await db
+      .insert(bookShelves)
+      .values(toAdd.map((bookId) => ({ bookId, shelfId, addedAt: now })))
+      .onConflictDoNothing();
+  }
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -240,82 +315,65 @@ export function createShelfRoutes(db: AppDatabase) {
       );
     }
 
-    const shelfRows = await db
-      .select()
-      .from(shelves)
-      .where(eq(shelves.id, idParam.id))
-      .limit(1);
-    const shelf = shelfRows[0];
-    if (!shelf) {
+    const { bookIds, updatedAt } = parsed.data;
+    const incomingUpdatedAt = updatedAt ? new Date(updatedAt) : new Date();
+
+    const outcome = await db.transaction(async (tx) => {
+      const shelfRows = await tx
+        .select()
+        .from(shelves)
+        .where(eq(shelves.id, idParam.id))
+        .limit(1);
+      const shelf = shelfRows[0];
+      if (!shelf) {
+        return { kind: 'not_found' as const };
+      }
+
+      if (updatedAt && incomingUpdatedAt.getTime() < shelf.updatedAt.getTime()) {
+        const currentLinks = await tx
+          .select()
+          .from(bookShelves)
+          .where(eq(bookShelves.shelfId, idParam.id))
+          .orderBy(desc(bookShelves.addedAt));
+        return { kind: 'ok' as const, links: currentLinks };
+      }
+
+      if (bookIds.length > 0) {
+        const foundBooks = await tx
+          .select({ id: books.id })
+          .from(books)
+          .where(inArray(books.id, bookIds));
+        if (foundBooks.length !== bookIds.length) {
+          return { kind: 'invalid_books' as const };
+        }
+      }
+
+      await syncBookShelvesForShelf(tx, idParam.id, bookIds, incomingUpdatedAt);
+
+      await tx
+        .update(shelves)
+        .set({ updatedAt: incomingUpdatedAt })
+        .where(eq(shelves.id, idParam.id));
+
+      const finalLinks = await tx
+        .select()
+        .from(bookShelves)
+        .where(eq(bookShelves.shelfId, idParam.id))
+        .orderBy(desc(bookShelves.addedAt));
+
+      return { kind: 'ok' as const, links: finalLinks };
+    });
+
+    if (outcome.kind === 'not_found') {
       return c.json({ error: 'Prateleira não encontrada.' }, 404);
     }
-
-    const { bookIds, updatedAt } = parsed.data;
-    const now = updatedAt ? new Date(updatedAt) : new Date();
-
-    if (bookIds.length > 0) {
-      const foundBooks = await db
-        .select({ id: books.id })
-        .from(books)
-        .where(inArray(books.id, bookIds));
-      if (foundBooks.length !== bookIds.length) {
-        return c.json(
-          { error: 'Um ou mais Livros informados não foram encontrados.' },
-          400,
-        );
-      }
+    if (outcome.kind === 'invalid_books') {
+      return c.json({ error: 'Um ou mais Livros informados não foram encontrados.' }, 400);
     }
-
-    const existingLinks = await db
-      .select()
-      .from(bookShelves)
-      .where(eq(bookShelves.shelfId, idParam.id));
-    const existingBookIds = new Set(existingLinks.map((row) => row.bookId));
-    const nextBookIds = new Set(bookIds);
-
-    const toRemove = existingLinks
-      .filter((row) => !nextBookIds.has(row.bookId))
-      .map((row) => row.bookId);
-    const toAdd = bookIds.filter((bookId) => !existingBookIds.has(bookId));
-
-    if (toRemove.length > 0) {
-      await db
-        .delete(bookShelves)
-        .where(
-          and(
-            eq(bookShelves.shelfId, idParam.id),
-            inArray(bookShelves.bookId, toRemove),
-          ),
-        );
-    }
-
-    if (toAdd.length > 0) {
-      await db
-        .insert(bookShelves)
-        .values(
-          toAdd.map((bookId) => ({
-            bookId,
-            shelfId: idParam.id,
-            addedAt: now,
-          })),
-        )
-        .onConflictDoNothing();
-    }
-
-    await db
-      .update(shelves)
-      .set({ updatedAt: now })
-      .where(eq(shelves.id, idParam.id));
-
-    const finalLinks = await db
-      .select()
-      .from(bookShelves)
-      .where(eq(bookShelves.shelfId, idParam.id))
-      .orderBy(desc(bookShelves.addedAt));
 
     const payload: ShelfBooksResponse = {
       shelfId: idParam.id,
-      bookShelves: finalLinks.map(serializeBookShelf),
+      bookShelves: outcome.links.map(serializeBookShelf),
     };
     return c.json(payload);
   });

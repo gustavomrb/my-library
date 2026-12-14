@@ -1,17 +1,7 @@
 import { z } from 'zod';
+import { normalizeSearchText } from './text.js';
 
-export function normalizeSearchText(value: string): string {
-  return value
-    .trim()
-    .replace(/\s+/g, ' ')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
-
-export function normalizeShelfName(name: string): string {
-  return normalizeSearchText(name);
-}
+export const normalizeShelfName = normalizeSearchText;
 
 export const shelfIdSchema = z.uuid('Identificador de Prateleira inválido.');
 

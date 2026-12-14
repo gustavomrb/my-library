@@ -10,8 +10,8 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Book } from '@shared/books';
-import { normalizeSearchText, type BookShelf, type Shelf } from '@shared/shelves';
-import { BookCover } from '../components/BookCover';
+import type { BookShelf, Shelf } from '@shared/shelves';
+import { BookGrid } from '../components/BookGrid';
 import {
   DeleteShelfModal,
   ManageShelfBooksModal,
@@ -19,11 +19,8 @@ import {
 } from '../components/ShelfModals';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { fetchBootstrap } from '../lib/books-api';
+import { formatBookCount, matchesBookSearch } from '../lib/shelf-ui';
 import { deleteShelf, setShelfBooks, updateShelf } from '../lib/shelves-api';
-
-function formatBookCount(count: number): string {
-  return count === 1 ? '1 Livro' : `${count} Livros`;
-}
 
 export function ShelfDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -108,14 +105,10 @@ export function ShelfDetailPage() {
     return books.filter((book) => idSet.has(book.id));
   }, [books, shelfBookIds]);
 
-  const visibleBooks = useMemo(() => {
-    const normalizedQuery = normalizeSearchText(query);
-    if (!normalizedQuery) return shelfBooks;
-    return shelfBooks.filter((book) => {
-      const haystack = normalizeSearchText(`${book.title} ${book.authors.join(' ')}`);
-      return haystack.includes(normalizedQuery);
-    });
-  }, [shelfBooks, query]);
+  const visibleBooks = useMemo(
+    () => shelfBooks.filter((book) => matchesBookSearch(book, query)),
+    [shelfBooks, query],
+  );
 
   async function handleRename(nextName: string) {
     if (!shelf) return;
@@ -368,36 +361,7 @@ export function ShelfDetailPage() {
           </button>
         </section>
       ) : (
-        <ul
-          aria-label="Livros da Prateleira"
-          className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-5"
-        >
-          {visibleBooks.map((book) => (
-            <li key={book.id}>
-              <Link
-                to={`/livros/${book.id}`}
-                className="group block space-y-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-2xl"
-              >
-                <div className="transition-transform duration-150 group-hover:-translate-y-0.5">
-                  <BookCover
-                    title={book.title}
-                    authors={book.authors}
-                    coverUrl={book.coverUrl}
-                    coverSource={book.coverSource}
-                  />
-                </div>
-                <div className="space-y-0.5 px-0.5">
-                  <h2 className="font-display text-[13px] sm:text-[13.5px] font-bold leading-snug text-[var(--ink)] line-clamp-2 group-hover:text-[var(--accent-dark)] transition-colors">
-                    {book.title}
-                  </h2>
-                  <p className="text-[11.5px] sm:text-[12px] text-[var(--muted)] line-clamp-1">
-                    {book.authors.join(', ')}
-                  </p>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <BookGrid books={visibleBooks} ariaLabel="Livros da Prateleira" />
       )}
 
       {renameOpen && (
