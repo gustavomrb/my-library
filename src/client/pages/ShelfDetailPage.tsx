@@ -1,0 +1,437 @@
+import {
+  ArrowLeft,
+  BookMarked,
+  FolderKanban,
+  MoreHorizontal,
+  Pencil,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import type { Book } from '@shared/books';
+import { normalizeSearchText, type BookShelf, type Shelf } from '@shared/shelves';
+import { BookCover } from '../components/BookCover';
+import {
+  DeleteShelfModal,
+  ManageShelfBooksModal,
+  ShelfNameModal,
+} from '../components/ShelfModals';
+import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+import { fetchBootstrap } from '../lib/books-api';
+import { deleteShelf, setShelfBooks, updateShelf } from '../lib/shelves-api';
+
+function formatBookCount(count: number): string {
+  return count === 1 ? '1 Livro' : `${count} Livros`;
+}
+
+export function ShelfDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+
+  const [shelf, setShelf] = useState<Shelf | null>(null);
+  const [books, setBooks] = useState<Book[]>([]);
+  const [bookShelves, setBookShelves] = useState<BookShelf[]>([]);
+  const [query, setQuery] = useState('');
+
+  const [loading, setLoading] = useState(true);
+  const [notFoundError, setNotFoundError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<StatusBannerProps | null>(null);
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [manageError, setManageError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (!id) {
+        setNotFoundError('Prateleira não encontrada.');
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setNotFoundError(null);
+      const result = await fetchBootstrap();
+      if (!active) return;
+      if (!result.ok) {
+        setNotFoundError(result.message);
+        setLoading(false);
+        return;
+      }
+
+      const foundShelf = result.data.shelves.find((item) => item.id === id) ?? null;
+      if (!foundShelf) {
+        setNotFoundError('Prateleira não encontrada.');
+      } else {
+        setShelf(foundShelf);
+        setBooks(result.data.books);
+        setBookShelves(result.data.bookShelves);
+      }
+      setLoading(false);
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(event.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [menuOpen]);
+
+  const shelfBookIds = useMemo(() => {
+    if (!shelf) return [];
+    return bookShelves
+      .filter((link) => link.shelfId === shelf.id)
+      .map((link) => link.bookId);
+  }, [bookShelves, shelf]);
+
+  const shelfBooks = useMemo(() => {
+    const idSet = new Set(shelfBookIds);
+    return books.filter((book) => idSet.has(book.id));
+  }, [books, shelfBookIds]);
+
+  const visibleBooks = useMemo(() => {
+    const normalizedQuery = normalizeSearchText(query);
+    if (!normalizedQuery) return shelfBooks;
+    return shelfBooks.filter((book) => {
+      const haystack = normalizeSearchText(`${book.title} ${book.authors.join(' ')}`);
+      return haystack.includes(normalizedQuery);
+    });
+  }, [shelfBooks, query]);
+
+  async function handleRename(nextName: string) {
+    if (!shelf) return;
+    setBusy(true);
+    setRenameError(null);
+    const result = await updateShelf(shelf.id, { name: nextName });
+    setBusy(false);
+
+    if (!result.ok) {
+      setRenameError(result.message);
+      return;
+    }
+
+    setShelf(result.data);
+    setRenameOpen(false);
+    setFeedback({
+      tone: 'success',
+      message: `Prateleira renomeada para "${result.data.name}".`,
+    });
+  }
+
+  async function handleConfirmDelete() {
+    if (!shelf) return;
+    setBusy(true);
+    const result = await deleteShelf(shelf.id);
+    setBusy(false);
+
+    if (!result.ok) {
+      setDeleteOpen(false);
+      setFeedback({ tone: 'error', message: result.message });
+      return;
+    }
+
+    navigate('/biblioteca?secao=prateleiras', {
+      replace: true,
+      state: {
+        statusMessage: `Prateleira "${shelf.name}" excluída. Seus Livros permanecem na Biblioteca.`,
+      },
+    });
+  }
+
+  async function handleSaveShelfBooks(nextBookIds: string[]) {
+    if (!shelf) return;
+    setBusy(true);
+    setManageError(null);
+    const result = await setShelfBooks(shelf.id, nextBookIds);
+    setBusy(false);
+
+    if (!result.ok) {
+      setManageError(result.message);
+      return;
+    }
+
+    setBookShelves((prev) => [
+      ...prev.filter((link) => link.shelfId !== shelf.id),
+      ...result.data.bookShelves,
+    ]);
+    setManageOpen(false);
+    setFeedback({
+      tone: 'success',
+      message: `Prateleira atualizada (${formatBookCount(result.data.bookShelves.length)}).`,
+    });
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-5 animate-pulse">
+        <div className="h-5 w-44 rounded bg-[var(--soft)]" />
+        <div className="soft-card rounded-[22px] p-6 space-y-3">
+          <div className="h-7 w-56 rounded bg-[var(--soft)]" />
+          <div className="h-4 w-32 rounded bg-[var(--soft)]/70" />
+        </div>
+      </div>
+    );
+  }
+
+  if (notFoundError || !shelf) {
+    return (
+      <div className="space-y-5 max-w-[680px]">
+        <Link
+          to="/biblioteca?secao=prateleiras"
+          className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Voltar para Prateleiras</span>
+        </Link>
+
+        <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center space-y-3">
+          <h1 className="font-display text-[20px] font-bold text-[var(--ink)]">
+            Prateleira não encontrada
+          </h1>
+          <p className="text-[14px] text-[var(--muted)]">
+            {notFoundError ?? 'Esta Prateleira pode ter sido excluída.'}
+          </p>
+          <Link
+            to="/biblioteca?secao=prateleiras"
+            className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13.5px]"
+          >
+            Voltar para Prateleiras
+          </Link>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Barra superior com voltar + menu '...' */}
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          to="/biblioteca?secao=prateleiras"
+          className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Voltar para Prateleiras</span>
+        </Link>
+
+        <div ref={menuContainerRef} className="relative">
+          <button
+            type="button"
+            aria-label="Mais opções"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="w-9 h-9 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer"
+          >
+            <MoreHorizontal className="w-5 h-5" />
+          </button>
+
+          {menuOpen && (
+            <div
+              role="menu"
+              aria-label="Ações da Prateleira"
+              className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-card)] p-1.5 z-40 space-y-0.5"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setRenameError(null);
+                  setRenameOpen(true);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
+              >
+                <Pencil className="w-4 h-4 shrink-0" />
+                <span>Renomear Prateleira</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setDeleteOpen(true);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors text-left cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4 shrink-0" />
+                <span>Excluir Prateleira</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {feedback && <StatusBanner tone={feedback.tone} message={feedback.message} />}
+
+      {/* Cabeçalho da Prateleira */}
+      <header className="soft-card rounded-[22px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="min-w-0">
+          <div className="text-[12px] font-semibold uppercase tracking-wide text-[var(--accent-dark)]">
+            Prateleira
+          </div>
+          <h1 className="font-display text-[24px] md:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)] mt-0.5 break-words">
+            {shelf.name}
+          </h1>
+          <p className="text-[13.5px] text-[var(--muted)] mt-1">
+            {formatBookCount(shelfBooks.length)}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setManageError(null);
+            setManageOpen(true);
+          }}
+          className="soft-btn-primary inline-flex items-center justify-center gap-2 px-4 py-2.5 text-[13.5px] self-start sm:self-auto cursor-pointer shrink-0"
+        >
+          <FolderKanban className="w-4 h-4" strokeWidth={2.2} />
+          <span>Gerenciar livros</span>
+        </button>
+      </header>
+
+      {/* Busca rápida dentro da Prateleira */}
+      {shelfBooks.length > 0 && (
+        <div className="relative max-w-md">
+          <Search
+            className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            strokeWidth={2}
+          />
+          <input
+            type="search"
+            aria-label="Buscar nesta Prateleira"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar nesta Prateleira..."
+            className="soft-input !pl-10 !py-2.5 text-[14px]"
+          />
+        </div>
+      )}
+
+      {/* Grade de Livros ou estado vazio */}
+      {shelfBooks.length === 0 ? (
+        <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
+            <BookMarked className="w-5 h-5" strokeWidth={2} />
+          </div>
+          <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+            Nenhum Livro nesta Prateleira ainda
+          </h2>
+          <p className="text-[14px] text-[var(--muted)] mt-1 max-w-[44ch]">
+            Use &ldquo;Gerenciar livros&rdquo; para selecionar vários Livros da sua Biblioteca de
+            uma única vez.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setManageError(null);
+              setManageOpen(true);
+            }}
+            className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[14px] mt-5 cursor-pointer"
+          >
+            <FolderKanban className="w-4 h-4" strokeWidth={2.2} />
+            <span>Gerenciar livros</span>
+          </button>
+        </section>
+      ) : visibleBooks.length === 0 ? (
+        <section className="soft-card rounded-[22px] p-6 text-center space-y-2">
+          <p className="text-[14px] text-[var(--muted)]">
+            Nenhum Livro encontrado para &ldquo;{query.trim()}&rdquo; nesta Prateleira.
+          </p>
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            className="text-[13px] font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer"
+          >
+            Limpar busca
+          </button>
+        </section>
+      ) : (
+        <ul
+          aria-label="Livros da Prateleira"
+          className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-5"
+        >
+          {visibleBooks.map((book) => (
+            <li key={book.id}>
+              <Link
+                to={`/livros/${book.id}`}
+                className="group block space-y-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-2xl"
+              >
+                <div className="transition-transform duration-150 group-hover:-translate-y-0.5">
+                  <BookCover
+                    title={book.title}
+                    authors={book.authors}
+                    coverUrl={book.coverUrl}
+                    coverSource={book.coverSource}
+                  />
+                </div>
+                <div className="space-y-0.5 px-0.5">
+                  <h2 className="font-display text-[13px] sm:text-[13.5px] font-bold leading-snug text-[var(--ink)] line-clamp-2 group-hover:text-[var(--accent-dark)] transition-colors">
+                    {book.title}
+                  </h2>
+                  <p className="text-[11.5px] sm:text-[12px] text-[var(--muted)] line-clamp-1">
+                    {book.authors.join(', ')}
+                  </p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {renameOpen && (
+        <ShelfNameModal
+          mode="rename"
+          initialName={shelf.name}
+          busy={busy}
+          errorMessage={renameError}
+          onClose={() => setRenameOpen(false)}
+          onSubmit={handleRename}
+        />
+      )}
+
+      {deleteOpen && (
+        <DeleteShelfModal
+          shelfName={shelf.name}
+          bookCount={shelfBooks.length}
+          busy={busy}
+          onCancel={() => setDeleteOpen(false)}
+          onConfirm={handleConfirmDelete}
+        />
+      )}
+
+      {manageOpen && (
+        <ManageShelfBooksModal
+          shelfName={shelf.name}
+          books={books}
+          initialBookIds={shelfBookIds}
+          busy={busy}
+          errorMessage={manageError}
+          onClose={() => setManageOpen(false)}
+          onSave={handleSaveShelfBooks}
+        />
+      )}
+    </div>
+  );
+}

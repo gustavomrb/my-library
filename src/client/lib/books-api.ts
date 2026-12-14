@@ -6,28 +6,7 @@ import type {
   DeleteBookResponse,
   UpdateBookInput,
 } from '@shared/books';
-import { parseErrorMessage, type ApiResult } from './api';
-
-async function requestJson<T>(
-  url: string,
-  init: RequestInit,
-  fallbackError: string,
-): Promise<ApiResult<T>> {
-  try {
-    const res = await fetch(url, {
-      credentials: 'include',
-      ...init,
-    });
-    if (!res.ok) {
-      const message = await parseErrorMessage(res, fallbackError);
-      return { ok: false, message };
-    }
-    const data = (await res.json()) as T;
-    return { ok: true, data };
-  } catch {
-    return { ok: false, message: 'Não foi possível conectar ao servidor.' };
-  }
-}
+import { requestJson, type ApiResult } from './api';
 
 export async function fetchBootstrap(): Promise<ApiResult<BootstrapResponse>> {
   return requestJson<BootstrapResponse>(

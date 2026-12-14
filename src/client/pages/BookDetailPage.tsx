@@ -28,6 +28,7 @@ import {
   type ReadingStatus,
   type UpdateBookInput,
 } from '@shared/books';
+import type { Shelf } from '@shared/shelves';
 import { BookCover } from '../components/BookCover';
 import {
   BookMetadataFields,
@@ -45,9 +46,11 @@ import {
   ConfirmResetModal,
   ProgressModal,
 } from '../components/ReadingTransitionModals';
+import { ShelfSelector } from '../components/ShelfSelector';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import { deleteBook, fetchBootstrap, updateBook } from '../lib/books-api';
+import { createShelf } from '../lib/shelves-api';
 
 type DetailTab = 'resumo' | 'anotacoes' | 'detalhes';
 type ActiveModal = 'progress' | 'closure' | 'abandonment' | 'confirm-reset' | null;
@@ -63,6 +66,8 @@ export function BookDetailPage() {
   const locationState = location.state as BookDetailLocationState | null;
 
   const [book, setBook] = useState<Book | null>(null);
+  const [shelves, setShelves] = useState<Shelf[]>([]);
+  const [bookShelfIds, setBookShelfIds] = useState<string[]>([]);
   const [form, setForm] = useState<BookFormState | null>(null);
   const [impressionDraft, setImpressionDraft] = useState('');
   const [activeTab, setActiveTab] = useState<DetailTab>('resumo');
@@ -107,6 +112,12 @@ export function BookDetailPage() {
         setNotFoundError('Livro não encontrado.');
       } else {
         setBook(found);
+        setShelves(result.data.shelves);
+        setBookShelfIds(
+          result.data.bookShelves
+            .filter((link) => link.bookId === found.id)
+            .map((link) => link.shelfId),
+        );
         setForm(bookToFormState(found));
         setImpressionDraft(found.impressionText ?? '');
       }
@@ -339,6 +350,47 @@ export function BookDetailPage() {
     requestAnimationFrame(() => {
       evaluationSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
+  }
+
+  async function handleToggleShelf(shelfId: string) {
+    if (!book) return;
+    const alreadyLinked = bookShelfIds.includes(shelfId);
+    const nextShelfIds = alreadyLinked
+      ? bookShelfIds.filter((item) => item !== shelfId)
+      : [...bookShelfIds, shelfId];
+
+    const updated = await patchCurrentBook(
+      { shelfIds: nextShelfIds },
+      alreadyLinked
+        ? 'Livro removido da Prateleira.'
+        : 'Livro adicionado à Prateleira.',
+    );
+    if (updated) {
+      setBookShelfIds(nextShelfIds);
+    }
+  }
+
+  async function handleCreateAndLinkShelf(name: string) {
+    if (!book) return { ok: false, error: 'Livro não encontrado.' };
+    const created = await createShelf({ name });
+    if (!created.ok) {
+      return { ok: false, error: created.message };
+    }
+    const newShelf = created.data;
+    setShelves((prev) =>
+      [...prev, newShelf].sort((a, b) =>
+        a.normalizedName.localeCompare(b.normalizedName),
+      ),
+    );
+    const nextShelfIds = [...bookShelfIds, newShelf.id];
+    const updated = await patchCurrentBook(
+      { shelfIds: nextShelfIds },
+      `Prateleira "${newShelf.name}" criada e vinculada ao Livro.`,
+    );
+    if (updated) {
+      setBookShelfIds(nextShelfIds);
+    }
+    return { ok: true };
   }
 
   async function handleSaveDetails(event: FormEvent<HTMLFormElement>) {
@@ -787,6 +839,35 @@ export function BookDetailPage() {
               void patchCurrentBook({ impressionText: null }, 'Impressão geral removida.');
             }}
           />
+
+          {/* Card de Prateleiras do Livro */}
+          <section
+            aria-label="Prateleiras do Livro"
+            className="soft-card rounded-[22px] p-5 sm:p-6 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-[15px] font-bold text-[var(--ink)]">
+                Prateleiras
+              </h2>
+              <span className="text-[12px] text-[var(--muted)]">
+                {bookShelfIds.length === 0
+                  ? 'Nenhuma vinculada'
+                  : bookShelfIds.length === 1
+                    ? '1 Prateleira'
+                    : `${bookShelfIds.length} Prateleiras`}
+              </span>
+            </div>
+
+            <ShelfSelector
+              shelves={shelves}
+              selectedIds={bookShelfIds}
+              busy={updatingBook}
+              onToggle={(shelfId) => void handleToggleShelf(shelfId)}
+              onCreateShelf={handleCreateAndLinkShelf}
+              showOpenLinks
+              idPrefix="book-detail"
+            />
+          </section>
 
           {/* Card de Resumo (Gêneros, Sinopse e ficha técnica) */}
           <section className="soft-card rounded-[22px] p-5 sm:p-6 space-y-5">

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import {
   bookIdSchema,
@@ -19,7 +19,8 @@ import {
 } from '../../shared/books.js';
 import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
-import { books, type BookRow } from '../db/schema/index.js';
+import { bookShelves, books, shelves, type BookRow } from '../db/schema/index.js';
+import { serializeBookShelf, serializeShelf } from './shelves.js';
 
 export function serializeBook(row: BookRow): Book {
   return {
@@ -153,9 +154,15 @@ export function createBootstrapRoutes(db: AppDatabase) {
   const routes = new Hono<{ Variables: AppVariables }>();
 
   routes.get('/', async (c) => {
-    const rows = await db.select().from(books).orderBy(desc(books.createdAt));
+    const [bookRows, shelfRows, bookShelfRows] = await Promise.all([
+      db.select().from(books).orderBy(desc(books.createdAt)),
+      db.select().from(shelves).orderBy(asc(shelves.normalizedName)),
+      db.select().from(bookShelves).orderBy(desc(bookShelves.addedAt)),
+    ]);
     const payload: BootstrapResponse = {
-      books: rows.map(serializeBook),
+      books: bookRows.map(serializeBook),
+      shelves: shelfRows.map(serializeShelf),
+      bookShelves: bookShelfRows.map(serializeBookShelf),
       syncedAt: new Date().toISOString(),
     };
     return c.json(payload);
@@ -191,6 +198,19 @@ export function createBookRoutes(db: AppDatabase) {
 
     const id = data.id ?? crypto.randomUUID();
     const now = data.updatedAt ? new Date(data.updatedAt) : new Date();
+
+    if (data.shelfIds && data.shelfIds.length > 0) {
+      const foundShelves = await db
+        .select({ id: shelves.id })
+        .from(shelves)
+        .where(inArray(shelves.id, data.shelfIds));
+      if (foundShelves.length !== data.shelfIds.length) {
+        return c.json(
+          { error: 'Uma ou mais Prateleiras informadas não foram encontradas.' },
+          400,
+        );
+      }
+    }
     const today = getLocalTodayIsoDate(now);
     const coverUrl = data.coverUrl ?? null;
     const coverSource: CoverSource =
@@ -260,6 +280,18 @@ export function createBookRoutes(db: AppDatabase) {
 
     const createdRow = inserted[0];
     if (createdRow) {
+      if (data.shelfIds && data.shelfIds.length > 0) {
+        await db
+          .insert(bookShelves)
+          .values(
+            data.shelfIds.map((shelfId) => ({
+              bookId: createdRow.id,
+              shelfId,
+              addedAt: now,
+            })),
+          )
+          .onConflictDoNothing();
+      }
       const payload: BookResponse = { book: serializeBook(createdRow) };
       return c.json(payload, 201);
     }
@@ -315,6 +347,19 @@ export function createBookRoutes(db: AppDatabase) {
     const patchRestrictionError = validateStatusRestrictions(effectiveReadingStatus, data);
     if (patchRestrictionError) {
       return c.json({ error: patchRestrictionError }, 400);
+    }
+
+    if (data.shelfIds !== undefined && data.shelfIds.length > 0) {
+      const foundShelves = await db
+        .select({ id: shelves.id })
+        .from(shelves)
+        .where(inArray(shelves.id, data.shelfIds));
+      if (foundShelves.length !== data.shelfIds.length) {
+        return c.json(
+          { error: 'Uma ou mais Prateleiras informadas não foram encontradas.' },
+          400,
+        );
+      }
     }
 
     const updates: Partial<typeof books.$inferInsert> = {
@@ -431,6 +476,44 @@ export function createBookRoutes(db: AppDatabase) {
     const updated = updatedRows[0];
     if (!updated) {
       return c.json({ error: 'Livro não encontrado.' }, 404);
+    }
+
+    if (data.shelfIds !== undefined) {
+      const existingLinks = await db
+        .select()
+        .from(bookShelves)
+        .where(eq(bookShelves.bookId, idParam.id));
+      const existingShelfIds = new Set(existingLinks.map((row) => row.shelfId));
+      const nextShelfIds = new Set(data.shelfIds);
+
+      const toRemove = existingLinks
+        .filter((row) => !nextShelfIds.has(row.shelfId))
+        .map((row) => row.shelfId);
+      const toAdd = data.shelfIds.filter((shelfId) => !existingShelfIds.has(shelfId));
+
+      if (toRemove.length > 0) {
+        await db
+          .delete(bookShelves)
+          .where(
+            and(
+              eq(bookShelves.bookId, idParam.id),
+              inArray(bookShelves.shelfId, toRemove),
+            ),
+          );
+      }
+
+      if (toAdd.length > 0) {
+        await db
+          .insert(bookShelves)
+          .values(
+            toAdd.map((shelfId) => ({
+              bookId: idParam.id,
+              shelfId,
+              addedAt: incomingUpdatedAt,
+            })),
+          )
+          .onConflictDoNothing();
+      }
     }
 
     const payload: BookResponse = { book: serializeBook(updated) };

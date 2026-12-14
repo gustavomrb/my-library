@@ -3,6 +3,7 @@ import { createAuth, type AppAuth, type AuthEnv } from './auth.js';
 import type { AppDatabase } from './db/client.js';
 import { createAccountRoutes } from './routes/account.js';
 import { createBookRoutes, createBootstrapRoutes } from './routes/books.js';
+import { createShelfRoutes } from './routes/shelves.js';
 
 export interface CreateAppOptions {
   db: AppDatabase;
@@ -51,6 +52,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/api/account', createAccountRoutes(options.db));
   app.route('/api/bootstrap', createBootstrapRoutes(options.db));
   app.route('/api/books', createBookRoutes(options.db));
+  app.route('/api/shelves', createShelfRoutes(options.db));
 
   return app;
 }

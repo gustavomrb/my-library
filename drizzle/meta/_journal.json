@@ -15,6 +15,13 @@
       "when": 1797288965938,
       "tag": "0001_amusing_deadpool",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797291135049,
+      "tag": "0002_mushy_madame_masque",
+      "breakpoints": true
     }
   ]
 }

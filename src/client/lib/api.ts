@@ -44,6 +44,27 @@ export async function parseErrorMessage(res: Response, fallback: string): Promis
   return fallback;
 }
 
+export async function requestJson<T>(
+  url: string,
+  init: RequestInit,
+  fallbackError: string,
+): Promise<ApiResult<T>> {
+  try {
+    const res = await fetch(url, {
+      credentials: 'include',
+      ...init,
+    });
+    if (!res.ok) {
+      const message = await parseErrorMessage(res, fallbackError);
+      return { ok: false, message };
+    }
+    const data = (await res.json()) as T;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, message: 'Não foi possível conectar ao servidor.' };
+  }
+}
+
 export async function fetchCurrentProfile(): Promise<AccountProfile | null> {
   const res = await fetch('/api/auth/get-session', {
     method: 'GET',

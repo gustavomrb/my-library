@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { shelfIdSchema, type BookShelf, type Shelf } from './shelves.js';
 
 export const OWNERSHIP_STATUSES = ['no_acervo', 'lista_de_desejos', 'nao_possuo'] as const;
 export type OwnershipStatus = (typeof OWNERSHIP_STATUSES)[number];
@@ -321,6 +322,10 @@ const optionalBookMetadataShape = {
   isFavorite: z.boolean().optional(),
   abandonmentReason: optionalAbandonmentReasonSchema,
   abandonmentNote: optionalNullableText(500, 'A nota de abandono pode ter no máximo 500 caracteres.'),
+  shelfIds: z
+    .array(shelfIdSchema)
+    .transform((list) => Array.from(new Set(list)))
+    .optional(),
   updatedAt: z.iso.datetime({ offset: true }).optional(),
 };
 
@@ -387,6 +392,8 @@ export interface BookResponse {
 
 export interface BootstrapResponse {
   books: Book[];
+  shelves: Shelf[];
+  bookShelves: BookShelf[];
   syncedAt: string;
 }
 
