@@ -114,7 +114,23 @@ test('Início: primeiro uso, saudação, estado entre leituras e atalhos', async
   await expect(shortcuts.getByRole('link', { name: /Lista de desejos/ })).toContainText('1');
   await expect(shortcuts.getByRole('link', { name: /Prateleiras/ })).toContainText('1');
 
-  await shortcuts.getByRole('link', { name: /Prateleiras/ }).click();
+  await shortcuts.getByRole('link', { name: /Acervo/ }).click();
+  await expect(page).toHaveURL(/\/biblioteca\?secao=acervo$/);
+  await expect(page.getByRole('heading', { name: 'A Hora da Estrela' })).toBeVisible();
+
+  await page.goto('/');
+  await page
+    .getByRole('region', { name: 'Atalhos da Biblioteca' })
+    .getByRole('link', { name: /Lista de desejos/ })
+    .click();
+  await expect(page).toHaveURL(/\/biblioteca\?secao=lista_de_desejos$/);
+  await expect(page.getByRole('heading', { name: 'Quarto de Despejo' })).toBeVisible();
+
+  await page.goto('/');
+  await page
+    .getByRole('region', { name: 'Atalhos da Biblioteca' })
+    .getByRole('link', { name: /Prateleiras/ })
+    .click();
   await expect(page).toHaveURL(/\/biblioteca\?secao=prateleiras$/);
   await expect(page.getByText('Clássicos brasileiros')).toBeVisible();
 

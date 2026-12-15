@@ -56,7 +56,7 @@ import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner
 import { useBookNotes } from '../hooks/useBookNotes';
 import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import { deleteBook, fetchBootstrap, updateBook } from '../lib/books-api';
-import { isLibraryReturnPath } from '../lib/library-context';
+import { isBookReturnPath } from '../lib/library-context';
 import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
 
@@ -517,7 +517,7 @@ export function BookDetailPage() {
   const showHundredPercentShortcut =
     book.readingStatus === 'lendo' && book.progressPercent === 100;
 
-  const returnTo = isLibraryReturnPath(locationState?.returnTo)
+  const returnTo = isBookReturnPath(locationState?.returnTo)
     ? locationState.returnTo
     : '/biblioteca';
   const backLabel =

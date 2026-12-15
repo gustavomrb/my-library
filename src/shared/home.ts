@@ -12,7 +12,7 @@ export interface HomeInlineSearchResult {
 
 export interface HomeShortcutCounts {
   acervoCount: number;
-  wishlistCount: number;
+  desejosCount: number;
   shelvesCount: number;
 }
 
@@ -66,19 +66,19 @@ export function countNotesByBookId(notes: Note[]): Map<string, number> {
 
 export function getHomeShortcutCounts(books: Book[], shelves: Shelf[]): HomeShortcutCounts {
   let acervoCount = 0;
-  let wishlistCount = 0;
+  let desejosCount = 0;
 
   for (const book of books) {
     if (book.ownershipStatus === 'no_acervo') {
       acervoCount += 1;
     } else if (book.ownershipStatus === 'lista_de_desejos') {
-      wishlistCount += 1;
+      desejosCount += 1;
     }
   }
 
   return {
     acervoCount,
-    wishlistCount,
+    desejosCount,
     shelvesCount: shelves.length,
   };
 }

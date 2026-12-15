@@ -49,6 +49,6 @@ export function clearReturnContext(): void {
   }
 }
 
-export function isLibraryReturnPath(path: string | undefined): path is string {
+export function isBookReturnPath(path: string | undefined): path is string {
   return typeof path === 'string' && (path === '/' || path.startsWith('/biblioteca'));
 }

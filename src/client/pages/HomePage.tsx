@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getLocalTodayIsoDate, type Book } from '@shared/books';
+import { getLocalTodayIsoDate, type Book, type UpdateBookInput } from '@shared/books';
 import {
   countNotesByBookId,
   getHomeShortcutCounts,
@@ -86,32 +86,37 @@ export function HomePage() {
     setBooks((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
   }
 
-  async function handleSaveProgress(
-    book: Book,
-    patch: { currentPage?: number; progressPercent?: number },
-  ) {
-    setBusyBookId(book.id);
+  async function patchBook(bookId: string, patch: UpdateBookInput): Promise<Book | null> {
+    setBusyBookId(bookId);
     setStatus(null);
-    const result = await updateBook(book.id, patch);
+    const result = await updateBook(bookId, patch);
     setBusyBookId(null);
 
     if (!result.ok) {
       setStatus({ tone: 'error', message: result.message });
-      return;
+      return null;
     }
 
     replaceBook(result.data);
+    return result.data;
+  }
+
+  async function handleSaveProgress(
+    book: Book,
+    patch: { currentPage?: number; progressPercent?: number },
+  ) {
+    const updated = await patchBook(book.id, patch);
+    if (!updated) return;
+
     setActiveModal(null);
     setStatus({
       tone: 'success',
-      message: `Progresso de leitura atualizado para ${result.data.progressPercent}%.`,
+      message: `Progresso de leitura atualizado para ${updated.progressPercent}%.`,
     });
   }
 
   async function handleMarkAsRead(book: Book) {
-    setBusyBookId(book.id);
-    setStatus(null);
-    const result = await updateBook(book.id, {
+    const updated = await patchBook(book.id, {
       readingStatus: 'lido',
       progressPercent: 100,
       ...(book.totalPages !== null && book.totalPages > 0
@@ -119,18 +124,12 @@ export function HomePage() {
         : {}),
       ...(book.finishedAt === null ? { finishedAt: getLocalTodayIsoDate() } : {}),
     });
-    setBusyBookId(null);
+    if (!updated) return;
 
-    if (!result.ok) {
-      setStatus({ tone: 'error', message: result.message });
-      return;
-    }
-
-    replaceBook(result.data);
-    setActiveModal({ kind: 'closure', bookId: result.data.id });
+    setActiveModal({ kind: 'closure', bookId: updated.id });
     setStatus({
       tone: 'success',
-      message: `“${result.data.title}” marcado como Lido.`,
+      message: `“${updated.title}” marcado como Lido.`,
     });
   }
 
@@ -143,17 +142,9 @@ export function HomePage() {
       finishedAt: string | null;
     },
   ) {
-    setBusyBookId(book.id);
-    setStatus(null);
-    const result = await updateBook(book.id, patch);
-    setBusyBookId(null);
+    const updated = await patchBook(book.id, patch);
+    if (!updated) return;
 
-    if (!result.ok) {
-      setStatus({ tone: 'error', message: result.message });
-      return;
-    }
-
-    replaceBook(result.data);
     setActiveModal(null);
     setStatus({ tone: 'success', message: 'Fechamento da leitura salvo.' });
   }
@@ -271,71 +262,59 @@ export function HomePage() {
           />
 
           <section aria-label="Atalhos da Biblioteca" className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
-            <Link
-              to="/biblioteca?secao=acervo"
-              className="soft-card rounded-[18px] p-3.5 sm:p-4 flex flex-col justify-between gap-2 hover:bg-[var(--soft)]/45 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="w-8 h-8 rounded-xl bg-[var(--acervo-bg)] text-[var(--acervo-fg)] grid place-items-center shrink-0">
-                  <BookCheck className="w-4 h-4" strokeWidth={2.1} />
-                </span>
-                <span className="font-display text-[20px] sm:text-[22px] font-bold text-[var(--ink)] tabular-nums">
-                  {shortcutCounts.acervoCount}
-                </span>
-              </div>
-              <div className="min-w-0">
-                <span className="block font-display text-[13.5px] sm:text-[14.5px] font-bold text-[var(--ink)] truncate">
-                  Acervo
-                </span>
-                <span className="hidden sm:block text-[12px] text-[var(--muted)] truncate">
-                  Livros que você possui
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              to="/biblioteca?secao=lista_de_desejos"
-              className="soft-card rounded-[18px] p-3.5 sm:p-4 flex flex-col justify-between gap-2 hover:bg-[var(--soft)]/45 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="w-8 h-8 rounded-xl bg-[var(--desejos-bg)] text-[var(--desejos-fg)] grid place-items-center shrink-0">
-                  <Bookmark className="w-4 h-4" strokeWidth={2.1} />
-                </span>
-                <span className="font-display text-[20px] sm:text-[22px] font-bold text-[var(--ink)] tabular-nums">
-                  {shortcutCounts.wishlistCount}
-                </span>
-              </div>
-              <div className="min-w-0">
-                <span className="block font-display text-[13.5px] sm:text-[14.5px] font-bold text-[var(--ink)] truncate">
-                  Lista de desejos
-                </span>
-                <span className="hidden sm:block text-[12px] text-[var(--muted)] truncate">
-                  Para adquirir depois
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              to="/biblioteca?secao=prateleiras"
-              className="soft-card rounded-[18px] p-3.5 sm:p-4 flex flex-col justify-between gap-2 hover:bg-[var(--soft)]/45 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="w-8 h-8 rounded-xl bg-[var(--soft)] text-[var(--accent-dark)] grid place-items-center shrink-0">
-                  <FolderOpen className="w-4 h-4" strokeWidth={2.1} />
-                </span>
-                <span className="font-display text-[20px] sm:text-[22px] font-bold text-[var(--ink)] tabular-nums">
-                  {shortcutCounts.shelvesCount}
-                </span>
-              </div>
-              <div className="min-w-0">
-                <span className="block font-display text-[13.5px] sm:text-[14.5px] font-bold text-[var(--ink)] truncate">
-                  Prateleiras
-                </span>
-                <span className="hidden sm:block text-[12px] text-[var(--muted)] truncate">
-                  Agrupamentos livres
-                </span>
-              </div>
-            </Link>
+            {(
+              [
+                {
+                  to: '/biblioteca?secao=acervo',
+                  icon: BookCheck,
+                  iconStyle: 'bg-[var(--acervo-bg)] text-[var(--acervo-fg)]',
+                  count: shortcutCounts.acervoCount,
+                  label: 'Acervo',
+                  subtitle: 'Livros que você possui',
+                },
+                {
+                  to: '/biblioteca?secao=lista_de_desejos',
+                  icon: Bookmark,
+                  iconStyle: 'bg-[var(--desejos-bg)] text-[var(--desejos-fg)]',
+                  count: shortcutCounts.desejosCount,
+                  label: 'Lista de desejos',
+                  subtitle: 'Para adquirir depois',
+                },
+                {
+                  to: '/biblioteca?secao=prateleiras',
+                  icon: FolderOpen,
+                  iconStyle: 'bg-[var(--soft)] text-[var(--accent-dark)]',
+                  count: shortcutCounts.shelvesCount,
+                  label: 'Prateleiras',
+                  subtitle: 'Agrupamentos livres',
+                },
+              ] as const
+            ).map(({ to, icon: Icon, iconStyle, count, label, subtitle }) => (
+              <Link
+                key={to}
+                to={to}
+                className="soft-card rounded-[18px] p-3.5 sm:p-4 flex flex-col justify-between gap-2 hover:bg-[var(--soft)]/45 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`w-8 h-8 rounded-xl ${iconStyle} grid place-items-center shrink-0`}
+                  >
+                    <Icon className="w-4 h-4" strokeWidth={2.1} />
+                  </span>
+                  <span className="font-display text-[20px] sm:text-[22px] font-bold text-[var(--ink)] tabular-nums">
+                    {count}
+                  </span>
+                </div>
+                <div className="min-w-0">
+                  <span className="block font-display text-[13.5px] sm:text-[14.5px] font-bold text-[var(--ink)] truncate">
+                    {label}
+                  </span>
+                  <span className="hidden sm:block text-[12px] text-[var(--muted)] truncate">
+                    {subtitle}
+                  </span>
+                </div>
+              </Link>
+            ))}
           </section>
 
           <section aria-labelledby="recent-books-heading" className="space-y-3">
