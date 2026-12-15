@@ -1,3 +1,9 @@
+import {
+  isEan13,
+  type DetectFrameRequest,
+  type DetectFrameResponse,
+} from './barcode-scanner-protocol';
+
 export type BarcodeScannerErrorCode =
   | 'permission_denied'
   | 'camera_unavailable'
@@ -27,12 +33,6 @@ declare global {
   interface Window {
     __BARCODE_SCANNER_STUB__?: BarcodeScanner;
   }
-}
-
-interface WorkerResponse {
-  id: number;
-  code: string | null;
-  error?: string;
 }
 
 const SCAN_INTERVAL_MS = 180;
@@ -126,7 +126,6 @@ export function createBrowserBarcodeScanner(): BarcodeScanner {
 
       let stopped = false;
       let inFlight = false;
-      let frameId = 0;
       let timerId: number | null = null;
       let worker: Worker | null = null;
       const fallbackCanvas = document.createElement('canvas');
@@ -193,13 +192,22 @@ export function createBrowserBarcodeScanner(): BarcodeScanner {
         }, SCAN_INTERVAL_MS);
       };
 
-      worker.addEventListener('message', (event: MessageEvent<WorkerResponse>) => {
+      worker.addEventListener('message', (event: MessageEvent<DetectFrameResponse>) => {
         if (stopped) return;
         inFlight = false;
-        const { code } = event.data;
-        if (code && /^\d{13}$/.test(code)) {
+        const { code, error } = event.data;
+        if (error) {
           stop();
-          onDetected(code);
+          onError({
+            code: 'unknown',
+            message:
+              'Ocorreu um erro ao decodificar o código de barras. Tente novamente ou cadastre manualmente.',
+          });
+          return;
+        }
+        if (code && isEan13(code)) {
+          stop();
+          onDetected(code.trim());
           return;
         }
         scheduleNextFrame();
@@ -231,8 +239,8 @@ export function createBrowserBarcodeScanner(): BarcodeScanner {
             scheduleNextFrame();
             return;
           }
-          frameId += 1;
-          worker.postMessage({ id: frameId, image: captured.image }, captured.transfer);
+          const payload: DetectFrameRequest = { image: captured.image };
+          worker.postMessage(payload, captured.transfer);
         } catch {
           inFlight = false;
           scheduleNextFrame();
