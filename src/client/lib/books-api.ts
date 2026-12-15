@@ -6,6 +6,11 @@ import type {
   DeleteBookResponse,
   UpdateBookInput,
 } from '@shared/books';
+import type {
+  BookIsbnResponse,
+  BookSearchResponse,
+  SearchLangFilter,
+} from '@shared/metadata';
 import { requestJson, type ApiResult } from './api';
 
 export async function fetchBootstrap(): Promise<ApiResult<BootstrapResponse>> {
@@ -53,5 +58,27 @@ export async function deleteBook(id: string): Promise<ApiResult<DeleteBookRespon
     `/api/books/${encodeURIComponent(id)}`,
     { method: 'DELETE' },
     'Não foi possível excluir o Livro.',
+  );
+}
+
+export async function searchExternalBooks(
+  query: string,
+  lang: SearchLangFilter = 'pt',
+): Promise<ApiResult<BookSearchResponse>> {
+  const params = new URLSearchParams({ q: query.trim(), lang });
+  return requestJson<BookSearchResponse>(
+    `/api/books/search?${params.toString()}`,
+    { method: 'GET' },
+    'Não foi possível consultar as bases externas no momento.',
+  );
+}
+
+export async function lookupExternalBookByIsbn(
+  isbn: string,
+): Promise<ApiResult<BookIsbnResponse>> {
+  return requestJson<BookIsbnResponse>(
+    `/api/books/isbn/${encodeURIComponent(isbn.trim())}`,
+    { method: 'GET' },
+    'Não foi possível consultar o ISBN nas bases externas no momento.',
   );
 }

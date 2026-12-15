@@ -17,9 +17,22 @@ import {
   type DeleteBookResponse,
   type ReadingStatus,
 } from '../../shared/books.js';
+import {
+  bookSearchQuerySchema,
+  normalizeIsbn,
+  type BookIsbnResponse,
+  type BookSearchResponse,
+} from '../../shared/metadata.js';
 import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
 import { bookShelves, books, shelves, type BookRow } from '../db/schema/index.js';
+import {
+  MetadataProvidersUnavailableError,
+  lookupBookMetadataByIsbn,
+  searchBooksMetadata,
+} from '../metadata/cascade.js';
+import { createHttpBookMetadataClient } from '../metadata/http-client.js';
+import type { BookMetadataClient } from '../metadata/types.js';
 import {
   serializeBookShelf,
   serializeShelf,
@@ -176,8 +189,67 @@ export function createBootstrapRoutes(db: AppDatabase) {
   return routes;
 }
 
-export function createBookRoutes(db: AppDatabase) {
+export interface CreateBookRoutesOptions {
+  metadataClient?: BookMetadataClient;
+}
+
+export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptions = {}) {
+  const metadataClient = options.metadataClient ?? createHttpBookMetadataClient();
   const routes = new Hono<{ Variables: AppVariables }>();
+
+  routes.get('/search', async (c) => {
+    const parsed = bookSearchQuerySchema.safeParse({
+      q: c.req.query('q') ?? '',
+      lang: c.req.query('lang') ?? 'pt',
+    });
+    if (!parsed.success) {
+      return c.json(
+        { error: parsed.error.issues[0]?.message ?? 'Parâmetros de busca inválidos.' },
+        400,
+      );
+    }
+
+    try {
+      const payload: BookSearchResponse = await searchBooksMetadata(
+        metadataClient,
+        parsed.data.q,
+        parsed.data.lang,
+      );
+      return c.json(payload);
+    } catch (error) {
+      if (error instanceof MetadataProvidersUnavailableError) {
+        return c.json({ error: error.message }, 502);
+      }
+      return c.json(
+        { error: 'Não foi possível consultar as bases externas no momento.' },
+        502,
+      );
+    }
+  });
+
+  routes.get('/isbn/:isbn', async (c) => {
+    const rawIsbn = c.req.param('isbn');
+    const normalized = normalizeIsbn(rawIsbn);
+    if (!normalized) {
+      return c.json({ error: 'Informe um ISBN válido (10 ou 13 dígitos).' }, 400);
+    }
+
+    try {
+      const payload: BookIsbnResponse = await lookupBookMetadataByIsbn(
+        metadataClient,
+        normalized,
+      );
+      return c.json(payload);
+    } catch (error) {
+      if (error instanceof MetadataProvidersUnavailableError) {
+        return c.json({ error: error.message }, 502);
+      }
+      return c.json(
+        { error: 'Não foi possível consultar as bases externas no momento.' },
+        502,
+      );
+    }
+  });
 
   routes.post('/', async (c) => {
     let rawBody: unknown;
@@ -268,6 +340,11 @@ export function createBookRoutes(db: AppDatabase) {
           synopsis: data.synopsis ?? null,
           coverUrl,
           coverSource,
+          externalRating:
+            data.externalRating !== undefined && data.externalRating !== null
+              ? data.externalRating.toFixed(2)
+              : null,
+          externalRatingsCount: data.externalRatingsCount ?? null,
           currentPage: initialCurrentPage,
           progressPercent: initialProgressPercent,
           startedAt: initialStartedAt,
@@ -373,11 +450,18 @@ export function createBookRoutes(db: AppDatabase) {
     if (data.synopsis !== undefined) updates.synopsis = data.synopsis;
     if (data.coverUrl !== undefined) {
       updates.coverUrl = data.coverUrl;
-      if (data.coverSource === undefined && data.coverUrl === null) {
-        updates.coverSource = 'typographic';
+      if (data.coverSource === undefined) {
+        updates.coverSource = data.coverUrl === null ? 'typographic' : 'external';
       }
     }
     if (data.coverSource !== undefined) updates.coverSource = data.coverSource;
+    if (data.externalRating !== undefined) {
+      updates.externalRating =
+        data.externalRating !== null ? data.externalRating.toFixed(2) : null;
+    }
+    if (data.externalRatingsCount !== undefined) {
+      updates.externalRatingsCount = data.externalRatingsCount;
+    }
     if (data.startedAt !== undefined) updates.startedAt = data.startedAt;
     if (data.finishedAt !== undefined) updates.finishedAt = data.finishedAt;
     if (data.ratingHalfStars !== undefined) updates.ratingHalfStars = data.ratingHalfStars;

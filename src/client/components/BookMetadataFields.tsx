@@ -13,6 +13,7 @@ import {
   type OwnershipStatus,
   type ReadingStatus,
 } from '@shared/books';
+import type { ExternalBookMetadata } from '@shared/metadata';
 import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 
 export interface BookFormState {
@@ -63,6 +64,26 @@ export function bookToFormState(book: Book): BookFormState {
     publishedYear: book.publishedYear !== null ? String(book.publishedYear) : '',
     totalPages: book.totalPages !== null ? String(book.totalPages) : '',
     synopsis: book.synopsis ?? '',
+  };
+}
+
+export function externalBookToFormState(
+  candidate: ExternalBookMetadata,
+  initialOwnership: OwnershipStatus = 'no_acervo',
+): BookFormState {
+  return {
+    title: candidate.title,
+    authors: candidate.authors.length > 0 ? [...candidate.authors] : [''],
+    ownershipStatus: initialOwnership,
+    readingStatus: 'nao_iniciado',
+    formats: [],
+    genres: [...candidate.genres],
+    isbn: candidate.isbn ?? '',
+    language: candidate.language ?? '',
+    publisher: candidate.publisher ?? '',
+    publishedYear: candidate.publishedYear !== null ? String(candidate.publishedYear) : '',
+    totalPages: candidate.totalPages !== null ? String(candidate.totalPages) : '',
+    synopsis: candidate.synopsis ?? '',
   };
 }
 
@@ -139,6 +160,7 @@ interface BookMetadataFieldsProps {
   value: BookFormState;
   onChange: (next: BookFormState) => void;
   collapsibleDetails?: boolean;
+  defaultDetailsOpen?: boolean;
   showStatusControls?: boolean;
   idPrefix?: string;
 }
@@ -147,10 +169,13 @@ export function BookMetadataFields({
   value,
   onChange,
   collapsibleDetails = true,
+  defaultDetailsOpen,
   showStatusControls = true,
   idPrefix = 'book',
 }: BookMetadataFieldsProps) {
-  const [detailsOpen, setDetailsOpen] = useState(!collapsibleDetails);
+  const [detailsOpen, setDetailsOpen] = useState(
+    defaultDetailsOpen !== undefined ? defaultDetailsOpen : !collapsibleDetails,
+  );
   const [customGenreInput, setCustomGenreInput] = useState('');
 
   const customGenres = value.genres.filter(

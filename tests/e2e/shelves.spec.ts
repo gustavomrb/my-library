@@ -52,6 +52,7 @@ test('Prateleiras livres sem pré-criação, unicidade normalizada, gestão em l
 
   // 3. Cadastra Livro vinculando múltiplas Prateleiras diretamente no cadastro (/adicionar)
   await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
   await page.getByLabel(/^Título/).fill('Torto Arado');
   await page.getByLabel('Autor', { exact: true }).fill('Itamar Vieira Junior');
   const addShelvesGroup = page.getByRole('group', { name: 'Selecionar Prateleiras' });
@@ -70,6 +71,7 @@ test('Prateleiras livres sem pré-criação, unicidade normalizada, gestão em l
 
   // Cadastra mais dois Livros e vincula um deles pela Ficha do Livro
   await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
   await page.getByLabel(/^Título/).fill('Pachinko');
   await page.getByLabel('Autor', { exact: true }).fill('Min Jin Lee');
   await page.getByRole('button', { name: 'Salvar Livro' }).click();
@@ -97,6 +99,7 @@ test('Prateleiras livres sem pré-criação, unicidade normalizada, gestão em l
   ).toBeVisible();
 
   await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
   await page.getByLabel(/^Título/).fill('A Hora da Estrela');
   await page.getByLabel('Autor', { exact: true }).fill('Clarice Lispector');
   await page.getByRole('button', { name: 'Salvar Livro' }).click();

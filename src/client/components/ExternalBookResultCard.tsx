@@ -1,0 +1,88 @@
+import { Star } from 'lucide-react';
+import type { ReactNode } from 'react';
+import {
+  formatExternalRating,
+  type ExternalBookMetadata,
+} from '@shared/metadata';
+import { BookCover } from './BookCover';
+
+interface ExternalBookResultCardProps {
+  candidate: ExternalBookMetadata;
+  badge?: ReactNode;
+  actions: ReactNode;
+}
+
+export function ExternalBookResultCard({
+  candidate,
+  badge,
+  actions,
+}: ExternalBookResultCardProps) {
+  const metaParts: string[] = [];
+  if (candidate.publisher) metaParts.push(candidate.publisher);
+  if (candidate.publishedYear !== null) metaParts.push(String(candidate.publishedYear));
+  if (candidate.totalPages !== null) metaParts.push(`${candidate.totalPages} p.`);
+  if (candidate.language) metaParts.push(candidate.language);
+
+  return (
+    <div className="soft-card rounded-[20px] p-3.5 sm:p-4 flex items-start gap-3.5 sm:gap-4">
+      <div className="w-[54px] sm:w-[64px] shrink-0">
+        <BookCover
+          title={candidate.title}
+          authors={candidate.authors.length > 0 ? candidate.authors : ['Autor desconhecido']}
+          coverUrl={candidate.coverUrl}
+          coverSource={candidate.coverUrl ? 'external' : 'typographic'}
+          compact
+        />
+      </div>
+
+      <div className="flex-1 min-w-0 space-y-1.5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="font-display text-[14.5px] sm:text-[15.5px] font-bold leading-snug text-[var(--ink)] break-words">
+              {candidate.title}
+            </h3>
+            <p className="text-[13px] text-[var(--muted)] truncate">
+              {candidate.authors.length > 0 ? candidate.authors.join(', ') : 'Autor não informado'}
+            </p>
+          </div>
+
+          {candidate.externalRating !== null && (
+            <span
+              title="Média externa nas bases"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--star-bg)] text-[var(--star)] shrink-0"
+            >
+              <Star className="w-3 h-3" fill="var(--star)" stroke="var(--star)" />
+              <span>{formatExternalRating(candidate.externalRating)}</span>
+              {candidate.externalRatingsCount !== null && candidate.externalRatingsCount > 0 && (
+                <span className="font-normal opacity-80">
+                  ({candidate.externalRatingsCount.toLocaleString('pt-BR')})
+                </span>
+              )}
+            </span>
+          )}
+        </div>
+
+        {metaParts.length > 0 && (
+          <p className="text-[12px] text-[var(--muted)]">{metaParts.join(' · ')}</p>
+        )}
+
+        {candidate.genres.length > 0 && (
+          <div className="flex flex-wrap gap-1 pt-0.5">
+            {candidate.genres.slice(0, 4).map((genre) => (
+              <span
+                key={genre}
+                className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--soft)]/70 text-[var(--accent-dark)]"
+              >
+                {genre}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {badge && <div className="pt-1">{badge}</div>}
+
+        <div className="flex flex-wrap items-center gap-2 pt-1.5">{actions}</div>
+      </div>
+    </div>
+  );
+}

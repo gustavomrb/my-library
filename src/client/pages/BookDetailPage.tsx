@@ -6,6 +6,7 @@ import {
   Heart,
   MoreHorizontal,
   PenLine,
+  Search,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ import {
   type ReadingStatus,
   type UpdateBookInput,
 } from '@shared/books';
+import { formatExternalRating } from '@shared/metadata';
 import type { Shelf } from '@shared/shelves';
 import { BookCover } from '../components/BookCover';
 import {
@@ -36,6 +38,7 @@ import {
   parseBookFormState,
   type BookFormState,
 } from '../components/BookMetadataFields';
+import { EnrichBookModal } from '../components/EnrichBookModal';
 import {
   BookEvaluationCard,
   ReadingProgressCard,
@@ -54,7 +57,7 @@ import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
 
 type DetailTab = 'resumo' | 'anotacoes' | 'detalhes';
-type ActiveModal = 'progress' | 'closure' | 'abandonment' | 'confirm-reset' | null;
+type ActiveModal = 'progress' | 'closure' | 'abandonment' | 'confirm-reset' | 'enrich' | null;
 
 interface BookDetailLocationState {
   statusMessage?: string;
@@ -390,6 +393,13 @@ export function BookDetailPage() {
     return { ok: true };
   }
 
+  async function handleApplyEnrichment(patch: UpdateBookInput): Promise<boolean> {
+    const updated = await patchCurrentBook(patch, 'Dados externos aplicados ao Livro.');
+    if (!updated) return false;
+    setForm(bookToFormState(updated));
+    return true;
+  }
+
   async function handleSaveDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!book || !form) return;
@@ -518,8 +528,20 @@ export function BookDetailPage() {
             <div
               role="menu"
               aria-label="Ações do Livro"
-              className="absolute right-0 mt-2 w-52 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-card)] p-1.5 z-40"
+              className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-card)] p-1.5 z-40 space-y-0.5"
             >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setActiveModal('enrich');
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
+              >
+                <Search className="w-4 h-4 shrink-0" />
+                <span>Buscar dados nas bases</span>
+              </button>
               <button
                 type="button"
                 role="menuitem"
@@ -931,6 +953,33 @@ export function BookDetailPage() {
                 </div>
               </div>
             </div>
+
+            {(book.isbn || book.externalRating !== null) && (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border)] text-[12.5px]">
+                {book.isbn ? (
+                  <div className="text-[var(--muted)]">
+                    ISBN: <span className="font-semibold text-[var(--ink)]">{book.isbn}</span>
+                  </div>
+                ) : (
+                  <div />
+                )}
+
+                {book.externalRating !== null && (
+                  <div
+                    aria-label="Média externa"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--star-bg)] text-[var(--star)] font-semibold"
+                  >
+                    <Star className="w-3.5 h-3.5" fill="var(--star)" stroke="var(--star)" />
+                    <span>
+                      Média externa: {formatExternalRating(book.externalRating)}
+                      {book.externalRatingsCount
+                        ? ` (${book.externalRatingsCount.toLocaleString('pt-BR')})`
+                        : ''}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
         </div>
       )}
@@ -1017,6 +1066,15 @@ export function BookDetailPage() {
           busy={updatingBook}
           onCancel={() => setActiveModal(null)}
           onConfirm={handleConfirmResetToNotStarted}
+        />
+      )}
+
+      {activeModal === 'enrich' && (
+        <EnrichBookModal
+          book={book}
+          busy={updatingBook}
+          onClose={() => setActiveModal(null)}
+          onApply={handleApplyEnrichment}
         />
       )}
 

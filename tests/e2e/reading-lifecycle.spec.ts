@@ -17,6 +17,7 @@ async function createBookViaUi(
   options: { title: string; author: string; totalPages?: number },
 ) {
   await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
   await page.getByLabel(/^Título/).fill(options.title);
   await page.getByLabel('Autor', { exact: true }).fill(options.author);
   if (options.totalPages !== undefined) {

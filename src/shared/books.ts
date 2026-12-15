@@ -123,6 +123,7 @@ export const BASE_GENRES = [
   'Ciência e Sociedade',
   'Quadrinhos e Mangás',
 ] as const;
+export type BaseGenre = (typeof BASE_GENRES)[number];
 
 function deduplicateStrings(values: string[]): string[] {
   const seen = new Set<string>();
@@ -304,6 +305,29 @@ const optionalCoverUrlSchema = z
     },
   );
 
+const optionalExternalRatingSchema = z
+  .union([
+    z
+      .number()
+      .finite('A média externa deve ser um número válido.')
+      .min(0, 'A média externa deve estar entre 0 e 5.')
+      .max(5, 'A média externa deve estar entre 0 e 5.')
+      .transform((value) => Math.round(value * 100) / 100),
+    z.null(),
+  ])
+  .optional();
+
+const optionalExternalRatingsCountSchema = z
+  .union([
+    z
+      .number()
+      .int('A contagem de avaliações externas deve ser um número inteiro.')
+      .min(0, 'A contagem de avaliações externas não pode ser negativa.')
+      .max(100_000_000, 'A contagem de avaliações externas é inválida.'),
+    z.null(),
+  ])
+  .optional();
+
 const optionalBookMetadataShape = {
   isbn: optionalNullableText(32, 'O ISBN pode ter no máximo 32 caracteres.'),
   language: optionalNullableText(60, 'O idioma pode ter no máximo 60 caracteres.'),
@@ -313,6 +337,8 @@ const optionalBookMetadataShape = {
   synopsis: optionalNullableText(10000, 'A sinopse pode ter no máximo 10.000 caracteres.'),
   coverUrl: optionalCoverUrlSchema,
   coverSource: z.enum(COVER_SOURCES).optional(),
+  externalRating: optionalExternalRatingSchema,
+  externalRatingsCount: optionalExternalRatingsCountSchema,
   currentPage: optionalCurrentPageSchema,
   progressPercent: optionalProgressPercentSchema,
   startedAt: optionalIsoDateSchema,

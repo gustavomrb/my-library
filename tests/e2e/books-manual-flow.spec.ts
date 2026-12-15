@@ -33,6 +33,7 @@ test('cadastro manual mínimo e completo, recortes da Biblioteca com capa tipogr
       .click();
   }
   await expect(page).toHaveURL(/\/adicionar/);
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
 
   await page.getByLabel(/^Título/).fill('Torto Arado');
   await page.getByLabel('Autor', { exact: true }).fill('Itamar Vieira Junior');
@@ -45,6 +46,7 @@ test('cadastro manual mínimo e completo, recortes da Biblioteca com capa tipogr
 
   // 2. Cadastra segundo Livro completo (Lista de desejos, múltiplos Formatos, Gêneros base + livre, Mais detalhes)
   await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
   await page.getByLabel(/^Título/).fill('Pachinko');
   await page.getByLabel('Autor', { exact: true }).fill('Min Jin Lee');
 

@@ -1,14 +1,17 @@
 import { Hono } from 'hono';
 import { createAuth, type AppAuth, type AuthEnv } from './auth.js';
 import type { AppDatabase } from './db/client.js';
+import { createHttpBookMetadataClient } from './metadata/http-client.js';
+import type { BookMetadataClient } from './metadata/types.js';
 import { createAccountRoutes } from './routes/account.js';
 import { createBookRoutes, createBootstrapRoutes } from './routes/books.js';
 import { createShelfRoutes } from './routes/shelves.js';
 
 export interface CreateAppOptions {
   db: AppDatabase;
-  env: AuthEnv;
+  env: AuthEnv & { googleBooksApiKey?: string };
   auth?: AppAuth;
+  bookMetadataClient?: BookMetadataClient;
 }
 
 export interface AppVariables {
@@ -18,6 +21,9 @@ export interface AppVariables {
 
 export function createApp(options: CreateAppOptions) {
   const auth = options.auth ?? createAuth(options.db, options.env);
+  const bookMetadataClient =
+    options.bookMetadataClient ??
+    createHttpBookMetadataClient({ googleBooksApiKey: options.env.googleBooksApiKey });
   const app = new Hono<{ Variables: AppVariables }>();
 
   app.all('/api/auth/*', (c) => {
@@ -51,7 +57,7 @@ export function createApp(options: CreateAppOptions) {
 
   app.route('/api/account', createAccountRoutes(options.db));
   app.route('/api/bootstrap', createBootstrapRoutes(options.db));
-  app.route('/api/books', createBookRoutes(options.db));
+  app.route('/api/books', createBookRoutes(options.db, { metadataClient: bookMetadataClient }));
   app.route('/api/shelves', createShelfRoutes(options.db));
 
   return app;

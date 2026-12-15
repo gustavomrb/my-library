@@ -18,7 +18,8 @@ export function BookCover({
   compact = false,
   className = '',
 }: BookCoverProps) {
-  const [imageFailed, setImageFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const imageFailed = failedUrl !== null && failedUrl === coverUrl;
   const showImage = Boolean(coverUrl) && coverSource !== 'typographic' && !imageFailed;
   const authorLabel = authors.join(', ');
 
@@ -34,7 +35,7 @@ export function BookCover({
           src={coverUrl}
           alt={`Capa de ${title}`}
           loading="lazy"
-          onError={() => setImageFailed(true)}
+          onError={() => setFailedUrl(coverUrl)}
           className="h-full w-full object-cover"
         />
       ) : (

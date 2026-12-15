@@ -2,6 +2,7 @@ import type { AuthEnv } from './auth.js';
 
 export interface ServerEnv extends AuthEnv {
   databaseUrl: string;
+  googleBooksApiKey?: string;
 }
 
 export function readServerEnv(source: Record<string, string | undefined> = process.env): ServerEnv {
@@ -9,6 +10,7 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
   const allowedEmail = source.ALLOWED_EMAIL?.trim() ?? '';
   const authSecret = source.BETTER_AUTH_SECRET?.trim() ?? '';
   const authUrl = source.BETTER_AUTH_URL?.trim() || 'http://localhost:5173';
+  const googleBooksApiKey = source.GOOGLE_BOOKS_API_KEY?.trim() || undefined;
 
   if (!databaseUrl) {
     throw new Error('Variável de ambiente DATABASE_URL não definida.');
@@ -31,5 +33,6 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
     authSecret,
     authUrl,
     trustedOrigins: [...trustedOrigins],
+    googleBooksApiKey,
   };
 }

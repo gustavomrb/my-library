@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from '../../src/server/app.js';
 import { seedUser } from '../../src/server/cli/seed-user.js';
 import { createTestDatabase, type TestDatabaseHandle } from '../api/helpers/test-db.js';
+import { createE2eFakeMetadataClient } from './fake-metadata-client.js';
 
 export const E2E_USER = {
   email: 'leitora@exemplo.com',
@@ -36,7 +37,11 @@ async function resetState() {
   });
 
   currentHandle = handle;
-  currentApp = createApp({ db: handle.db, env });
+  currentApp = createApp({
+    db: handle.db,
+    env,
+    bookMetadataClient: createE2eFakeMetadataClient(),
+  });
 }
 
 await resetState();
