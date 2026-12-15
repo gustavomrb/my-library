@@ -1,9 +1,11 @@
 import {
+  AlertTriangle,
   ArrowLeft,
   BookCheck,
   Check,
   ExternalLink,
   PenLine,
+  ScanBarcode,
   Search,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -24,6 +26,7 @@ import {
   type SearchLangFilter,
 } from '@shared/metadata';
 import type { Shelf } from '@shared/shelves';
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { BookCover } from '../components/BookCover';
 import {
   BookMetadataFields,
@@ -40,7 +43,12 @@ import {
 import { ShelfSelector } from '../components/ShelfSelector';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
-import { createBook, fetchBootstrap, searchExternalBooks } from '../lib/books-api';
+import {
+  createBook,
+  fetchBootstrap,
+  lookupExternalBookByIsbn,
+  searchExternalBooks,
+} from '../lib/books-api';
 import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
 
@@ -52,6 +60,13 @@ function resolveInitialOwnership(param: string | null): OwnershipStatus {
 }
 
 type AddMode = 'search' | 'confirm';
+
+interface ScanFallbackState {
+  isbn: string;
+  reason: 'not_found' | 'network_error';
+  message: string;
+  existingBook: Book | null;
+}
 
 export function AddBookPage() {
   const navigate = useNavigate();
@@ -75,12 +90,19 @@ export function AddBookPage() {
   const [selectedExternal, setSelectedExternal] = useState<ExternalBookMetadata | null>(null);
   const [useExternalCover, setUseExternalCover] = useState(true);
   const [manualPrefilledIsbn, setManualPrefilledIsbn] = useState(false);
+  const [fromScanner, setFromScanner] = useState(false);
+  const [scannedDuplicate, setScannedDuplicate] = useState<Book | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [busyScannedIsbn, setBusyScannedIsbn] = useState<string | null>(null);
+  const [scanFallback, setScanFallback] = useState<ScanFallbackState | null>(null);
+  const [formSessionKey, setFormSessionKey] = useState(0);
   const [form, setForm] = useState<BookFormState>(() =>
     createEmptyBookFormState(initialOwnership),
   );
-  const [saving, setSaving] = useState(false);
+  const [savingAction, setSavingAction] = useState<'save' | 'save_and_scan' | null>(null);
   const [feedback, setFeedback] = useState<StatusBannerProps | null>(null);
 
+  const saving = savingAction !== null;
   const searchRequestIdRef = useRef(0);
 
   useEffect(() => {
@@ -159,15 +181,103 @@ export function AddBookPage() {
     setSelectedExternal(null);
     setUseExternalCover(false);
     setManualPrefilledIsbn(isIsbnPrefill);
+    setFromScanner(false);
+    setScannedDuplicate(null);
+    setScanFallback(null);
+    setFormSessionKey((k) => k + 1);
     setForm(base);
     setFeedback(null);
     setMode('confirm');
   }
 
+  function openManualFormFromScan(isbn: string, existingBook: Book | null = null) {
+    const normalized = normalizeIsbn(isbn) ?? isbn.trim();
+    const base = createEmptyBookFormState('no_acervo');
+    base.isbn = normalized;
+    base.formats = ['fisico'];
+
+    setSelectedExternal(null);
+    setUseExternalCover(false);
+    setManualPrefilledIsbn(true);
+    setFromScanner(true);
+    setScannedDuplicate(existingBook);
+    setScanFallback(null);
+    setScannerOpen(false);
+    setFormSessionKey((k) => k + 1);
+    setForm(base);
+    setFeedback(null);
+    setMode('confirm');
+  }
+
+  function handleOpenScanner() {
+    setFeedback(null);
+    setScanFallback(null);
+    setScannerOpen(true);
+  }
+
+  const handleBarcodeDetected = useCallback(
+    async (rawCode: string) => {
+      const scannedIsbn = normalizeIsbn(rawCode) ?? rawCode.trim();
+      setBusyScannedIsbn(scannedIsbn);
+      setScanFallback(null);
+      setFeedback(null);
+
+      const response = await lookupExternalBookByIsbn(scannedIsbn);
+      setBusyScannedIsbn(null);
+      setScannerOpen(false);
+
+      if (response.ok && response.data.result) {
+        const candidate = response.data.result;
+        const existing = findExistingLibraryBook(
+          {
+            title: candidate.title,
+            authors: candidate.authors,
+            isbn: candidate.isbn ?? scannedIsbn,
+          },
+          libraryBooks,
+        );
+        const nextForm = externalBookToFormState(candidate, 'no_acervo');
+        nextForm.formats = ['fisico'];
+        if (!nextForm.isbn) {
+          nextForm.isbn = scannedIsbn;
+        }
+
+        setSelectedExternal(candidate);
+        setUseExternalCover(Boolean(candidate.coverUrl));
+        setManualPrefilledIsbn(false);
+        setFromScanner(true);
+        setScannedDuplicate(existing);
+        setFormSessionKey((k) => k + 1);
+        setForm(nextForm);
+        setMode('confirm');
+        return;
+      }
+
+      const existingByIsbn = findExistingLibraryBook(
+        { title: '', authors: [], isbn: scannedIsbn },
+        libraryBooks,
+      );
+
+      setScanFallback({
+        isbn: scannedIsbn,
+        reason: response.ok ? 'not_found' : 'network_error',
+        message: response.ok
+          ? `Não encontramos o ISBN ${scannedIsbn} nas bases externas. Você pode cadastrar este Livro manualmente já com ISBN e Físico preenchidos.`
+          : `Não foi possível consultar o ISBN ${scannedIsbn} nas bases externas (sem conexão ou serviço indisponível). Você pode cadastrar manualmente já com ISBN e Físico preenchidos.`,
+        existingBook: existingByIsbn,
+      });
+    },
+    [libraryBooks],
+  );
+
   function handleSelectExternalResult(candidate: ExternalBookMetadata) {
     setSelectedExternal(candidate);
     setUseExternalCover(Boolean(candidate.coverUrl));
     setManualPrefilledIsbn(false);
+    setFromScanner(false);
+    setScannedDuplicate(null);
+    setScanFallback(null);
+    setFormSessionKey((k) => k + 1);
     setForm(externalBookToFormState(candidate, initialOwnership));
     setFeedback(null);
     setMode('confirm');
@@ -175,6 +285,8 @@ export function AddBookPage() {
 
   function handleBackToSearch() {
     setFeedback(null);
+    setFromScanner(false);
+    setScannedDuplicate(null);
     setMode('search');
   }
 
@@ -196,8 +308,7 @@ export function AddBookPage() {
     return { ok: true };
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function saveBook(options: { scanNext: boolean }) {
     setFeedback(null);
 
     const parsed = parseBookFormState(form);
@@ -212,7 +323,7 @@ export function AddBookPage() {
         : null;
     const coverSource: CoverSource = coverUrl ? 'external' : 'typographic';
 
-    setSaving(true);
+    setSavingAction(options.scanNext ? 'save_and_scan' : 'save');
     const result = await createBook({
       ...parsed.data,
       shelfIds: selectedShelfIds,
@@ -221,10 +332,29 @@ export function AddBookPage() {
       externalRating: selectedExternal?.externalRating ?? null,
       externalRatingsCount: selectedExternal?.externalRatingsCount ?? null,
     });
-    setSaving(false);
+    setSavingAction(null);
 
     if (!result.ok) {
       setFeedback({ tone: 'error', message: result.message });
+      return;
+    }
+
+    if (options.scanNext) {
+      setLibraryBooks((prev) => [result.data, ...prev]);
+      setSelectedShelfIds([]);
+      setSelectedExternal(null);
+      setUseExternalCover(true);
+      setManualPrefilledIsbn(false);
+      setScannedDuplicate(null);
+      setScanFallback(null);
+      setFormSessionKey((k) => k + 1);
+      setForm(createEmptyBookFormState('no_acervo'));
+      setMode('search');
+      setFeedback({
+        tone: 'success',
+        message: `"${result.data.title}" adicionado à Biblioteca. Pronto para escanear o próximo.`,
+      });
+      setScannerOpen(true);
       return;
     }
 
@@ -232,6 +362,11 @@ export function AddBookPage() {
       replace: true,
       state: { statusMessage: 'Livro adicionado à Biblioteca.' },
     });
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await saveBook({ scanNext: false });
   }
 
   const effectiveCoverUrl =
@@ -320,16 +455,87 @@ export function AddBookPage() {
                 ariaLabel="Idioma da busca"
               />
 
-              <button
-                type="button"
-                onClick={() => openManualForm()}
-                className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--accent-dark)] hover:text-[var(--accent)] transition-colors cursor-pointer"
-              >
-                <PenLine className="w-3.5 h-3.5" />
-                <span>Cadastrar manualmente</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleOpenScanner}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
+                >
+                  <ScanBarcode className="w-4 h-4" />
+                  <span>Escanear código de barras</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openManualForm()}
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--accent-dark)] hover:text-[var(--accent)] transition-colors cursor-pointer"
+                >
+                  <PenLine className="w-3.5 h-3.5" />
+                  <span>Cadastrar manualmente</span>
+                </button>
+              </div>
             </div>
           </section>
+
+          {scanFallback && (
+            <section
+              aria-label="Resultado do leitor de código de barras"
+              className="soft-card rounded-[22px] p-5 sm:p-6 space-y-4 border border-[var(--accent)]/25"
+            >
+              <div className="space-y-1.5">
+                <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+                  {scanFallback.reason === 'network_error'
+                    ? 'Não foi possível consultar o ISBN agora'
+                    : 'ISBN não encontrado nas bases externas'}
+                </h2>
+                <p className="text-[13.5px] text-[var(--muted)]">{scanFallback.message}</p>
+              </div>
+
+              {scanFallback.existingBook && (
+                <div
+                  role="alert"
+                  className="rounded-2xl p-3.5 bg-[var(--accent-tint)]/70 border border-[var(--accent)]/30 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-[var(--accent-dark)] shrink-0 mt-0.5" />
+                    <div className="text-[13px] text-[var(--ink)]">
+                      <p className="font-semibold">
+                        Este Livro já está na sua Biblioteca ({scanFallback.existingBook.title}).
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    to={`/livros/${scanFallback.existingBook.id}`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Abrir na Biblioteca</span>
+                  </Link>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    openManualFormFromScan(scanFallback.isbn, scanFallback.existingBook)
+                  }
+                  className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13.5px] cursor-pointer"
+                >
+                  <PenLine className="w-4 h-4" />
+                  <span>Cadastrar manualmente</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenScanner}
+                  className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ScanBarcode className="w-4 h-4" />
+                  <span>Escanear outro código</span>
+                </button>
+              </div>
+            </section>
+          )}
 
           {/* Estados da busca externa */}
           {searching && (
@@ -483,6 +689,38 @@ export function AddBookPage() {
           noValidate
           className="soft-card rounded-[22px] p-5 sm:p-7 space-y-6"
         >
+          {scannedDuplicate && (
+            <div
+              role="alert"
+              className="rounded-2xl p-4 bg-[var(--accent-tint)]/75 border border-[var(--accent)]/35 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-[var(--accent-dark)] shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="text-[13.5px] font-semibold text-[var(--ink)]">
+                      Este Livro já está na sua Biblioteca
+                    </p>
+                    <p className="text-[12.5px] text-[var(--ink-2)]">
+                      Encontramos &ldquo;{scannedDuplicate.title}&rdquo; registrado em{' '}
+                      <strong>{OWNERSHIP_STATUS_LABELS[scannedDuplicate.ownershipStatus]}</strong> (
+                      {READING_STATUS_LABELS[scannedDuplicate.readingStatus]}). Revise antes de
+                      salvar para evitar duplicatas.
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  to={`/livros/${scannedDuplicate.id}`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors shrink-0"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Abrir na Biblioteca</span>
+                </Link>
+              </div>
+            </div>
+          )}
+
           {selectedExternal && (
             <div className="flex items-start gap-4 pb-5 border-b border-[var(--border)]">
               <div className="w-[68px] sm:w-[78px] shrink-0">
@@ -530,7 +768,7 @@ export function AddBookPage() {
           )}
 
           <BookMetadataFields
-            key={selectedExternal ? `ext-${selectedExternal.externalId}` : `manual-${manualPrefilledIsbn}`}
+            key={formSessionKey}
             value={form}
             onChange={setForm}
             collapsibleDetails={true}
@@ -559,10 +797,27 @@ export function AddBookPage() {
             <button
               type="button"
               onClick={handleBackToSearch}
-              className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+              disabled={saving}
+              className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
             >
               Cancelar
             </button>
+
+            {fromScanner && (
+              <button
+                type="button"
+                onClick={() => void saveBook({ scanNext: true })}
+                disabled={saving}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <ScanBarcode className="w-4 h-4" />
+                <span>
+                  {savingAction === 'save_and_scan'
+                    ? 'Salvando...'
+                    : 'Salvar e escanear próximo'}
+                </span>
+              </button>
+            )}
 
             <button
               type="submit"
@@ -570,11 +825,26 @@ export function AddBookPage() {
               className="soft-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-[14px] cursor-pointer"
             >
               <Check className="w-4 h-4" strokeWidth={2.5} />
-              <span>{saving ? 'Salvando...' : 'Salvar Livro'}</span>
+              <span>{savingAction === 'save' ? 'Salvando...' : 'Salvar Livro'}</span>
             </button>
           </div>
         </form>
       )}
+
+      <BarcodeScannerModal
+        open={scannerOpen}
+        busyIsbn={busyScannedIsbn}
+        onDetected={(code) => void handleBarcodeDetected(code)}
+        onClose={() => {
+          setScannerOpen(false);
+          setBusyScannedIsbn(null);
+        }}
+        onFallbackManual={() => {
+          setScannerOpen(false);
+          setBusyScannedIsbn(null);
+          openManualFormFromScan('');
+        }}
+      />
     </div>
   );
 }
