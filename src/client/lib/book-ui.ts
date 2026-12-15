@@ -1,10 +1,29 @@
-import { BookOpen, Headphones, Tablet } from 'lucide-react';
+import {
+  BookCheck,
+  BookMinus,
+  BookOpen,
+  Bookmark,
+  Headphones,
+  Tablet,
+} from 'lucide-react';
 import type { BookFormat, OwnershipStatus } from '@shared/books';
 
 export const OWNERSHIP_PILL_STYLE: Record<OwnershipStatus, string> = {
   no_acervo: 'bg-[var(--acervo-bg)] text-[var(--acervo-fg)] border-[var(--acervo-fg)]/25',
   lista_de_desejos: 'bg-[var(--desejos-bg)] text-[var(--desejos-fg)] border-[var(--desejos-fg)]/25',
   nao_possuo: 'bg-[var(--naopossuo-bg)] text-[var(--naopossuo-fg)] border-[var(--naopossuo-fg)]/25',
+};
+
+export const OWNERSHIP_ICON_STYLE: Record<OwnershipStatus, string> = {
+  no_acervo: 'bg-[var(--acervo-bg)] text-[var(--acervo-fg)]',
+  lista_de_desejos: 'bg-[var(--desejos-bg)] text-[var(--desejos-fg)]',
+  nao_possuo: 'bg-[var(--naopossuo-bg)] text-[var(--naopossuo-fg)]',
+};
+
+export const OWNERSHIP_ICONS: Record<OwnershipStatus, typeof BookCheck> = {
+  no_acervo: BookCheck,
+  lista_de_desejos: Bookmark,
+  nao_possuo: BookMinus,
 };
 
 export const FORMAT_ICONS: Record<BookFormat, typeof BookOpen> = {

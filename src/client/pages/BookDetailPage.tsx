@@ -56,6 +56,7 @@ import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner
 import { useBookNotes } from '../hooks/useBookNotes';
 import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import { deleteBook, fetchBootstrap, updateBook } from '../lib/books-api';
+import { isLibraryReturnPath } from '../lib/library-context';
 import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
 
@@ -64,6 +65,7 @@ type ActiveModal = 'progress' | 'closure' | 'abandonment' | 'confirm-reset' | 'e
 
 interface BookDetailLocationState {
   statusMessage?: string;
+  returnTo?: string;
 }
 
 export function BookDetailPage() {
@@ -515,16 +517,23 @@ export function BookDetailPage() {
   const showHundredPercentShortcut =
     book.readingStatus === 'lendo' && book.progressPercent === 100;
 
+  const returnTo = isLibraryReturnPath(locationState?.returnTo)
+    ? locationState.returnTo
+    : '/biblioteca';
+  const backLabel = returnTo.startsWith('/biblioteca/prateleiras/')
+    ? 'Voltar para Prateleira'
+    : 'Voltar para Biblioteca';
+
   return (
     <div className="space-y-5 max-w-[820px]">
       {/* Barra superior com voltar + menu '...' */}
       <div className="flex items-center justify-between gap-3">
         <Link
-          to="/biblioteca"
+          to={returnTo}
           className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Voltar para Biblioteca</span>
+          <span>{backLabel}</span>
         </Link>
 
         <div ref={menuContainerRef} className="relative">

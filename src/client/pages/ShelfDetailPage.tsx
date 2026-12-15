@@ -6,12 +6,22 @@ import {
   Pencil,
   Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Book } from '@shared/books';
+import {
+  resolveLibrarySort,
+  resolveLibraryViewMode,
+  sortLibraryBooks,
+  type LibrarySortKey,
+  type LibraryViewMode,
+} from '@shared/library-query';
 import type { BookShelf, Shelf } from '@shared/shelves';
+import { BookCompactList } from '../components/BookCompactList';
 import { BookGrid } from '../components/BookGrid';
+import { LibraryViewControls } from '../components/LibraryViewControls';
 import {
   DeleteShelfModal,
   ManageShelfBooksModal,
@@ -19,17 +29,27 @@ import {
 } from '../components/ShelfModals';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { fetchBootstrap } from '../lib/books-api';
+import {
+  clearReturnContext,
+  peekReturnContext,
+  saveReturnContext,
+} from '../lib/library-context';
 import { formatBookCount, matchesBookSearch } from '../lib/shelf-ui';
 import { deleteShelf, setShelfBooks, updateShelf } from '../lib/shelves-api';
 
 export function ShelfDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const query = searchParams.get('q') ?? '';
+  const sort = resolveLibrarySort(searchParams.get('ordem'));
+  const viewMode = resolveLibraryViewMode(searchParams.get('modo'));
 
   const [shelf, setShelf] = useState<Shelf | null>(null);
   const [books, setBooks] = useState<Book[]>([]);
   const [bookShelves, setBookShelves] = useState<BookShelf[]>([]);
-  const [query, setQuery] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [notFoundError, setNotFoundError] = useState<string | null>(null);
@@ -44,6 +64,37 @@ export function ShelfDetailPage() {
   const [busy, setBusy] = useState(false);
 
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const restoredScrollRef = useRef(false);
+
+  function updateShelfParams(updates: {
+    q?: string;
+    ordem?: LibrarySortKey;
+    modo?: LibraryViewMode;
+  }) {
+    const next = new URLSearchParams(window.location.search);
+    if (updates.q !== undefined) {
+      if (updates.q.length > 0) {
+        next.set('q', updates.q);
+      } else {
+        next.delete('q');
+      }
+    }
+    if (updates.ordem !== undefined) {
+      if (updates.ordem !== 'recent_added') {
+        next.set('ordem', updates.ordem);
+      } else {
+        next.delete('ordem');
+      }
+    }
+    if (updates.modo !== undefined) {
+      if (updates.modo !== 'grade') {
+        next.set('modo', updates.modo);
+      } else {
+        next.delete('modo');
+      }
+    }
+    setSearchParams(next, { replace: true });
+  }
 
   useEffect(() => {
     let active = true;
@@ -80,6 +131,20 @@ export function ShelfDetailPage() {
   }, [id]);
 
   useEffect(() => {
+    if (loading || restoredScrollRef.current) return;
+    const saved = peekReturnContext(location.pathname);
+    if (!saved) return;
+
+    restoredScrollRef.current = true;
+    const targetY = saved.scrollY;
+    const frameId = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
+      clearReturnContext();
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [loading, location.pathname]);
+
+  useEffect(() => {
     if (!menuOpen) return;
     function handleOutsideClick(event: MouseEvent) {
       if (
@@ -105,10 +170,14 @@ export function ShelfDetailPage() {
     return books.filter((book) => idSet.has(book.id));
   }, [books, shelfBookIds]);
 
-  const visibleBooks = useMemo(
-    () => shelfBooks.filter((book) => matchesBookSearch(book, query)),
-    [shelfBooks, query],
-  );
+  const visibleBooks = useMemo(() => {
+    const filtered = shelfBooks.filter((book) => matchesBookSearch(book, query));
+    return sortLibraryBooks(filtered, sort);
+  }, [shelfBooks, query, sort]);
+
+  function handleBookOpen() {
+    saveReturnContext(location.pathname, location.search, window.scrollY);
+  }
 
   async function handleRename(nextName: string) {
     if (!shelf) return;
@@ -214,6 +283,8 @@ export function ShelfDetailPage() {
     );
   }
 
+  const currentReturnTo = `${location.pathname}${location.search}`;
+
   return (
     <div className="space-y-6">
       {/* Barra superior com voltar + menu '...' */}
@@ -304,25 +375,44 @@ export function ShelfDetailPage() {
         </button>
       </header>
 
-      {/* Busca rápida dentro da Prateleira */}
+      {/* Busca rápida + 5 ordenações + Grade/Lista dentro da Prateleira */}
       {shelfBooks.length > 0 && (
-        <div className="relative max-w-md">
-          <Search
-            className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-            strokeWidth={2}
-          />
-          <input
-            type="search"
-            aria-label="Buscar nesta Prateleira"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar nesta Prateleira..."
-            className="soft-input !pl-10 !py-2.5 text-[14px]"
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="relative flex-1 max-w-md">
+            <Search
+              className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              strokeWidth={2}
+            />
+            <input
+              type="search"
+              aria-label="Buscar nesta Prateleira"
+              value={query}
+              onChange={(event) => updateShelfParams({ q: event.target.value })}
+              placeholder="Buscar nesta Prateleira..."
+              className="soft-input !pl-10 !pr-9 !py-2 text-[14px]"
+            />
+            {query.length > 0 && (
+              <button
+                type="button"
+                aria-label="Limpar busca"
+                onClick={() => updateShelfParams({ q: '' })}
+                className="w-6 h-6 rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <LibraryViewControls
+            sort={sort}
+            onSortChange={(nextSort) => updateShelfParams({ ordem: nextSort })}
+            viewMode={viewMode}
+            onViewModeChange={(nextMode) => updateShelfParams({ modo: nextMode })}
           />
         </div>
       )}
 
-      {/* Grade de Livros ou estado vazio */}
+      {/* Grade / Lista compacta de Livros ou estado vazio */}
       {shelfBooks.length === 0 ? (
         <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
           <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
@@ -354,14 +444,26 @@ export function ShelfDetailPage() {
           </p>
           <button
             type="button"
-            onClick={() => setQuery('')}
+            onClick={() => updateShelfParams({ q: '' })}
             className="text-[13px] font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer"
           >
             Limpar busca
           </button>
         </section>
+      ) : viewMode === 'lista' ? (
+        <BookCompactList
+          books={visibleBooks}
+          ariaLabel="Livros da Prateleira"
+          returnTo={currentReturnTo}
+          onBookOpen={handleBookOpen}
+        />
       ) : (
-        <BookGrid books={visibleBooks} ariaLabel="Livros da Prateleira" />
+        <BookGrid
+          books={visibleBooks}
+          ariaLabel="Livros da Prateleira"
+          returnTo={currentReturnTo}
+          onBookOpen={handleBookOpen}
+        />
       )}
 
       {renameOpen && (

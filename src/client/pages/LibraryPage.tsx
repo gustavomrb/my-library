@@ -1,67 +1,101 @@
-import { BookMarked, FolderPlus, Plus } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import {
+  BookMarked,
+  FolderPlus,
+  Heart,
+  Plus,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import type { Book } from '@shared/books';
+import type { Book, BookFormat, OwnershipStatus, ReadingStatus } from '@shared/books';
+import {
+  buildLibrarySearchParams,
+  collectLibraryGenres,
+  countActiveFilters,
+  createEmptyLibraryFilters,
+  filterLibraryBooks,
+  hasActiveFilters,
+  parseLibrarySearchParams,
+  sortLibraryBooks,
+  type LibraryQueryState,
+  type LibrarySection,
+  type LibrarySortKey,
+  type LibraryViewMode,
+  type RatingFilterOption,
+} from '@shared/library-query';
 import type { BookShelf, Shelf } from '@shared/shelves';
+import { BookCompactList } from '../components/BookCompactList';
 import { BookGrid } from '../components/BookGrid';
+import { DesktopFilterBar, MobileFiltersSheet } from '../components/LibraryFiltersPanel';
+import { LibraryViewControls } from '../components/LibraryViewControls';
 import { ShelfNameModal } from '../components/ShelfModals';
 import { ShelvesSection } from '../components/ShelvesSection';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { fetchBootstrap } from '../lib/books-api';
-import { insertShelfSorted } from '../lib/shelf-ui';
+import {
+  clearReturnContext,
+  peekReturnContext,
+  saveReturnContext,
+} from '../lib/library-context';
+import { formatBookCount, insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
-
-type LibrarySection = 'todos' | 'acervo' | 'lista_de_desejos' | 'prateleiras' | 'series';
 
 interface SectionConfig {
   key: LibrarySection;
   label: string;
-  filter?: (book: Book) => boolean;
+  supportsBookList: boolean;
   emptyTitle: string;
   emptyDescription: string;
-  addBookLink?: string;
+  defaultOwnership: OwnershipStatus;
 }
 
 const SECTION_LIST: SectionConfig[] = [
   {
     key: 'todos',
     label: 'Todos',
-    filter: () => true,
+    supportsBookList: true,
     emptyTitle: 'Sua Biblioteca ainda está vazia',
     emptyDescription:
       'Quando você adicionar seus Livros, eles aparecerão aqui organizados por Situação de posse e Estado de leitura.',
-    addBookLink: '/adicionar?posse=no_acervo',
+    defaultOwnership: 'no_acervo',
   },
   {
     key: 'acervo',
     label: 'Acervo',
-    filter: (book) => book.ownershipStatus === 'no_acervo',
+    supportsBookList: true,
     emptyTitle: 'Nenhum Livro no Acervo ainda',
     emptyDescription: 'Adicione os Livros que você já possui para consultá-los aqui.',
-    addBookLink: '/adicionar?posse=no_acervo',
+    defaultOwnership: 'no_acervo',
   },
   {
     key: 'lista_de_desejos',
     label: 'Lista de desejos',
-    filter: (book) => book.ownershipStatus === 'lista_de_desejos',
+    supportsBookList: true,
     emptyTitle: 'Sua Lista de desejos está vazia',
     emptyDescription:
       'Salve Livros que deseja adquirir ou ler no futuro na sua Lista de desejos.',
-    addBookLink: '/adicionar?posse=lista_de_desejos',
+    defaultOwnership: 'lista_de_desejos',
   },
   {
     key: 'prateleiras',
     label: 'Prateleiras',
+    supportsBookList: false,
     emptyTitle: 'Nenhuma Prateleira criada ainda',
     emptyDescription:
       'Crie suas próprias Prateleiras livres para organizar seus Livros do jeito que fizer sentido para você.',
+    defaultOwnership: 'no_acervo',
   },
   {
     key: 'series',
     label: 'Séries',
+    supportsBookList: false,
     emptyTitle: 'Séries em breve',
     emptyDescription:
       'O acompanhamento de Séries e volumes conhecidos será habilitado nas próximas entregas.',
+    defaultOwnership: 'no_acervo',
   },
 ];
 
@@ -69,15 +103,12 @@ const SECTION_BY_KEY = Object.fromEntries(
   SECTION_LIST.map((item) => [item.key, item]),
 ) as Record<LibrarySection, SectionConfig>;
 
-function resolveInitialSection(param: string | null): LibrarySection {
-  if (param && param in SECTION_BY_KEY) {
-    return param as LibrarySection;
-  }
-  return 'todos';
-}
-
 interface LibraryLocationState {
   statusMessage?: string;
+}
+
+function toggleArrayItem<T>(list: T[], item: T): T[] {
+  return list.includes(item) ? list.filter((entry) => entry !== item) : [...list, item];
 }
 
 export function LibraryPage() {
@@ -85,9 +116,9 @@ export function LibraryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const locationState = location.state as LibraryLocationState | null;
 
-  const [section, setSection] = useState<LibrarySection>(() =>
-    resolveInitialSection(searchParams.get('secao')),
-  );
+  const queryState = useMemo(() => parseLibrarySearchParams(searchParams), [searchParams]);
+  const { section, query, filters, sort, viewMode } = queryState;
+
   const [books, setBooks] = useState<Book[]>([]);
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [bookShelves, setBookShelves] = useState<BookShelf[]>([]);
@@ -98,13 +129,21 @@ export function LibraryPage() {
       : null,
   );
 
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [createShelfOpen, setCreateShelfOpen] = useState(false);
   const [creatingShelf, setCreatingShelf] = useState(false);
   const [createShelfError, setCreateShelfError] = useState<string | null>(null);
 
+  const restoredScrollRef = useRef(false);
+
+  // If returning to /biblioteca without query params while a saved return context exists, restore it.
   useEffect(() => {
-    setSection(resolveInitialSection(searchParams.get('secao')));
-  }, [searchParams]);
+    if (location.search !== '') return;
+    const saved = peekReturnContext(location.pathname);
+    if (saved && saved.search) {
+      setSearchParams(new URLSearchParams(saved.search), { replace: true });
+    }
+  }, [location.pathname, location.search, setSearchParams]);
 
   useEffect(() => {
     let active = true;
@@ -127,15 +166,140 @@ export function LibraryPage() {
     };
   }, []);
 
-  function handleSelectSection(next: LibrarySection) {
-    setSection(next);
-    const nextParams = new URLSearchParams(searchParams);
-    if (next === 'todos') {
-      nextParams.delete('secao');
-    } else {
-      nextParams.set('secao', next);
-    }
-    setSearchParams(nextParams, { replace: true });
+  // Restore scroll position once data has loaded and DOM has painted.
+  useEffect(() => {
+    if (loading || restoredScrollRef.current) return;
+    const saved = peekReturnContext(location.pathname);
+    if (!saved) return;
+
+    restoredScrollRef.current = true;
+    const targetY = saved.scrollY;
+    const frameId = window.requestAnimationFrame(() => {
+      window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
+      clearReturnContext();
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [loading, location.pathname]);
+
+  const updateQueryState = useCallback(
+    (updater: (prev: LibraryQueryState) => LibraryQueryState) => {
+      const current = parseLibrarySearchParams(new URLSearchParams(window.location.search));
+      const next = buildLibrarySearchParams(updater(current));
+      setSearchParams(next, { replace: true });
+    },
+    [setSearchParams],
+  );
+
+  function handleSelectSection(nextSection: LibrarySection) {
+    updateQueryState((prev) => ({
+      ...prev,
+      section: nextSection,
+      filters:
+        nextSection === 'todos'
+          ? prev.filters
+          : { ...prev.filters, ownershipStatuses: [] },
+    }));
+  }
+
+  function handleQueryChange(nextQuery: string) {
+    updateQueryState((prev) => ({ ...prev, query: nextQuery }));
+  }
+
+  function handleSortChange(nextSort: LibrarySortKey) {
+    updateQueryState((prev) => ({ ...prev, sort: nextSort }));
+  }
+
+  function handleViewModeChange(nextMode: LibraryViewMode) {
+    updateQueryState((prev) => ({ ...prev, viewMode: nextMode }));
+  }
+
+  function handleToggleOwnership(value: OwnershipStatus) {
+    updateQueryState((prev) => ({
+      ...prev,
+      filters: {
+        ...prev.filters,
+        ownershipStatuses: toggleArrayItem(prev.filters.ownershipStatuses, value),
+      },
+    }));
+  }
+
+  function handleToggleReading(value: ReadingStatus) {
+    updateQueryState((prev) => ({
+      ...prev,
+      filters: {
+        ...prev.filters,
+        readingStatuses: toggleArrayItem(prev.filters.readingStatuses, value),
+      },
+    }));
+  }
+
+  function handleToggleGenre(value: string) {
+    updateQueryState((prev) => ({
+      ...prev,
+      filters: {
+        ...prev.filters,
+        genres: toggleArrayItem(prev.filters.genres, value),
+      },
+    }));
+  }
+
+  function handleToggleFormat(value: BookFormat) {
+    updateQueryState((prev) => ({
+      ...prev,
+      filters: {
+        ...prev.filters,
+        formats: toggleArrayItem(prev.filters.formats, value),
+      },
+    }));
+  }
+
+  function handleToggleShelf(shelfId: string) {
+    updateQueryState((prev) => ({
+      ...prev,
+      filters: {
+        ...prev.filters,
+        shelfIds: toggleArrayItem(prev.filters.shelfIds, shelfId),
+      },
+    }));
+  }
+
+  function handleToggleFavorites() {
+    updateQueryState((prev) => ({
+      ...prev,
+      filters: {
+        ...prev.filters,
+        favoritesOnly: !prev.filters.favoritesOnly,
+      },
+    }));
+  }
+
+  function handleToggleRating(value: RatingFilterOption) {
+    updateQueryState((prev) => ({
+      ...prev,
+      filters: {
+        ...prev.filters,
+        ratingFilters: toggleArrayItem(prev.filters.ratingFilters, value),
+      },
+    }));
+  }
+
+  function handleClearFiltersOnly() {
+    updateQueryState((prev) => ({
+      ...prev,
+      filters: createEmptyLibraryFilters(),
+    }));
+  }
+
+  function handleClearSearchAndFilters() {
+    updateQueryState((prev) => ({
+      ...prev,
+      query: '',
+      filters: createEmptyLibraryFilters(),
+    }));
+  }
+
+  function handleBookOpen() {
+    saveReturnContext(location.pathname, location.search, window.scrollY);
   }
 
   async function handleCreateShelf(name: string) {
@@ -158,6 +322,7 @@ export function LibraryPage() {
   }
 
   const currentSection = SECTION_BY_KEY[section];
+  const showOwnershipFilter = section === 'todos';
 
   const booksById = useMemo(
     () => new Map(books.map((book) => [book.id, book])),
@@ -179,6 +344,21 @@ export function LibraryPage() {
     return map;
   }, [bookShelves, booksById]);
 
+  const shelfIdsByBookId = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const link of bookShelves) {
+      const set = map.get(link.bookId);
+      if (set) {
+        set.add(link.shelfId);
+      } else {
+        map.set(link.bookId, new Set([link.shelfId]));
+      }
+    }
+    return map;
+  }, [bookShelves]);
+
+  const availableGenres = useMemo(() => collectLibraryGenres(books), [books]);
+
   const counts = useMemo(
     () => ({
       todos: books.length,
@@ -190,11 +370,32 @@ export function LibraryPage() {
   );
 
   const visibleBooks = useMemo(() => {
-    if (!currentSection.filter) return [];
-    return books.filter(currentSection.filter);
-  }, [books, currentSection]);
+    if (!currentSection.supportsBookList) return [];
+    const filtered = filterLibraryBooks(books, {
+      section,
+      query,
+      filters,
+      shelfIdsByBookId,
+    });
+    return sortLibraryBooks(filtered, sort);
+  }, [books, currentSection.supportsBookList, section, query, filters, shelfIdsByBookId, sort]);
 
-  const addBookLink = currentSection.addBookLink ?? '/adicionar?posse=no_acervo';
+  const activeFilterCount = countActiveFilters(filters, showOwnershipFilter);
+  const filtersActive = hasActiveFilters(filters, showOwnershipFilter);
+  const trimmedQuery = query.trim();
+  const hasSearchOrFilters = trimmedQuery.length > 0 || filtersActive;
+  const sectionBaseCount =
+    section === 'todos'
+      ? counts.todos
+      : section === 'acervo'
+        ? counts.acervo
+        : section === 'lista_de_desejos'
+          ? counts.lista_de_desejos
+          : 0;
+
+  const addBookLink = `/adicionar?posse=${currentSection.defaultOwnership}`;
+  const addSearchedBookLink = `/adicionar?q=${encodeURIComponent(trimmedQuery)}&posse=${currentSection.defaultOwnership}`;
+  const currentReturnTo = `${location.pathname}${location.search}`;
 
   function openCreateShelfModal() {
     setCreateShelfError(null);
@@ -202,7 +403,7 @@ export function LibraryPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="font-display text-[25px] md:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
@@ -275,6 +476,111 @@ export function LibraryPage() {
         })}
       </div>
 
+      {currentSection.supportsBookList && (
+        <div className="space-y-3">
+          {/* Busca instantânea + Favoritos 1 toque + Filtros (mobile) + Ordenação & Grade/Lista */}
+          <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  strokeWidth={2}
+                />
+                <input
+                  type="search"
+                  aria-label="Buscar na Biblioteca"
+                  value={query}
+                  onChange={(event) => handleQueryChange(event.target.value)}
+                  placeholder="Buscar por título, Autor ou ISBN..."
+                  className="soft-input !pl-10 !pr-9 !py-2 text-[14px]"
+                />
+                {query.length > 0 && (
+                  <button
+                    type="button"
+                    aria-label="Limpar busca"
+                    onClick={() => handleQueryChange('')}
+                    className="w-6 h-6 rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                aria-label="Favoritos"
+                aria-pressed={filters.favoritesOnly}
+                onClick={handleToggleFavorites}
+                className={[
+                  'h-9 px-3 rounded-xl inline-flex items-center gap-1.5 text-[13px] font-semibold border transition-colors shrink-0 cursor-pointer shadow-[var(--shadow-sm)]',
+                  filters.favoritesOnly
+                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/35'
+                    : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border-strong)] hover:bg-[var(--bg)]',
+                ].join(' ')}
+              >
+                <Heart
+                  className={['w-4 h-4', filters.favoritesOnly ? 'fill-current' : ''].join(' ')}
+                  strokeWidth={2}
+                />
+                <span className="hidden sm:inline">Favoritos</span>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Filtros"
+                onClick={() => setMobileFiltersOpen(true)}
+                className={[
+                  'md:hidden h-9 px-3 rounded-xl inline-flex items-center gap-1.5 text-[13px] font-semibold border transition-colors shrink-0 cursor-pointer shadow-[var(--shadow-sm)]',
+                  activeFilterCount > 0
+                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/35'
+                    : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border-strong)] hover:bg-[var(--bg)]',
+                ].join(' ')}
+              >
+                <SlidersHorizontal className="w-4 h-4" strokeWidth={2} />
+                <span>Filtros</span>
+                {activeFilterCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[11px] leading-none bg-white/80 text-[var(--accent-dark)]">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between lg:justify-end gap-2">
+              <LibraryViewControls
+                sort={sort}
+                onSortChange={handleSortChange}
+                viewMode={viewMode}
+                onViewModeChange={handleViewModeChange}
+              />
+            </div>
+          </div>
+
+          <DesktopFilterBar
+            filters={filters}
+            showOwnershipFilter={showOwnershipFilter}
+            availableGenres={availableGenres}
+            shelves={shelves}
+            activeFilterCount={activeFilterCount}
+            onToggleOwnership={handleToggleOwnership}
+            onToggleReading={handleToggleReading}
+            onToggleGenre={handleToggleGenre}
+            onToggleFormat={handleToggleFormat}
+            onToggleShelf={handleToggleShelf}
+            onToggleFavorites={handleToggleFavorites}
+            onToggleRating={handleToggleRating}
+            onClearFilters={handleClearFiltersOnly}
+          />
+
+          {!loading && hasSearchOrFilters && visibleBooks.length > 0 && (
+            <p className="text-[12.5px] text-[var(--muted)]">
+              Exibindo <strong className="text-[var(--ink-2)]">{formatBookCount(visibleBooks.length)}</strong>
+              {trimmedQuery ? ` para "${trimmedQuery}"` : ''}.
+            </p>
+          )}
+        </div>
+      )}
+
       {section === 'prateleiras' ? (
         <ShelvesSection
           shelves={shelves}
@@ -282,7 +588,7 @@ export function LibraryPage() {
           loading={loading}
           onOpenCreate={openCreateShelfModal}
         />
-      ) : !currentSection.filter ? (
+      ) : !currentSection.supportsBookList ? (
         <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
           <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
             <BookMarked className="w-5 h-5" strokeWidth={2} />
@@ -305,27 +611,109 @@ export function LibraryPage() {
           ))}
         </div>
       ) : visibleBooks.length === 0 ? (
-        <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
-            <BookMarked className="w-5 h-5" strokeWidth={2} />
-          </div>
-          <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
-            {currentSection.emptyTitle}
-          </h2>
-          <p className="text-[14px] text-[var(--muted)] mt-1 max-w-[44ch]">
-            {currentSection.emptyDescription}
-          </p>
-          <Link
-            to={addBookLink}
-            className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[14px] mt-5"
+        hasSearchOrFilters ? (
+          <section
+            aria-label="Nenhum Livro encontrado"
+            className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center"
           >
-            <Plus className="w-4 h-4" strokeWidth={2.4} />
-            <span>Adicionar Livro</span>
-          </Link>
-        </section>
+            <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
+              <Search className="w-5 h-5" strokeWidth={2} />
+            </div>
+            <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+              Nenhum Livro encontrado
+            </h2>
+            <p className="text-[14px] text-[var(--muted)] mt-1 max-w-[46ch]">
+              {trimmedQuery
+                ? `Não encontramos Livros para "${trimmedQuery}" com os filtros atuais.`
+                : 'Nenhum Livro corresponde à combinação atual de filtros.'}
+            </p>
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleClearSearchAndFilters}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" strokeWidth={2.2} />
+                <span>Limpar filtros</span>
+              </button>
+
+              {section !== 'todos' && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectSection('todos')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border-strong)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                >
+                  <BookMarked className="w-4 h-4" strokeWidth={2} />
+                  <span>Buscar em toda a Biblioteca</span>
+                </button>
+              )}
+
+              {trimmedQuery.length > 0 && (
+                <Link
+                  to={addSearchedBookLink}
+                  className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13.5px]"
+                >
+                  <Plus className="w-4 h-4" strokeWidth={2.4} />
+                  <span>{`Adicionar '${trimmedQuery}' à Biblioteca`}</span>
+                </Link>
+              )}
+            </div>
+          </section>
+        ) : sectionBaseCount === 0 ? (
+          <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
+              <BookMarked className="w-5 h-5" strokeWidth={2} />
+            </div>
+            <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+              {currentSection.emptyTitle}
+            </h2>
+            <p className="text-[14px] text-[var(--muted)] mt-1 max-w-[44ch]">
+              {currentSection.emptyDescription}
+            </p>
+            <Link
+              to={addBookLink}
+              className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[14px] mt-5"
+            >
+              <Plus className="w-4 h-4" strokeWidth={2.4} />
+              <span>Adicionar Livro</span>
+            </Link>
+          </section>
+        ) : null
+      ) : viewMode === 'lista' ? (
+        <BookCompactList
+          books={visibleBooks}
+          ariaLabel="Livros da Biblioteca"
+          returnTo={currentReturnTo}
+          onBookOpen={handleBookOpen}
+        />
       ) : (
-        <BookGrid books={visibleBooks} ariaLabel="Livros da Biblioteca" />
+        <BookGrid
+          books={visibleBooks}
+          ariaLabel="Livros da Biblioteca"
+          returnTo={currentReturnTo}
+          onBookOpen={handleBookOpen}
+        />
       )}
+
+      <MobileFiltersSheet
+        open={mobileFiltersOpen}
+        resultCount={visibleBooks.length}
+        onClose={() => setMobileFiltersOpen(false)}
+        filters={filters}
+        showOwnershipFilter={showOwnershipFilter}
+        availableGenres={availableGenres}
+        shelves={shelves}
+        activeFilterCount={activeFilterCount}
+        onToggleOwnership={handleToggleOwnership}
+        onToggleReading={handleToggleReading}
+        onToggleGenre={handleToggleGenre}
+        onToggleFormat={handleToggleFormat}
+        onToggleShelf={handleToggleShelf}
+        onToggleFavorites={handleToggleFavorites}
+        onToggleRating={handleToggleRating}
+        onClearFilters={handleClearFiltersOnly}
+      />
 
       {createShelfOpen && (
         <ShelfNameModal
