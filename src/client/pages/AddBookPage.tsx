@@ -3,6 +3,7 @@ import {
   BookCheck,
   Check,
   ExternalLink,
+  Image as ImageIcon,
   PenLine,
   ScanBarcode,
   Search,
@@ -27,6 +28,7 @@ import {
 import type { Shelf } from '@shared/shelves';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { BookCover } from '../components/BookCover';
+import { ChangeCoverModal } from '../components/ChangeCoverModal';
 import {
   BookMetadataFields,
   createEmptyBookFormState,
@@ -53,6 +55,8 @@ import {
   lookupExternalBookByIsbn,
   searchExternalBooks,
 } from '../lib/books-api';
+import type { CompressedCoverResult } from '../lib/cover-compression';
+import { uploadBookCover } from '../lib/covers-api';
 import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
 
@@ -65,10 +69,15 @@ function resolveInitialOwnership(param: string | null): OwnershipStatus {
 
 type AddMode = 'search' | 'confirm';
 
+type PendingCoverState =
+  | { kind: 'typographic' }
+  | { kind: 'external'; url: string }
+  | { kind: 'upload'; blob: Blob; filename: string; previewUrl: string };
+
 interface ConfirmSessionState {
   sessionKey: number;
   selectedExternal: ExternalBookMetadata | null;
-  useExternalCover: boolean;
+  pendingCover: PendingCoverState;
   manualPrefilledIsbn: boolean;
   fromScanner: boolean;
   scannedDuplicate: Book | null;
@@ -77,7 +86,7 @@ interface ConfirmSessionState {
 const INITIAL_CONFIRM_SESSION: ConfirmSessionState = {
   sessionKey: 0,
   selectedExternal: null,
-  useExternalCover: true,
+  pendingCover: { kind: 'typographic' },
   manualPrefilledIsbn: false,
   fromScanner: false,
   scannedDuplicate: null,
@@ -106,6 +115,7 @@ export function AddBookPage() {
     INITIAL_CONFIRM_SESSION,
   );
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [changeCoverOpen, setChangeCoverOpen] = useState(false);
   const [busyScannedIsbn, setBusyScannedIsbn] = useState<string | null>(null);
   const [scanFallback, setScanFallback] = useState<ScanFallbackState | null>(null);
   const [form, setForm] = useState<BookFormState>(() =>
@@ -117,13 +127,21 @@ export function AddBookPage() {
   const {
     sessionKey: formSessionKey,
     selectedExternal,
-    useExternalCover,
+    pendingCover,
     manualPrefilledIsbn,
     fromScanner,
     scannedDuplicate,
   } = confirmSession;
   const saving = savingAction !== null;
   const searchRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    if (pendingCover.kind !== 'upload') return;
+    const objectUrl = pendingCover.previewUrl;
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [pendingCover]);
 
   function startConfirmSession(
     next: Omit<ConfirmSessionState, 'sessionKey'>,
@@ -215,7 +233,7 @@ export function AddBookPage() {
     startConfirmSession(
       {
         selectedExternal: null,
-        useExternalCover: false,
+        pendingCover: { kind: 'typographic' },
         manualPrefilledIsbn: isIsbnPrefill,
         fromScanner: false,
         scannedDuplicate: null,
@@ -234,7 +252,7 @@ export function AddBookPage() {
     startConfirmSession(
       {
         selectedExternal: null,
-        useExternalCover: false,
+        pendingCover: { kind: 'typographic' },
         manualPrefilledIsbn: true,
         fromScanner: true,
         scannedDuplicate: existingBook,
@@ -279,7 +297,9 @@ export function AddBookPage() {
         startConfirmSession(
           {
             selectedExternal: candidate,
-            useExternalCover: Boolean(candidate.coverUrl),
+            pendingCover: candidate.coverUrl
+              ? { kind: 'external', url: candidate.coverUrl }
+              : { kind: 'typographic' },
             manualPrefilledIsbn: false,
             fromScanner: true,
             scannedDuplicate: existing,
@@ -310,7 +330,9 @@ export function AddBookPage() {
     startConfirmSession(
       {
         selectedExternal: candidate,
-        useExternalCover: Boolean(candidate.coverUrl),
+        pendingCover: candidate.coverUrl
+          ? { kind: 'external', url: candidate.coverUrl }
+          : { kind: 'typographic' },
         manualPrefilledIsbn: false,
         fromScanner: false,
         scannedDuplicate: null,
@@ -356,10 +378,7 @@ export function AddBookPage() {
       return;
     }
 
-    const coverUrl =
-      selectedExternal && useExternalCover && selectedExternal.coverUrl
-        ? selectedExternal.coverUrl
-        : null;
+    const coverUrl = pendingCover.kind === 'external' ? pendingCover.url : null;
     const coverSource: CoverSource = coverUrl ? 'external' : 'typographic';
 
     setSavingAction(options.scanNext ? 'save_and_scan' : 'save');
@@ -371,15 +390,33 @@ export function AddBookPage() {
       externalRating: selectedExternal?.externalRating ?? null,
       externalRatingsCount: selectedExternal?.externalRatingsCount ?? null,
     });
-    setSavingAction(null);
 
     if (!result.ok) {
+      setSavingAction(null);
       setFeedback({ tone: 'error', message: result.message });
       return;
     }
 
+    let savedBook = result.data;
+    let coverUploadWarning: string | null = null;
+
+    if (pendingCover.kind === 'upload') {
+      const uploadResult = await uploadBookCover(
+        savedBook.id,
+        pendingCover.blob,
+        pendingCover.filename,
+      );
+      if (uploadResult.ok) {
+        savedBook = uploadResult.data;
+      } else {
+        coverUploadWarning = `Livro salvo, mas não foi possível enviar a capa: ${uploadResult.message}`;
+      }
+    }
+
+    setSavingAction(null);
+
     if (options.scanNext) {
-      setLibraryBooks((prev) => [result.data, ...prev]);
+      setLibraryBooks((prev) => [savedBook, ...prev]);
       setSelectedShelfIds([]);
       setConfirmSession((prev) => ({
         ...INITIAL_CONFIRM_SESSION,
@@ -389,16 +426,20 @@ export function AddBookPage() {
       setForm(createEmptyBookFormState('no_acervo'));
       setMode('search');
       setFeedback({
-        tone: 'success',
-        message: `"${result.data.title}" adicionado à Biblioteca. Pronto para escanear o próximo.`,
+        tone: coverUploadWarning ? 'error' : 'success',
+        message:
+          coverUploadWarning ??
+          `"${savedBook.title}" adicionado à Biblioteca. Pronto para escanear o próximo.`,
       });
       setScannerOpen(true);
       return;
     }
 
-    navigate(`/livros/${result.data.id}`, {
+    navigate(`/livros/${savedBook.id}`, {
       replace: true,
-      state: { statusMessage: 'Livro adicionado à Biblioteca.' },
+      state: {
+        statusMessage: coverUploadWarning ?? 'Livro adicionado à Biblioteca.',
+      },
     });
   }
 
@@ -407,9 +448,48 @@ export function AddBookPage() {
     await saveBook({ scanNext: false });
   }
 
+  function handleSelectPendingExternalCover(url: string): boolean {
+    setConfirmSession((prev) => ({
+      ...prev,
+      pendingCover: { kind: 'external', url },
+    }));
+    return true;
+  }
+
+  function handleSelectPendingUploadedCover(compressed: CompressedCoverResult): boolean {
+    const previewUrl = URL.createObjectURL(compressed.blob);
+    setConfirmSession((prev) => ({
+      ...prev,
+      pendingCover: {
+        kind: 'upload',
+        blob: compressed.blob,
+        filename: compressed.filename,
+        previewUrl,
+      },
+    }));
+    return true;
+  }
+
+  function handleSelectPendingTypographicCover(): boolean {
+    setConfirmSession((prev) => ({
+      ...prev,
+      pendingCover: { kind: 'typographic' },
+    }));
+    return true;
+  }
+
   const effectiveCoverUrl =
-    selectedExternal && useExternalCover ? selectedExternal.coverUrl : null;
-  const effectiveCoverSource: CoverSource = effectiveCoverUrl ? 'external' : 'typographic';
+    pendingCover.kind === 'external'
+      ? pendingCover.url
+      : pendingCover.kind === 'upload'
+        ? pendingCover.previewUrl
+        : null;
+  const effectiveCoverSource: CoverSource =
+    pendingCover.kind === 'external'
+      ? 'external'
+      : pendingCover.kind === 'upload'
+        ? 'upload'
+        : 'typographic';
 
   return (
     <div className="space-y-6 max-w-[760px]">
@@ -679,22 +759,22 @@ export function AddBookPage() {
         >
           {scannedDuplicate && <ScannedDuplicateAlert book={scannedDuplicate} />}
 
-          {selectedExternal && (
-            <div className="flex items-start gap-4 pb-5 border-b border-[var(--border)]">
-              <div className="w-[68px] sm:w-[78px] shrink-0">
-                <BookCover
-                  title={form.title || selectedExternal.title}
-                  authors={
-                    form.authors.filter(Boolean).length > 0
-                      ? form.authors.filter(Boolean)
-                      : selectedExternal.authors
-                  }
-                  coverUrl={effectiveCoverUrl}
-                  coverSource={effectiveCoverSource}
-                  compact
-                />
-              </div>
-              <div className="flex-1 min-w-0 space-y-1.5">
+          <div className="flex items-start gap-4 pb-5 border-b border-[var(--border)]">
+            <div className="w-[68px] sm:w-[78px] shrink-0">
+              <BookCover
+                title={form.title || selectedExternal?.title || 'Novo Livro'}
+                authors={
+                  form.authors.filter(Boolean).length > 0
+                    ? form.authors.filter(Boolean)
+                    : selectedExternal?.authors ?? []
+                }
+                coverUrl={effectiveCoverUrl}
+                coverSource={effectiveCoverSource}
+                compact
+              />
+            </div>
+            <div className="flex-1 min-w-0 space-y-2">
+              {selectedExternal ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
                     Dados preenchidos das bases externas
@@ -707,28 +787,27 @@ export function AddBookPage() {
                     />
                   )}
                 </div>
-                <p className="text-[12.5px] text-[var(--muted)]">
-                  Você pode editar qualquer campo abaixo antes de salvar na sua Biblioteca.
-                </p>
-                {selectedExternal.coverUrl && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setConfirmSession((prev) => ({
-                        ...prev,
-                        useExternalCover: !prev.useExternalCover,
-                      }))
-                    }
-                    className="text-[12px] font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer"
-                  >
-                    {useExternalCover
-                      ? 'Usar capa tipográfica em vez da capa externa'
-                      : 'Usar capa externa novamente'}
-                  </button>
-                )}
-              </div>
+              ) : (
+                <p className="text-[13px] font-semibold text-[var(--ink)]">Capa do Livro</p>
+              )}
+              <p className="text-[12.5px] text-[var(--muted)]">
+                {pendingCover.kind === 'upload'
+                  ? 'Foto personalizada pronta para envio ao salvar o Livro.'
+                  : pendingCover.kind === 'external'
+                    ? 'Capa externa selecionada. Você pode trocar a qualquer momento.'
+                    : 'Usando capa tipográfica de fallback. Você pode escolher uma capa externa ou enviar uma foto.'}
+              </p>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => setChangeCoverOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>Trocar capa</span>
+              </button>
             </div>
-          )}
+          </div>
 
           <BookMetadataFields
             key={formSessionKey}
@@ -808,6 +887,29 @@ export function AddBookPage() {
           openManualForm('');
         }}
       />
+
+      {changeCoverOpen && (
+        <ChangeCoverModal
+          bookTitle={form.title || selectedExternal?.title || ''}
+          bookAuthors={
+            form.authors.filter(Boolean).length > 0
+              ? form.authors.filter(Boolean)
+              : selectedExternal?.authors ?? []
+          }
+          currentCoverUrl={effectiveCoverUrl}
+          currentCoverSource={effectiveCoverSource}
+          initialQuery={
+            [form.title || selectedExternal?.title || '', form.authors[0] || selectedExternal?.authors[0] || '']
+              .filter(Boolean)
+              .join(' ')
+          }
+          busy={saving}
+          onSelectExternalCover={handleSelectPendingExternalCover}
+          onSelectUploadedCover={handleSelectPendingUploadedCover}
+          onSelectTypographicCover={handleSelectPendingTypographicCover}
+          onClose={() => setChangeCoverOpen(false)}
+        />
+      )}
     </div>
   );
 }

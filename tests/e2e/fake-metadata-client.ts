@@ -14,7 +14,7 @@ const DUNA_PT: RawExternalBook = {
   totalPages: 680,
   synopsis: 'Uma jornada épica no planeta desértico Arrakis em disputa pela especiaria.',
   rawCategories: ['Fiction / Science Fiction / Space Opera', 'Fiction / Classics'],
-  coverUrl: '/icon.svg',
+  coverUrl: '/icon.svg?cover=duna-pt',
   externalRating: 4.7,
   externalRatingsCount: 3420,
 };
@@ -31,7 +31,7 @@ const DUNE_EN: RawExternalBook = {
   totalPages: 896,
   synopsis: 'Set on the desert planet Arrakis, Dune is the story of Paul Atreides.',
   rawCategories: ['Science Fiction', 'Classics'],
-  coverUrl: '/icon.svg',
+  coverUrl: '/icon.svg?cover=dune-en',
   externalRating: 4.5,
   externalRatingsCount: 9100,
 };

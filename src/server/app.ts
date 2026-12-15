@@ -1,18 +1,22 @@
 import { Hono } from 'hono';
 import { createAuth, type AppAuth, type AuthEnv } from './auth.js';
+import type { CoverStorage } from './covers/types.js';
+import { createVercelBlobCoverStorage } from './covers/vercel-blob-storage.js';
 import type { AppDatabase } from './db/client.js';
 import { createHttpBookMetadataClient } from './metadata/http-client.js';
 import type { BookMetadataClient } from './metadata/types.js';
 import { createAccountRoutes } from './routes/account.js';
 import { createBookRoutes, createBootstrapRoutes } from './routes/books.js';
+import { createCoverRoutes } from './routes/covers.js';
 import { createNoteRoutes } from './routes/notes.js';
 import { createShelfRoutes } from './routes/shelves.js';
 
 export interface CreateAppOptions {
   db: AppDatabase;
-  env: AuthEnv & { googleBooksApiKey?: string };
+  env: AuthEnv & { googleBooksApiKey?: string; blobReadWriteToken?: string };
   auth?: AppAuth;
   bookMetadataClient?: BookMetadataClient;
+  coverStorage?: CoverStorage;
 }
 
 export interface AppVariables {
@@ -25,6 +29,9 @@ export function createApp(options: CreateAppOptions) {
   const bookMetadataClient =
     options.bookMetadataClient ??
     createHttpBookMetadataClient({ googleBooksApiKey: options.env.googleBooksApiKey });
+  const coverStorage =
+    options.coverStorage ??
+    createVercelBlobCoverStorage({ token: options.env.blobReadWriteToken });
   const app = new Hono<{ Variables: AppVariables }>();
 
   app.all('/api/auth/*', (c) => {
@@ -58,7 +65,14 @@ export function createApp(options: CreateAppOptions) {
 
   app.route('/api/account', createAccountRoutes(options.db));
   app.route('/api/bootstrap', createBootstrapRoutes(options.db));
-  app.route('/api/books', createBookRoutes(options.db, { metadataClient: bookMetadataClient }));
+  app.route(
+    '/api/books',
+    createBookRoutes(options.db, {
+      metadataClient: bookMetadataClient,
+      coverStorage,
+    }),
+  );
+  app.route('/api/covers', createCoverRoutes(options.db, { coverStorage }));
   app.route('/api/notes', createNoteRoutes(options.db));
   app.route('/api/shelves', createShelfRoutes(options.db));
 

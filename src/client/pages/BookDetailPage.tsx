@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Gauge,
   Heart,
+  Image as ImageIcon,
   MoreHorizontal,
   PenLine,
   Search,
@@ -38,6 +39,7 @@ import {
   type BookFormState,
 } from '../components/BookMetadataFields';
 import { BookNotesTab } from '../components/BookNotesTab';
+import { ChangeCoverModal } from '../components/ChangeCoverModal';
 import { EnrichBookModal } from '../components/EnrichBookModal';
 import { ExternalRatingBadge } from '../components/ExternalBookResultCard';
 import { DeleteNoteModal, NoteFormModal } from '../components/NoteModals';
@@ -56,12 +58,21 @@ import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner
 import { useBookNotes } from '../hooks/useBookNotes';
 import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import { deleteBook, fetchBootstrap, updateBook } from '../lib/books-api';
+import type { CompressedCoverResult } from '../lib/cover-compression';
+import { deleteBookCover, uploadBookCover } from '../lib/covers-api';
 import { isBookReturnPath } from '../lib/library-context';
 import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
 
 type DetailTab = 'resumo' | 'anotacoes' | 'detalhes';
-type ActiveModal = 'progress' | 'closure' | 'abandonment' | 'confirm-reset' | 'enrich' | null;
+type ActiveModal =
+  | 'progress'
+  | 'closure'
+  | 'abandonment'
+  | 'confirm-reset'
+  | 'enrich'
+  | 'change-cover'
+  | null;
 
 interface BookDetailLocationState {
   statusMessage?: string;
@@ -417,6 +428,44 @@ export function BookDetailPage() {
     return true;
   }
 
+  async function handleSelectExternalCover(coverUrl: string): Promise<boolean> {
+    const updated = await patchCurrentBook(
+      { coverUrl, coverSource: 'external' },
+      'Capa do Livro atualizada.',
+    );
+    return Boolean(updated);
+  }
+
+  async function handleSelectUploadedCover(
+    compressed: CompressedCoverResult,
+  ): Promise<boolean> {
+    if (!book) return false;
+    setUpdatingBook(true);
+    setFeedback(null);
+    const result = await uploadBookCover(book.id, compressed.blob, compressed.filename);
+    setUpdatingBook(false);
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+    applyUpdatedBook(result.data);
+    setFeedback({ tone: 'success', message: 'Capa personalizada enviada com sucesso.' });
+    return true;
+  }
+
+  async function handleSelectTypographicCover(): Promise<boolean> {
+    if (!book) return false;
+    setUpdatingBook(true);
+    setFeedback(null);
+    const result = await deleteBookCover(book.id);
+    setUpdatingBook(false);
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+    applyUpdatedBook(result.data);
+    setFeedback({ tone: 'success', message: 'Capa redefinida para capa tipográfica.' });
+    return true;
+  }
+
   async function handleSaveDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!book || !form) return;
@@ -557,6 +606,18 @@ export function BookDetailPage() {
               aria-label="Ações do Livro"
               className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-card)] p-1.5 z-40 space-y-0.5"
             >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setActiveModal('change-cover');
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
+              >
+                <ImageIcon className="w-4 h-4 shrink-0" />
+                <span>Trocar capa</span>
+              </button>
               <button
                 type="button"
                 role="menuitem"
@@ -1098,6 +1159,20 @@ export function BookDetailPage() {
           busy={updatingBook}
           onClose={() => setActiveModal(null)}
           onApply={handleApplyEnrichment}
+        />
+      )}
+
+      {activeModal === 'change-cover' && (
+        <ChangeCoverModal
+          bookTitle={book.title}
+          bookAuthors={book.authors}
+          currentCoverUrl={book.coverUrl}
+          currentCoverSource={book.coverSource}
+          busy={updatingBook}
+          onSelectExternalCover={handleSelectExternalCover}
+          onSelectUploadedCover={handleSelectUploadedCover}
+          onSelectTypographicCover={handleSelectTypographicCover}
+          onClose={() => setActiveModal(null)}
         />
       )}
 

@@ -8,6 +8,7 @@ import {
   type MetadataProvider,
   type SearchLangFilter,
 } from '../../shared/metadata.js';
+import type { BookCoversResponse, ExternalCoverOption } from '../../shared/covers.js';
 import { normalizeSearchText } from '../../shared/text.js';
 import type { BookMetadataClient, RawExternalBook } from './types.js';
 
@@ -332,6 +333,66 @@ export async function searchBooksMetadata(
   return {
     query: trimmedQuery,
     lang,
+    results,
+    providersUsed,
+  };
+}
+
+export async function searchBookCovers(
+  client: BookMetadataClient,
+  query: string,
+): Promise<BookCoversResponse> {
+  const trimmedQuery = query.trim();
+  const tracker = createCascadeTracker();
+
+  const [gbItems, olItems] = await Promise.all([
+    tracker.run(() => client.searchGoogleBooks(trimmedQuery, 'all')),
+    tracker.run(() => client.searchOpenLibrary(trimmedQuery, 'all')),
+  ]);
+
+  if (gbItems === null && olItems === null && tracker.allFailed()) {
+    throw new MetadataProvidersUnavailableError(
+      'Não foi possível buscar capas externas no momento.',
+    );
+  }
+
+  const providersUsed: MetadataProvider[] = [];
+  const rawCombined: RawExternalBook[] = [];
+
+  if (gbItems && gbItems.length > 0) {
+    rawCombined.push(...gbItems);
+  }
+  if (olItems && olItems.length > 0) {
+    rawCombined.push(...olItems);
+  }
+
+  const seenUrls = new Set<string>();
+  const results: ExternalCoverOption[] = [];
+
+  for (const raw of rawCombined) {
+    const normalized = normalizeRawExternalBook(raw);
+    if (!normalized.coverUrl) continue;
+    const dedupeKey = normalized.coverUrl.toLowerCase();
+    if (seenUrls.has(dedupeKey)) continue;
+    seenUrls.add(dedupeKey);
+
+    if (!providersUsed.includes(normalized.provider)) {
+      providersUsed.push(normalized.provider);
+    }
+
+    results.push({
+      id: `${normalized.provider}:${normalized.externalId}`,
+      provider: normalized.provider,
+      title: normalized.title || trimmedQuery,
+      authors: normalized.authors,
+      coverUrl: normalized.coverUrl,
+      publishedYear: normalized.publishedYear,
+      language: normalized.language,
+    });
+  }
+
+  return {
+    query: trimmedQuery,
     results,
     providersUsed,
   };

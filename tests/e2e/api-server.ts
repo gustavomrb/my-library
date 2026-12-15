@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { createApp } from '../../src/server/app.js';
 import { seedUser } from '../../src/server/cli/seed-user.js';
+import { InMemoryCoverStorage } from '../../src/server/covers/memory-storage.js';
 import { createTestDatabase, type TestDatabaseHandle } from '../api/helpers/test-db.js';
 import { createE2eFakeMetadataClient } from './fake-metadata-client.js';
 
@@ -22,6 +23,7 @@ const env = {
 
 let currentHandle: TestDatabaseHandle | null = null;
 let currentApp: ReturnType<typeof createApp> | null = null;
+let currentCoverStorage: InMemoryCoverStorage | null = null;
 
 async function resetState() {
   if (currentHandle) {
@@ -36,11 +38,14 @@ async function resetState() {
     name: E2E_USER.name,
   });
 
+  const coverStorage = new InMemoryCoverStorage({ baseUrl: '/api/__test/blobs' });
   currentHandle = handle;
+  currentCoverStorage = coverStorage;
   currentApp = createApp({
     db: handle.db,
     env,
     bookMetadataClient: createE2eFakeMetadataClient(),
+    coverStorage,
   });
 }
 
@@ -60,6 +65,28 @@ serve(
         return new Response(JSON.stringify({ ok: true }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.pathname === '/__test/blobs' && request.method === 'GET') {
+        return new Response(
+          JSON.stringify({
+            urls: currentCoverStorage?.listUrls() ?? [],
+            deletedUrls: currentCoverStorage?.deletedUrls ?? [],
+          }),
+          {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          },
+        );
+      }
+      if (url.pathname.startsWith('/api/__test/blobs/') && request.method === 'GET') {
+        const entry = currentCoverStorage?.get(url.pathname);
+        if (!entry) {
+          return new Response('Not found', { status: 404 });
+        }
+        return new Response(Buffer.from(entry.data), {
+          status: 200,
+          headers: { 'content-type': entry.contentType },
         });
       }
       if (!currentApp) {

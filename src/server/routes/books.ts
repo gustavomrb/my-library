@@ -23,12 +23,15 @@ import {
   type BookIsbnResponse,
   type BookSearchResponse,
 } from '../../shared/metadata.js';
+import { bookCoversQuerySchema, type BookCoversResponse } from '../../shared/covers.js';
 import type { AppVariables } from '../app.js';
+import type { CoverStorage } from '../covers/types.js';
 import type { AppDatabase } from '../db/client.js';
 import { bookShelves, books, notes, shelves, type BookRow } from '../db/schema/index.js';
 import {
   MetadataProvidersUnavailableError,
   lookupBookMetadataByIsbn,
+  searchBookCovers,
   searchBooksMetadata,
 } from '../metadata/cascade.js';
 import { createHttpBookMetadataClient } from '../metadata/http-client.js';
@@ -194,6 +197,7 @@ export function createBootstrapRoutes(db: AppDatabase) {
 
 export interface CreateBookRoutesOptions {
   metadataClient?: BookMetadataClient;
+  coverStorage?: CoverStorage;
 }
 
 function handleMetadataError(c: Context<{ Variables: AppVariables }>, error: unknown) {
@@ -208,6 +212,7 @@ function handleMetadataError(c: Context<{ Variables: AppVariables }>, error: unk
 
 export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptions = {}) {
   const metadataClient = options.metadataClient ?? createHttpBookMetadataClient();
+  const coverStorage = options.coverStorage;
   const routes = new Hono<{ Variables: AppVariables }>();
 
   routes.get('/search', async (c) => {
@@ -227,6 +232,28 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
         metadataClient,
         parsed.data.q,
         parsed.data.lang,
+      );
+      return c.json(payload);
+    } catch (error) {
+      return handleMetadataError(c, error);
+    }
+  });
+
+  routes.get('/covers', async (c) => {
+    const parsed = bookCoversQuerySchema.safeParse({
+      q: c.req.query('q') ?? '',
+    });
+    if (!parsed.success) {
+      return c.json(
+        { error: parsed.error.issues[0]?.message ?? 'Parâmetro de busca inválido.' },
+        400,
+      );
+    }
+
+    try {
+      const payload: BookCoversResponse = await searchBookCovers(
+        metadataClient,
+        parsed.data.q,
       );
       return c.json(payload);
     } catch (error) {
@@ -583,6 +610,16 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
       return c.json({ error: 'Livro não encontrado.' }, 404);
     }
 
+    if (
+      coverStorage &&
+      existing.coverSource === 'upload' &&
+      existing.coverUrl &&
+      (patchOutcome.book.coverSource !== 'upload' ||
+        patchOutcome.book.coverUrl !== existing.coverUrl)
+    ) {
+      await coverStorage.delete(existing.coverUrl).catch(() => {});
+    }
+
     const payload: BookResponse = { book: serializeBook(patchOutcome.book) };
     return c.json(payload);
   });
@@ -594,11 +631,19 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
     const deleted = await db
       .delete(books)
       .where(eq(books.id, idParam.id))
-      .returning({ id: books.id });
+      .returning({
+        id: books.id,
+        coverUrl: books.coverUrl,
+        coverSource: books.coverSource,
+      });
 
     const removed = deleted[0];
     if (!removed) {
       return c.json({ error: 'Livro não encontrado.' }, 404);
+    }
+
+    if (coverStorage && removed.coverSource === 'upload' && removed.coverUrl) {
+      await coverStorage.delete(removed.coverUrl).catch(() => {});
     }
 
     const payload: DeleteBookResponse = { deletedId: removed.id };
