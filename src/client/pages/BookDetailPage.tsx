@@ -489,6 +489,25 @@ export function BookDetailPage() {
     );
   }
 
+  async function syncBookAndSeriesState(
+    updatedBook: Book,
+    fallbackSeriesName = '',
+  ): Promise<string> {
+    setBook(updatedBook);
+    const refreshed = await fetchBootstrap();
+    const nextSeriesList = refreshed.ok ? refreshed.data.series : seriesList;
+    if (refreshed.ok) {
+      setSeriesList(nextSeriesList);
+    }
+    const nextSeriesName = updatedBook.seriesId
+      ? (nextSeriesList.find((item) => item.id === updatedBook.seriesId)?.name ??
+        fallbackSeriesName)
+      : '';
+    setForm(bookToFormState(updatedBook, nextSeriesName));
+    setImpressionDraft(updatedBook.impressionText ?? '');
+    return nextSeriesName;
+  }
+
   async function handleSaveDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!book || !form) return;
@@ -515,17 +534,7 @@ export function BookDetailPage() {
       return;
     }
 
-    setBook(result.data);
-    const refreshed = await fetchBootstrap();
-    const nextSeriesList = refreshed.ok ? refreshed.data.series : seriesList;
-    if (refreshed.ok) {
-      setSeriesList(nextSeriesList);
-    }
-    const nextSeriesName = result.data.seriesId
-      ? (nextSeriesList.find((item) => item.id === result.data.seriesId)?.name ?? '')
-      : '';
-    setForm(bookToFormState(result.data, nextSeriesName));
-    setImpressionDraft(result.data.impressionText ?? '');
+    await syncBookAndSeriesState(result.data);
     setFeedback({ tone: 'success', message: 'Detalhes do Livro atualizados com sucesso.' });
   }
 
@@ -580,17 +589,7 @@ export function BookDetailPage() {
       return;
     }
 
-    setBook(result.data);
-    const refreshed = await fetchBootstrap();
-    const nextSeriesList = refreshed.ok ? refreshed.data.series : seriesList;
-    if (refreshed.ok) {
-      setSeriesList(nextSeriesList);
-    }
-    const nextSeriesName = result.data.seriesId
-      ? (nextSeriesList.find((item) => item.id === result.data.seriesId)?.name ??
-        payload.seriesName)
-      : '';
-    setForm(bookToFormState(result.data, nextSeriesName));
+    const nextSeriesName = await syncBookAndSeriesState(result.data, payload.seriesName);
     setActiveModal(null);
     setIdentifiedSeries(null);
     setFeedback({

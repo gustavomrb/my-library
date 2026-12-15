@@ -38,13 +38,12 @@ import {
 } from '../db/schema/index.js';
 import {
   cleanupOrphanSeries,
-  findOrCreateSeriesByName,
   formatNumericVolume,
+  resolveBookSeriesLink,
   serializeSeries,
   serializeSeriesKnownVolume,
   upsertKnownVolumesForSeries,
-  verifySeriesExists,
-} from '../llm/series-service.js';
+} from '../series/repository.js';
 import { compareSeriesVolumes } from '../../shared/series.js';
 import {
   MetadataProvidersUnavailableError,
@@ -377,17 +376,11 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
         }
       }
 
-      let resolvedSeriesId: string | null = null;
-      if (data.seriesName !== undefined && data.seriesName !== null) {
-        const linkedSeries = await findOrCreateSeriesByName(tx, data.seriesName, now);
-        resolvedSeriesId = linkedSeries.id;
-      } else if (data.seriesId !== undefined && data.seriesId !== null) {
-        const exists = await verifySeriesExists(tx, data.seriesId);
-        if (!exists) {
-          return { kind: 'invalid_series' as const };
-        }
-        resolvedSeriesId = data.seriesId;
+      const seriesLink = await resolveBookSeriesLink(tx, data, null, now);
+      if (!seriesLink.ok) {
+        return { kind: 'invalid_series' as const };
       }
+      const resolvedSeriesId = seriesLink.seriesId;
       const resolvedSeriesVolume =
         resolvedSeriesId !== null ? formatNumericVolume(data.seriesVolume) : null;
 
@@ -631,34 +624,18 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
         }
       }
 
-      let nextSeriesId = existing.seriesId;
-      let seriesLinkChanged = false;
-      if (data.seriesName !== undefined) {
-        seriesLinkChanged = true;
-        if (data.seriesName === null) {
-          nextSeriesId = null;
-        } else {
-          const linkedSeries = await findOrCreateSeriesByName(
-            tx,
-            data.seriesName,
-            incomingUpdatedAt,
-          );
-          nextSeriesId = linkedSeries.id;
-        }
-      } else if (data.seriesId !== undefined) {
-        seriesLinkChanged = true;
-        if (data.seriesId === null) {
-          nextSeriesId = null;
-        } else {
-          const exists = await verifySeriesExists(tx, data.seriesId);
-          if (!exists) {
-            return { kind: 'invalid_series' as const };
-          }
-          nextSeriesId = data.seriesId;
-        }
+      const seriesLink = await resolveBookSeriesLink(
+        tx,
+        data,
+        existing.seriesId,
+        incomingUpdatedAt,
+      );
+      if (!seriesLink.ok) {
+        return { kind: 'invalid_series' as const };
       }
+      const nextSeriesId = seriesLink.seriesId;
 
-      if (seriesLinkChanged) {
+      if (seriesLink.changed) {
         updates.seriesId = nextSeriesId;
         if (nextSeriesId === null) {
           updates.seriesVolume = null;

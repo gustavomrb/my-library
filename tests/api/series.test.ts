@@ -298,6 +298,37 @@ describe('API de Séries, detecção via IA e volumes conhecidos', () => {
     ).json()) as BootstrapResponse;
     expect(afterLastDelete.series).toEqual([]);
     expect(afterLastDelete.seriesKnownVolumes).toEqual([]);
+
+    // Também remove Série órfã e volumes conhecidos ao desvincular o último Livro via PATCH
+    const soloBook = ((await (
+      await app.request('/api/books', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie },
+        body: JSON.stringify({
+          title: 'O Nome do Vento',
+          authors: ['Patrick Rothfuss'],
+          seriesName: 'A Crônica do Matador do Rei',
+          seriesVolume: 1,
+          seriesKnownVolumes: [
+            { title: 'O Temor do Sábio', authors: ['Patrick Rothfuss'], volumeNumber: 2 },
+          ],
+        }),
+      })
+    ).json()) as { book: Book }).book;
+    expect(soloBook.seriesId).toBeTruthy();
+
+    const unlinkLastRes = await app.request(`/api/books/${soloBook.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ seriesName: null }),
+    });
+    expect(unlinkLastRes.status).toBe(200);
+
+    const afterLastUnlink = (await (
+      await app.request('/api/bootstrap', { headers: { cookie } })
+    ).json()) as BootstrapResponse;
+    expect(afterLastUnlink.series).toEqual([]);
+    expect(afterLastUnlink.seriesKnownVolumes).toEqual([]);
   });
 
   it('renomeia Série e unifica automaticamente quando o nome normalizado coincide com outra Série existente', async () => {

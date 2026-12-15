@@ -154,14 +154,10 @@ export function SeriesDetailPage() {
 
   const summary = useMemo(() => {
     const ownedCount = books.filter((book) => book.ownershipStatus === 'no_acervo').length;
-    const wishlistCount = books.filter(
-      (book) => book.ownershipStatus === 'lista_de_desejos',
-    ).length;
     const readCount = books.filter((book) => book.readingStatus === 'lido').length;
     return {
       totalInLibrary: books.length,
       ownedCount,
-      wishlistCount,
       readCount,
       missingCount: missingVolumes.length,
     };
@@ -226,7 +222,7 @@ export function SeriesDetailPage() {
     setFeedback({ tone: 'success', message });
   }
 
-  async function handleAddMissingToWishlist(volume: SeriesKnownVolume) {
+  async function handleAddMissingToListaDeDesejos(volume: SeriesKnownVolume) {
     if (!series) return;
     setBusyVolumeId(volume.id);
     setFeedback(null);
@@ -581,7 +577,7 @@ export function SeriesDetailPage() {
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => void handleAddMissingToWishlist(volume)}
+                      onClick={() => void handleAddMissingToListaDeDesejos(volume)}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
                     >
                       <BookmarkPlus className="w-3.5 h-3.5" />

@@ -47,6 +47,13 @@ test('detecção em segundo plano em /adicionar, busca por Série, ordenação d
   await expect(page.getByText('Messias de Duna')).toHaveCount(0);
   await expect(page.getByText('Prelúdio de Arrakis')).toHaveCount(0);
 
+  await page.getByRole('tab', { name: /Acervo/ }).click();
+  await expect(page.getByText('Messias de Duna')).toHaveCount(0);
+
+  await page.getByRole('tab', { name: /Lista de desejos/ }).click();
+  await expect(page.getByText('Messias de Duna')).toHaveCount(0);
+
+  await page.getByRole('tab', { name: /Todos/ }).click();
   await page.getByLabel('Buscar na Biblioteca').fill('cronicas de duna');
   await expect(page.getByRole('link', { name: /Duna/ })).toBeVisible();
 

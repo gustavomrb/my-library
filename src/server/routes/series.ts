@@ -15,16 +15,16 @@ import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
 import { books, series, seriesKnownVolumes } from '../db/schema/index.js';
 import { createGeminiLlmProvider } from '../llm/gemini-provider.js';
-import {
-  detectSeriesWithValidation,
-  serializeSeries,
-  serializeSeriesKnownVolume,
-  upsertKnownVolumesForSeries,
-} from '../llm/series-service.js';
+import { detectSeriesWithValidation } from '../llm/series-service.js';
 import { LlmProviderUnavailableError, type LlmProvider } from '../llm/types.js';
 import { createHttpBookMetadataClient } from '../metadata/http-client.js';
 import type { BookMetadataClient } from '../metadata/types.js';
-import { normalizeSearchText } from '../../shared/text.js';
+import {
+  findMatchingKnownVolume,
+  serializeSeries,
+  serializeSeriesKnownVolume,
+  upsertKnownVolumesForSeries,
+} from '../series/repository.js';
 
 export interface CreateSeriesRoutesOptions {
   llmProvider?: LlmProvider;
@@ -174,20 +174,7 @@ export function createSeriesRoutes(db: AppDatabase, options: CreateSeriesRoutesO
         ]);
 
         for (const sourceVol of sourceKnown) {
-          const sourceTitle = normalizeSearchText(sourceVol.title);
-          const duplicate = targetKnown.find((targetVol) => {
-            if (normalizeSearchText(targetVol.title) === sourceTitle) {
-              return true;
-            }
-            if (
-              sourceVol.volumeNumber !== null &&
-              targetVol.volumeNumber !== null &&
-              Math.abs(Number(sourceVol.volumeNumber) - Number(targetVol.volumeNumber)) < 0.001
-            ) {
-              return true;
-            }
-            return false;
-          });
+          const duplicate = findMatchingKnownVolume(targetKnown, sourceVol);
 
           if (duplicate) {
             await tx
