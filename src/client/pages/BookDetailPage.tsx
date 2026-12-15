@@ -520,9 +520,12 @@ export function BookDetailPage() {
   const returnTo = isLibraryReturnPath(locationState?.returnTo)
     ? locationState.returnTo
     : '/biblioteca';
-  const backLabel = returnTo.startsWith('/biblioteca/prateleiras/')
-    ? 'Voltar para Prateleira'
-    : 'Voltar para Biblioteca';
+  const backLabel =
+    returnTo === '/'
+      ? 'Voltar para Início'
+      : returnTo.startsWith('/biblioteca/prateleiras/')
+        ? 'Voltar para Prateleira'
+        : 'Voltar para Biblioteca';
 
   return (
     <div className="space-y-5 max-w-[820px]">
