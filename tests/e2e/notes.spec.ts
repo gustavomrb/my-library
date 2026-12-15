@@ -69,11 +69,16 @@ test('CRUD de Anotações na Ficha do Livro, pré-preenchimento em Lendo, ordena
   await progressDialog.getByRole('button', { name: 'Salvar progresso' }).click();
   await expect(progressDialog).toBeHidden();
 
-  // 4. Abre "Anotar" em Lendo -> referência vem pré-preenchida com página 132 (editável)
+  // 4. Abre "Anotar" em Lendo -> referência vem pré-preenchida com página 132 (e alternar unidade ajusta para 25%)
   await page.getByRole('button', { name: 'Anotar' }).click();
   const quoteDialog = page.getByRole('dialog', { name: 'Nova Anotação' });
   await expect(quoteDialog.getByLabel('Página de referência')).toHaveValue('132');
   await expect(quoteDialog).toContainText('Pré-preenchida com seu Progresso de leitura atual');
+
+  await quoteDialog.getByRole('button', { name: 'Percentual (%)' }).click();
+  await expect(quoteDialog.getByLabel('Percentual de referência (%)')).toHaveValue('25');
+  await quoteDialog.getByRole('button', { name: 'Página' }).click();
+  await expect(quoteDialog.getByLabel('Página de referência')).toHaveValue('132');
 
   // Edita a página pré-preenchida para 135 e marca tipo Citação
   await quoteDialog.getByRole('button', { name: 'Citação' }).click();
@@ -105,10 +110,7 @@ test('CRUD de Anotações na Ficha do Livro, pré-preenchimento em Lendo, ordena
   await expect(items).toHaveCount(1);
   await expect(items.nth(0)).toContainText('A história nos falhou, mas não importa.');
 
-  await filterGroup.getByRole('button', { name: 'Todas' }).click();
-  await expect(items).toHaveCount(2);
-
-  // 5. Cria terceira Anotação em Lendo limpando a referência pré-preenchida
+  // 5. Cria terceira Anotação (Pensamento) mesmo com filtro em Citações, limpando a referência pré-preenchida -> filtro volta a Todas e exibe o novo registro
   await page.getByRole('button', { name: 'Nova Anotação' }).click();
   const clearedRefDialog = page.getByRole('dialog', { name: 'Nova Anotação' });
   await expect(clearedRefDialog.getByLabel('Página de referência')).toHaveValue('132');
@@ -121,6 +123,8 @@ test('CRUD de Anotações na Ficha do Livro, pré-preenchimento em Lendo, ordena
   await expect(clearedRefDialog).toBeHidden();
 
   await expect(page.getByRole('tab', { name: 'Anotações (3)' })).toBeVisible();
+  await expect(filterGroup.getByRole('button', { name: 'Todas', pressed: true })).toBeVisible();
+  await expect(items).toHaveCount(3);
   await expect(items.nth(0)).toContainText('Reflexão sem marcador de página.');
   await expect(items.nth(0)).not.toContainText('p. 132');
 

@@ -4,6 +4,8 @@ import type { Book } from '@shared/books';
 import {
   NOTE_TYPES,
   NOTE_TYPE_LABELS,
+  createNoteSchema,
+  getDefaultNoteProgressRefMode,
   getInitialNoteProgressRef,
   type Note,
   type NoteType,
@@ -45,7 +47,7 @@ function getInitialFormRef(mode: 'create' | 'edit', book: Book, initialNote?: No
       };
     }
     return {
-      mode: book.totalPages !== null && book.totalPages > 0 ? ('page' as const) : ('percent' as const),
+      mode: getDefaultNoteProgressRefMode(book.totalPages),
       value: '',
       prefilled: false,
     };
@@ -73,29 +75,44 @@ export function NoteFormModal({
   );
   const [refMode, setRefMode] = useState<'page' | 'percent'>(initialRef.mode);
   const [refValue, setRefValue] = useState<string>(initialRef.value);
+  const [prefillTouched, setPrefillTouched] = useState<boolean>(!initialRef.prefilled);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const showingPrefillHint =
     mode === 'create' &&
-    initialRef.prefilled &&
-    refMode === initialRef.mode &&
-    refValue.trim() === initialRef.value;
+    book.readingStatus === 'lendo' &&
+    !prefillTouched &&
+    refValue.trim().length > 0;
+
+  function handleRefModeChange(nextMode: 'page' | 'percent') {
+    if (nextMode === refMode) return;
+    setRefMode(nextMode);
+    if (localError) setLocalError(null);
+
+    if (mode === 'create' && book.readingStatus === 'lendo' && !prefillTouched) {
+      if (nextMode === 'page') {
+        setRefValue(
+          book.currentPage !== null && book.currentPage > 0 ? String(book.currentPage) : '',
+        );
+      } else {
+        setRefValue(book.progressPercent > 0 ? String(book.progressPercent) : '');
+      }
+      return;
+    }
+
+    setRefValue('');
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmedContent = content.trim();
-    if (!trimmedContent) {
-      setLocalError('Escreva o texto da Anotação.');
-      return;
-    }
 
     let progressRefPage: number | null = null;
     let progressRefPercent: number | null = null;
 
     const trimmedRef = refValue.trim();
     if (trimmedRef.length > 0) {
-      const parsed = Number(trimmedRef);
-      if (!Number.isInteger(parsed)) {
+      const numeric = Number(trimmedRef);
+      if (!Number.isFinite(numeric)) {
         setLocalError(
           refMode === 'page'
             ? 'A página de referência deve ser um número inteiro.'
@@ -103,28 +120,30 @@ export function NoteFormModal({
         );
         return;
       }
-
       if (refMode === 'page') {
-        if (parsed < 0 || parsed > 100000) {
-          setLocalError('Informe uma página de referência válida.');
-          return;
-        }
-        progressRefPage = parsed;
+        progressRefPage = numeric;
       } else {
-        if (parsed < 0 || parsed > 100) {
-          setLocalError('O percentual de referência deve estar entre 0 e 100.');
-          return;
-        }
-        progressRefPercent = parsed;
+        progressRefPercent = numeric;
       }
+    }
+
+    const parsed = createNoteSchema.safeParse({
+      type,
+      content,
+      progressRefPage,
+      progressRefPercent,
+    });
+    if (!parsed.success) {
+      setLocalError(parsed.error.issues[0]?.message ?? 'Dados da Anotação inválidos.');
+      return;
     }
 
     setLocalError(null);
     await onSubmit({
-      type,
-      content: trimmedContent,
-      progressRefPage,
-      progressRefPercent,
+      type: parsed.data.type,
+      content: parsed.data.content,
+      progressRefPage: parsed.data.progressRefPage ?? null,
+      progressRefPercent: parsed.data.progressRefPercent ?? null,
     });
   }
 
@@ -250,10 +269,7 @@ export function NoteFormModal({
                 type="button"
                 disabled={busy}
                 aria-pressed={refMode === 'page'}
-                onClick={() => {
-                  setRefMode('page');
-                  if (localError) setLocalError(null);
-                }}
+                onClick={() => handleRefModeChange('page')}
                 className={[
                   'px-2.5 py-1 rounded-full text-[12px] font-semibold border transition-colors cursor-pointer',
                   refMode === 'page'
@@ -267,10 +283,7 @@ export function NoteFormModal({
                 type="button"
                 disabled={busy}
                 aria-pressed={refMode === 'percent'}
-                onClick={() => {
-                  setRefMode('percent');
-                  if (localError) setLocalError(null);
-                }}
+                onClick={() => handleRefModeChange('percent')}
                 className={[
                   'px-2.5 py-1 rounded-full text-[12px] font-semibold border transition-colors cursor-pointer',
                   refMode === 'percent'
@@ -297,6 +310,7 @@ export function NoteFormModal({
               value={refValue}
               onChange={(e) => {
                 setRefValue(e.target.value);
+                setPrefillTouched(true);
                 if (localError) setLocalError(null);
               }}
               placeholder={
@@ -314,6 +328,7 @@ export function NoteFormModal({
                 disabled={busy}
                 onClick={() => {
                   setRefValue('');
+                  setPrefillTouched(true);
                   if (localError) setLocalError(null);
                 }}
                 className="px-3 py-2.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] text-[var(--muted)] border border-[var(--border)] hover:text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors cursor-pointer shrink-0"

@@ -67,22 +67,6 @@ export function createBookNoteHandler(db: AppDatabase) {
       return c.json({ error: 'Livro não encontrado.' }, 404);
     }
 
-    const existingNoteRows = await db
-      .select()
-      .from(notes)
-      .where(eq(notes.id, id))
-      .limit(1);
-    if (existingNoteRows[0]) {
-      if (existingNoteRows[0].bookId !== bookId) {
-        return c.json(
-          { error: 'Já existe uma Anotação com este identificador em outro Livro.' },
-          409,
-        );
-      }
-      const payload: NoteResponse = { note: serializeNote(existingNoteRows[0]) };
-      return c.json(payload, 200);
-    }
-
     const inserted = await db
       .insert(notes)
       .values({
@@ -104,15 +88,16 @@ export function createBookNoteHandler(db: AppDatabase) {
       return c.json(payload, 201);
     }
 
-    const racedRows = await db.select().from(notes).where(eq(notes.id, id)).limit(1);
-    if (racedRows[0]) {
-      if (racedRows[0].bookId !== bookId) {
+    const existingRows = await db.select().from(notes).where(eq(notes.id, id)).limit(1);
+    const existing = existingRows[0];
+    if (existing) {
+      if (existing.bookId !== bookId) {
         return c.json(
           { error: 'Já existe uma Anotação com este identificador em outro Livro.' },
           409,
         );
       }
-      const payload: NoteResponse = { note: serializeNote(racedRows[0]) };
+      const payload: NoteResponse = { note: serializeNote(existing) };
       return c.json(payload, 200);
     }
 
@@ -179,8 +164,18 @@ export function createNoteRoutes(db: AppDatabase) {
 
     if (data.type !== undefined) updates.type = data.type;
     if (data.content !== undefined) updates.content = data.content;
-    if (data.progressRefPage !== undefined) updates.progressRefPage = data.progressRefPage;
-    if (data.progressRefPercent !== undefined) updates.progressRefPercent = data.progressRefPercent;
+    if (data.progressRefPage !== undefined) {
+      updates.progressRefPage = data.progressRefPage;
+      if (data.progressRefPage !== null && data.progressRefPercent === undefined) {
+        updates.progressRefPercent = null;
+      }
+    }
+    if (data.progressRefPercent !== undefined) {
+      updates.progressRefPercent = data.progressRefPercent;
+      if (data.progressRefPercent !== null && data.progressRefPage === undefined) {
+        updates.progressRefPage = null;
+      }
+    }
 
     const updatedRows = await db
       .update(notes)

@@ -1,12 +1,10 @@
 import { PenLine, Pencil, Plus, Quote, Trash2 } from 'lucide-react';
-import { useState } from 'react';
 import {
   NOTE_TYPE_LABELS,
   formatNoteProgressRef,
   type Note,
+  type NoteFilter,
 } from '@shared/notes';
-
-type NoteFilter = 'todas' | 'pensamento' | 'citacao';
 
 const NOTE_DATE_FORMATTER = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
@@ -24,7 +22,9 @@ function formatNoteDate(isoString: string): string {
 
 interface BookNotesTabProps {
   notes: Note[];
+  filter: NoteFilter;
   busy: boolean;
+  onFilterChange: (next: NoteFilter) => void;
   onCreateClick: () => void;
   onEditClick: (note: Note) => void;
   onDeleteClick: (note: Note) => void;
@@ -32,13 +32,13 @@ interface BookNotesTabProps {
 
 export function BookNotesTab({
   notes,
+  filter,
   busy,
+  onFilterChange,
   onCreateClick,
   onEditClick,
   onDeleteClick,
 }: BookNotesTabProps) {
-  const [filter, setFilter] = useState<NoteFilter>('todas');
-
   const hasPensamento = notes.some((note) => note.type === 'pensamento');
   const hasCitacao = notes.some((note) => note.type === 'citacao');
   const showTypeFilter = hasPensamento && hasCitacao;
@@ -125,7 +125,7 @@ export function BookNotesTab({
                 key={option.key}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setFilter(option.key)}
+                onClick={() => onFilterChange(option.key)}
                 className={[
                   'px-3.5 py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
                   active

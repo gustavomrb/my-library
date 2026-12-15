@@ -86,7 +86,7 @@ describe('API de Anotações vinculadas a Livros', () => {
     expect(initialBootstrap.notes).toEqual([]);
 
     // Cria Livros em diferentes Estados de leitura e Situações de posse
-    const wishlistBook = await createBook(app, cookie, {
+    const listaDesejosBook = await createBook(app, cookie, {
       title: 'A Casa dos Espíritos',
       authors: ['Isabel Allende'],
       ownershipStatus: 'lista_de_desejos',
@@ -138,9 +138,16 @@ describe('API de Anotações vinculadas a Livros', () => {
     });
     expect(invalidPercentRes.status).toBe(400);
 
+    const bothRefsRes = await app.request(`/api/books/${readingBook.id}/notes`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ content: 'Texto', progressRefPage: 50, progressRefPercent: 20 }),
+    });
+    expect(bothRefsRes.status).toBe(400);
+
     // 1. Anotação em Lista de desejos / Não iniciado (tipo padrão = pensamento, sem referência)
     const note1Id = crypto.randomUUID();
-    const note1Res = await app.request(`/api/books/${wishlistBook.id}/notes`, {
+    const note1Res = await app.request(`/api/books/${listaDesejosBook.id}/notes`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({
@@ -154,7 +161,7 @@ describe('API de Anotações vinculadas a Livros', () => {
     const { note: note1 } = (await note1Res.json()) as NoteResponse;
     expect(note1).toMatchObject({
       id: note1Id,
-      bookId: wishlistBook.id,
+      bookId: listaDesejosBook.id,
       type: 'pensamento',
       content: 'Quero ler nas férias de julho.',
       progressRefPage: null,
@@ -163,7 +170,7 @@ describe('API de Anotações vinculadas a Livros', () => {
     });
 
     // Reenvio idempotente com mesmo UUID e mesmo Livro retorna 200 sem duplicar
-    const retryNote1Res = await app.request(`/api/books/${wishlistBook.id}/notes`, {
+    const retryNote1Res = await app.request(`/api/books/${listaDesejosBook.id}/notes`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({
@@ -295,14 +302,20 @@ describe('API de Anotações vinculadas a Livros', () => {
     });
     expect(emptyPatch.status).toBe(400);
 
-    // Edita texto, muda tipo para citacao e troca referência de página para percentual
+    const bothRefsPatch = await app.request(`/api/notes/${note.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ progressRefPage: 44, progressRefPercent: 50 }),
+    });
+    expect(bothRefsPatch.status).toBe(400);
+
+    // Edita texto, muda tipo para citacao e troca referência para percentual (limpando página automaticamente)
     const patchRes = await app.request(`/api/notes/${note.id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify({
         type: 'citacao',
         content: 'Enquanto eu tiver perguntas e não houver resposta continuarei a escrever.',
-        progressRefPage: null,
         progressRefPercent: 50,
         updatedAt: '2026-07-05T12:00:00.000Z',
       }),

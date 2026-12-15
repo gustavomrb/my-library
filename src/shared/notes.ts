@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ReadingStatus } from './books.js';
 
 export const NOTE_TYPES = ['pensamento', 'citacao'] as const;
 export type NoteType = (typeof NOTE_TYPES)[number];
@@ -7,6 +8,8 @@ export const NOTE_TYPE_LABELS: Record<NoteType, string> = {
   pensamento: 'Pensamento',
   citacao: 'Citação',
 };
+
+export type NoteFilter = 'todas' | NoteType;
 
 export const noteIdSchema = z.uuid('Identificador de Anotação inválido.');
 
@@ -38,32 +41,51 @@ const optionalProgressRefPercentSchema = z
   ])
   .optional();
 
-export const createNoteSchema = z.object({
-  id: noteIdSchema.optional(),
-  type: z
-    .enum(NOTE_TYPES, {
-      error: 'Informe um tipo válido de Anotação (Pensamento ou Citação).',
-    })
-    .optional()
-    .default('pensamento'),
-  content: noteContentSchema,
-  progressRefPage: optionalProgressRefPageSchema,
-  progressRefPercent: optionalProgressRefPercentSchema,
-  createdAt: z.iso.datetime({ offset: true }).optional(),
-  updatedAt: z.iso.datetime({ offset: true }).optional(),
-});
+function hasExclusiveProgressRef(data: {
+  progressRefPage?: number | null;
+  progressRefPercent?: number | null;
+}): boolean {
+  return !(
+    data.progressRefPage !== undefined &&
+    data.progressRefPage !== null &&
+    data.progressRefPercent !== undefined &&
+    data.progressRefPercent !== null
+  );
+}
 
-export const updateNoteSchema = z.object({
-  type: z
-    .enum(NOTE_TYPES, {
-      error: 'Informe um tipo válido de Anotação (Pensamento ou Citação).',
-    })
-    .optional(),
-  content: noteContentSchema.optional(),
-  progressRefPage: optionalProgressRefPageSchema,
-  progressRefPercent: optionalProgressRefPercentSchema,
-  updatedAt: z.iso.datetime({ offset: true }).optional(),
-});
+const EXCLUSIVE_PROGRESS_REF_MESSAGE =
+  'Informe a referência de progresso em página ou percentual, não ambos.';
+
+export const createNoteSchema = z
+  .object({
+    id: noteIdSchema.optional(),
+    type: z
+      .enum(NOTE_TYPES, {
+        error: 'Informe um tipo válido de Anotação (Pensamento ou Citação).',
+      })
+      .optional()
+      .default('pensamento'),
+    content: noteContentSchema,
+    progressRefPage: optionalProgressRefPageSchema,
+    progressRefPercent: optionalProgressRefPercentSchema,
+    createdAt: z.iso.datetime({ offset: true }).optional(),
+    updatedAt: z.iso.datetime({ offset: true }).optional(),
+  })
+  .refine(hasExclusiveProgressRef, { message: EXCLUSIVE_PROGRESS_REF_MESSAGE });
+
+export const updateNoteSchema = z
+  .object({
+    type: z
+      .enum(NOTE_TYPES, {
+        error: 'Informe um tipo válido de Anotação (Pensamento ou Citação).',
+      })
+      .optional(),
+    content: noteContentSchema.optional(),
+    progressRefPage: optionalProgressRefPageSchema,
+    progressRefPercent: optionalProgressRefPercentSchema,
+    updatedAt: z.iso.datetime({ offset: true }).optional(),
+  })
+  .refine(hasExclusiveProgressRef, { message: EXCLUSIVE_PROGRESS_REF_MESSAGE });
 
 export type CreateNoteInput = z.input<typeof createNoteSchema>;
 export type UpdateNoteInput = z.input<typeof updateNoteSchema>;
@@ -93,14 +115,17 @@ export interface InitialNoteProgressRef {
   prefilled: boolean;
 }
 
+export function getDefaultNoteProgressRefMode(totalPages: number | null): 'page' | 'percent' {
+  return totalPages !== null && totalPages > 0 ? 'page' : 'percent';
+}
+
 export function getInitialNoteProgressRef(book: {
-  readingStatus: string;
+  readingStatus: ReadingStatus;
   totalPages: number | null;
   currentPage: number | null;
   progressPercent: number;
 }): InitialNoteProgressRef {
-  const defaultMode: 'page' | 'percent' =
-    book.totalPages !== null && book.totalPages > 0 ? 'page' : 'percent';
+  const defaultMode = getDefaultNoteProgressRefMode(book.totalPages);
 
   if (book.readingStatus !== 'lendo') {
     return { mode: defaultMode, value: '', prefilled: false };
@@ -121,14 +146,13 @@ export function formatNoteProgressRef(note: {
   progressRefPage: number | null;
   progressRefPercent: number | null;
 }): string | null {
-  const parts: string[] = [];
   if (note.progressRefPage !== null) {
-    parts.push(`p. ${note.progressRefPage}`);
+    return `p. ${note.progressRefPage}`;
   }
   if (note.progressRefPercent !== null) {
-    parts.push(`${note.progressRefPercent}%`);
+    return `${note.progressRefPercent}%`;
   }
-  return parts.length > 0 ? parts.join(' · ') : null;
+  return null;
 }
 
 export function sortNotesNewestFirst(items: Note[]): Note[] {
