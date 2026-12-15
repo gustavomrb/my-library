@@ -29,6 +29,7 @@ import {
   type ReadingStatus,
   type UpdateBookInput,
 } from '@shared/books';
+import { sortNotesNewestFirst, type Note } from '@shared/notes';
 import type { Shelf } from '@shared/shelves';
 import { BookCover } from '../components/BookCover';
 import {
@@ -37,8 +38,10 @@ import {
   parseBookFormState,
   type BookFormState,
 } from '../components/BookMetadataFields';
+import { BookNotesTab } from '../components/BookNotesTab';
 import { EnrichBookModal } from '../components/EnrichBookModal';
 import { ExternalRatingBadge } from '../components/ExternalBookResultCard';
+import { DeleteNoteModal, NoteFormModal, type NoteFormPayload } from '../components/NoteModals';
 import {
   BookEvaluationCard,
   ReadingProgressCard,
@@ -53,11 +56,21 @@ import { ShelfSelector } from '../components/ShelfSelector';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import { deleteBook, fetchBootstrap, updateBook } from '../lib/books-api';
+import { createBookNote, deleteNote, updateNote } from '../lib/notes-api';
 import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
 
 type DetailTab = 'resumo' | 'anotacoes' | 'detalhes';
-type ActiveModal = 'progress' | 'closure' | 'abandonment' | 'confirm-reset' | 'enrich' | null;
+type ActiveModal =
+  | 'progress'
+  | 'closure'
+  | 'abandonment'
+  | 'confirm-reset'
+  | 'enrich'
+  | 'note-create'
+  | 'note-edit'
+  | 'note-delete'
+  | null;
 
 interface BookDetailLocationState {
   statusMessage?: string;
@@ -70,12 +83,17 @@ export function BookDetailPage() {
   const locationState = location.state as BookDetailLocationState | null;
 
   const [book, setBook] = useState<Book | null>(null);
+  const [notes, setNotes] = useState<Note[]>([]);
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [bookShelfIds, setBookShelfIds] = useState<string[]>([]);
   const [form, setForm] = useState<BookFormState | null>(null);
   const [impressionDraft, setImpressionDraft] = useState('');
   const [activeTab, setActiveTab] = useState<DetailTab>('resumo');
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+  const [editingNote, setEditingNote] = useState<Note | null>(null);
+  const [deletingNote, setDeletingNote] = useState<Note | null>(null);
+  const [noteBusy, setNoteBusy] = useState(false);
+  const [noteModalError, setNoteModalError] = useState<string | null>(null);
   const [rereadDateSuggestion, setRereadDateSuggestion] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -116,6 +134,9 @@ export function BookDetailPage() {
         setNotFoundError('Livro não encontrado.');
       } else {
         setBook(found);
+        setNotes(
+          sortNotesNewestFirst(result.data.notes.filter((note) => note.bookId === found.id)),
+        );
         setShelves(result.data.shelves);
         setBookShelfIds(
           result.data.bookShelves
@@ -391,6 +412,81 @@ export function BookDetailPage() {
       setBookShelfIds(nextShelfIds);
     }
     return { ok: true };
+  }
+
+  function openCreateNoteModal() {
+    setNoteModalError(null);
+    setEditingNote(null);
+    setActiveModal('note-create');
+  }
+
+  function openEditNoteModal(note: Note) {
+    setNoteModalError(null);
+    setEditingNote(note);
+    setActiveModal('note-edit');
+  }
+
+  function openDeleteNoteModal(note: Note) {
+    setDeletingNote(note);
+    setActiveModal('note-delete');
+  }
+
+  async function handleCreateNote(payload: NoteFormPayload) {
+    if (!book) return;
+    setNoteBusy(true);
+    setNoteModalError(null);
+    const result = await createBookNote(book.id, payload);
+    setNoteBusy(false);
+
+    if (!result.ok) {
+      setNoteModalError(result.message);
+      return;
+    }
+
+    setNotes((prev) => sortNotesNewestFirst([result.data, ...prev]));
+    setActiveModal(null);
+    setActiveTab('anotacoes');
+    setFeedback({ tone: 'success', message: 'Anotação salva.' });
+  }
+
+  async function handleUpdateNote(payload: NoteFormPayload) {
+    if (!editingNote) return;
+    setNoteBusy(true);
+    setNoteModalError(null);
+    const result = await updateNote(editingNote.id, payload);
+    setNoteBusy(false);
+
+    if (!result.ok) {
+      setNoteModalError(result.message);
+      return;
+    }
+
+    setNotes((prev) =>
+      sortNotesNewestFirst(prev.map((item) => (item.id === result.data.id ? result.data : item))),
+    );
+    setEditingNote(null);
+    setActiveModal(null);
+    setFeedback({ tone: 'success', message: 'Anotação atualizada.' });
+  }
+
+  async function handleConfirmDeleteNote() {
+    if (!deletingNote) return;
+    setNoteBusy(true);
+    const result = await deleteNote(deletingNote.id);
+    setNoteBusy(false);
+
+    if (!result.ok) {
+      setDeletingNote(null);
+      setActiveModal(null);
+      setFeedback({ tone: 'error', message: result.message });
+      return;
+    }
+
+    const removedId = deletingNote.id;
+    setNotes((prev) => prev.filter((item) => item.id !== removedId));
+    setDeletingNote(null);
+    setActiveModal(null);
+    setFeedback({ tone: 'success', message: 'Anotação excluída.' });
   }
 
   async function handleApplyEnrichment(patch: UpdateBookInput): Promise<boolean> {
@@ -728,7 +824,8 @@ export function BookDetailPage() {
 
           <button
             type="button"
-            onClick={() => setActiveTab('anotacoes')}
+            disabled={noteBusy}
+            onClick={openCreateNoteModal}
             className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
           >
             <PenLine className="w-4 h-4 shrink-0" />
@@ -808,7 +905,7 @@ export function BookDetailPage() {
         {(
           [
             { key: 'resumo', label: 'Resumo & Avaliação' },
-            { key: 'anotacoes', label: 'Anotações' },
+            { key: 'anotacoes', label: `Anotações (${notes.length})` },
             { key: 'detalhes', label: 'Detalhes' },
           ] as const
         ).map((tab) => {
@@ -980,15 +1077,13 @@ export function BookDetailPage() {
       )}
 
       {activeTab === 'anotacoes' && (
-        <section className="soft-card rounded-[22px] p-6 sm:p-7 text-center space-y-2">
-          <h2 className="font-display text-[16px] font-bold text-[var(--ink)]">
-            Anotações em breve
-          </h2>
-          <p className="text-[14px] text-[var(--muted)] max-w-[44ch] mx-auto">
-            O registro de Pensamentos e Citações vinculados a este Livro será habilitado na
-            próxima entrega.
-          </p>
-        </section>
+        <BookNotesTab
+          notes={notes}
+          busy={noteBusy}
+          onCreateClick={openCreateNoteModal}
+          onEditClick={openEditNoteModal}
+          onDeleteClick={openDeleteNoteModal}
+        />
       )}
 
       {activeTab === 'detalhes' && (
@@ -1070,6 +1165,48 @@ export function BookDetailPage() {
           busy={updatingBook}
           onClose={() => setActiveModal(null)}
           onApply={handleApplyEnrichment}
+        />
+      )}
+
+      {activeModal === 'note-create' && (
+        <NoteFormModal
+          mode="create"
+          book={book}
+          busy={noteBusy}
+          errorMessage={noteModalError}
+          onClose={() => {
+            setNoteModalError(null);
+            setActiveModal(null);
+          }}
+          onSubmit={handleCreateNote}
+        />
+      )}
+
+      {activeModal === 'note-edit' && editingNote && (
+        <NoteFormModal
+          mode="edit"
+          book={book}
+          initialNote={editingNote}
+          busy={noteBusy}
+          errorMessage={noteModalError}
+          onClose={() => {
+            setNoteModalError(null);
+            setEditingNote(null);
+            setActiveModal(null);
+          }}
+          onSubmit={handleUpdateNote}
+        />
+      )}
+
+      {activeModal === 'note-delete' && deletingNote && (
+        <DeleteNoteModal
+          note={deletingNote}
+          busy={noteBusy}
+          onCancel={() => {
+            setDeletingNote(null);
+            setActiveModal(null);
+          }}
+          onConfirm={handleConfirmDeleteNote}
         />
       )}
 

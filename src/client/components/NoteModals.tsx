@@ -1,0 +1,410 @@
+import { Check, PenLine, Quote, X } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import type { Book } from '@shared/books';
+import {
+  NOTE_TYPES,
+  NOTE_TYPE_LABELS,
+  getInitialNoteProgressRef,
+  type Note,
+  type NoteType,
+} from '@shared/notes';
+import { ModalFrame } from './ShelfModals';
+import { StatusBanner } from './StatusBanner';
+
+export interface NoteFormPayload {
+  type: NoteType;
+  content: string;
+  progressRefPage: number | null;
+  progressRefPercent: number | null;
+}
+
+interface NoteFormModalProps {
+  mode: 'create' | 'edit';
+  book: Book;
+  initialNote?: Note;
+  busy: boolean;
+  errorMessage: string | null;
+  onClose: () => void;
+  onSubmit: (payload: NoteFormPayload) => Promise<void>;
+}
+
+function getInitialFormRef(mode: 'create' | 'edit', book: Book, initialNote?: Note) {
+  if (mode === 'edit' && initialNote) {
+    if (initialNote.progressRefPage !== null) {
+      return {
+        mode: 'page' as const,
+        value: String(initialNote.progressRefPage),
+        prefilled: false,
+      };
+    }
+    if (initialNote.progressRefPercent !== null) {
+      return {
+        mode: 'percent' as const,
+        value: String(initialNote.progressRefPercent),
+        prefilled: false,
+      };
+    }
+    return {
+      mode: book.totalPages !== null && book.totalPages > 0 ? ('page' as const) : ('percent' as const),
+      value: '',
+      prefilled: false,
+    };
+  }
+
+  return getInitialNoteProgressRef(book);
+}
+
+export function NoteFormModal({
+  mode,
+  book,
+  initialNote,
+  busy,
+  errorMessage,
+  onClose,
+  onSubmit,
+}: NoteFormModalProps) {
+  const initialRef = getInitialFormRef(mode, book, initialNote);
+
+  const [type, setType] = useState<NoteType>(
+    mode === 'edit' && initialNote ? initialNote.type : 'pensamento',
+  );
+  const [content, setContent] = useState<string>(
+    mode === 'edit' && initialNote ? initialNote.content : '',
+  );
+  const [refMode, setRefMode] = useState<'page' | 'percent'>(initialRef.mode);
+  const [refValue, setRefValue] = useState<string>(initialRef.value);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const showingPrefillHint =
+    mode === 'create' &&
+    initialRef.prefilled &&
+    refMode === initialRef.mode &&
+    refValue.trim() === initialRef.value;
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmedContent = content.trim();
+    if (!trimmedContent) {
+      setLocalError('Escreva o texto da Anotação.');
+      return;
+    }
+
+    let progressRefPage: number | null = null;
+    let progressRefPercent: number | null = null;
+
+    const trimmedRef = refValue.trim();
+    if (trimmedRef.length > 0) {
+      const parsed = Number(trimmedRef);
+      if (!Number.isInteger(parsed)) {
+        setLocalError(
+          refMode === 'page'
+            ? 'A página de referência deve ser um número inteiro.'
+            : 'O percentual de referência deve ser um número inteiro.',
+        );
+        return;
+      }
+
+      if (refMode === 'page') {
+        if (parsed < 0 || parsed > 100000) {
+          setLocalError('Informe uma página de referência válida.');
+          return;
+        }
+        progressRefPage = parsed;
+      } else {
+        if (parsed < 0 || parsed > 100) {
+          setLocalError('O percentual de referência deve estar entre 0 e 100.');
+          return;
+        }
+        progressRefPercent = parsed;
+      }
+    }
+
+    setLocalError(null);
+    await onSubmit({
+      type,
+      content: trimmedContent,
+      progressRefPage,
+      progressRefPercent,
+    });
+  }
+
+  const visibleError = localError ?? errorMessage;
+  const title = mode === 'create' ? 'Nova Anotação' : 'Editar Anotação';
+  const submitLabel =
+    mode === 'create'
+      ? busy
+        ? 'Salvando...'
+        : 'Salvar Anotação'
+      : busy
+        ? 'Salvando...'
+        : 'Salvar alterações';
+
+  return (
+    <ModalFrame
+      titleId="note-form-modal-title"
+      busy={busy}
+      sheetOnMobile
+      onClose={onClose}
+      dialogClassName="w-full sm:max-w-[500px] max-h-[90vh] overflow-y-auto rounded-t-[26px] sm:rounded-[24px] p-5 sm:p-6 space-y-4"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2
+            id="note-form-modal-title"
+            className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]"
+          >
+            {title}
+          </h2>
+          <p className="text-[13px] text-[var(--muted)] mt-0.5 truncate">{book.title}</p>
+        </div>
+
+        <button
+          type="button"
+          aria-label="Fechar"
+          disabled={busy}
+          onClick={onClose}
+          className="w-8 h-8 rounded-full bg-[var(--bg)] text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {visibleError && <StatusBanner tone="error" message={visibleError} />}
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {/* Tipo da Anotação */}
+        <div className="space-y-1.5">
+          <span className="block text-[12.5px] font-semibold text-[var(--ink-2)]">
+            Tipo da Anotação
+          </span>
+          <div
+            role="group"
+            aria-label="Tipo da Anotação"
+            className="grid grid-cols-2 gap-2"
+          >
+            {NOTE_TYPES.map((noteType) => {
+              const selected = type === noteType;
+              const Icon = noteType === 'citacao' ? Quote : PenLine;
+              return (
+                <button
+                  key={noteType}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={selected}
+                  onClick={() => setType(noteType)}
+                  className={[
+                    'inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-[13.5px] font-semibold border transition-colors cursor-pointer',
+                    selected
+                      ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30'
+                      : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border)] hover:bg-[var(--bg)]',
+                  ].join(' ')}
+                >
+                  <Icon className="w-4 h-4 shrink-0" strokeWidth={2} />
+                  <span>{NOTE_TYPE_LABELS[noteType]}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Texto livre */}
+        <div className="space-y-1.5">
+          <label
+            htmlFor="note-content-input"
+            className="block text-[12.5px] font-semibold text-[var(--ink-2)]"
+          >
+            Texto da Anotação
+          </label>
+          <textarea
+            id="note-content-input"
+            autoFocus
+            rows={4}
+            maxLength={10000}
+            disabled={busy}
+            value={content}
+            onChange={(e) => {
+              setContent(e.target.value);
+              if (localError) setLocalError(null);
+            }}
+            placeholder={
+              type === 'citacao'
+                ? 'Registre um trecho ou frase marcante do Livro...'
+                : 'Registre uma reflexão, teoria ou detalhe sobre a leitura...'
+            }
+            className="soft-input resize-y min-h-[112px]"
+          />
+        </div>
+
+        {/* Referência opcional de página ou percentual */}
+        <div className="space-y-2 rounded-2xl bg-[var(--bg)] border border-[var(--border)] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[12.5px] font-semibold text-[var(--ink-2)]">
+              Referência de progresso (opcional)
+            </span>
+            <div
+              role="group"
+              aria-label="Unidade da referência de progresso"
+              className="inline-flex items-center gap-1"
+            >
+              <button
+                type="button"
+                disabled={busy}
+                aria-pressed={refMode === 'page'}
+                onClick={() => {
+                  setRefMode('page');
+                  if (localError) setLocalError(null);
+                }}
+                className={[
+                  'px-2.5 py-1 rounded-full text-[12px] font-semibold border transition-colors cursor-pointer',
+                  refMode === 'page'
+                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-transparent'
+                    : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--ink)]',
+                ].join(' ')}
+              >
+                Página
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                aria-pressed={refMode === 'percent'}
+                onClick={() => {
+                  setRefMode('percent');
+                  if (localError) setLocalError(null);
+                }}
+                className={[
+                  'px-2.5 py-1 rounded-full text-[12px] font-semibold border transition-colors cursor-pointer',
+                  refMode === 'percent'
+                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-transparent'
+                    : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--ink)]',
+                ].join(' ')}
+              >
+                Percentual (%)
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="note-progress-ref-input" className="sr-only">
+              {refMode === 'page' ? 'Página de referência' : 'Percentual de referência (%)'}
+            </label>
+            <input
+              id="note-progress-ref-input"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={refMode === 'page' ? 100000 : 100}
+              disabled={busy}
+              value={refValue}
+              onChange={(e) => {
+                setRefValue(e.target.value);
+                if (localError) setLocalError(null);
+              }}
+              placeholder={
+                refMode === 'page'
+                  ? book.totalPages
+                    ? `Ex.: página atual (de ${book.totalPages})`
+                    : 'Ex.: 120'
+                  : 'Ex.: 45'
+              }
+              className="soft-input flex-1 !bg-[var(--surface)]"
+            />
+            {refValue.trim().length > 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setRefValue('');
+                  if (localError) setLocalError(null);
+                }}
+                className="px-3 py-2.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] text-[var(--muted)] border border-[var(--border)] hover:text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors cursor-pointer shrink-0"
+              >
+                Limpar
+              </button>
+            )}
+          </div>
+
+          {showingPrefillHint && (
+            <p className="text-[12px] text-[var(--muted)]">
+              Pré-preenchida com seu Progresso de leitura atual — você pode editar ou limpar.
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5 pt-1">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            disabled={busy}
+            className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13.5px] cursor-pointer"
+          >
+            <Check className="w-4 h-4" strokeWidth={2.5} />
+            <span>{submitLabel}</span>
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  );
+}
+
+interface DeleteNoteModalProps {
+  note: Note;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => Promise<void>;
+}
+
+export function DeleteNoteModal({ note, busy, onCancel, onConfirm }: DeleteNoteModalProps) {
+  const preview =
+    note.content.length > 140 ? `${note.content.slice(0, 140).trimEnd()}…` : note.content;
+
+  return (
+    <ModalFrame
+      titleId="delete-note-dialog-title"
+      busy={busy}
+      onClose={onCancel}
+      dialogClassName="w-full max-w-[430px] rounded-[24px] p-6 space-y-4"
+    >
+      <div className="space-y-1.5">
+        <h2
+          id="delete-note-dialog-title"
+          className="font-display text-[19px] font-bold text-[var(--ink)]"
+        >
+          Excluir Anotação?
+        </h2>
+        <p className="text-[14px] text-[var(--muted)] leading-relaxed">
+          Esta ação remove permanentemente esta Anotação ({NOTE_TYPE_LABELS[note.type]}).
+        </p>
+      </div>
+
+      <p className="text-[13.5px] text-[var(--ink-2)] bg-[var(--bg)] border border-[var(--border)] rounded-2xl px-3.5 py-2.5 leading-relaxed whitespace-pre-line break-words">
+        {preview}
+      </p>
+
+      <div className="flex items-center justify-end gap-2.5 pt-1">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onCancel}
+          className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void onConfirm()}
+          className="px-4 py-2.5 rounded-xl text-[13.5px] font-display font-semibold bg-[var(--danger)] text-white hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+        >
+          {busy ? 'Excluindo...' : 'Confirmar exclusão'}
+        </button>
+      </div>
+    </ModalFrame>
+  );
+}

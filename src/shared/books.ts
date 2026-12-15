@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Note } from './notes.js';
 import { shelfIdSchema, type BookShelf, type Shelf } from './shelves.js';
 
 export const OWNERSHIP_STATUSES = ['no_acervo', 'lista_de_desejos', 'nao_possuo'] as const;
@@ -418,6 +419,7 @@ export interface BookResponse {
 
 export interface BootstrapResponse {
   books: Book[];
+  notes: Note[];
   shelves: Shelf[];
   bookShelves: BookShelf[];
   syncedAt: string;

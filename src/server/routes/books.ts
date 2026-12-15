@@ -25,7 +25,7 @@ import {
 } from '../../shared/metadata.js';
 import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
-import { bookShelves, books, shelves, type BookRow } from '../db/schema/index.js';
+import { bookShelves, books, notes, shelves, type BookRow } from '../db/schema/index.js';
 import {
   MetadataProvidersUnavailableError,
   lookupBookMetadataByIsbn,
@@ -33,6 +33,7 @@ import {
 } from '../metadata/cascade.js';
 import { createHttpBookMetadataClient } from '../metadata/http-client.js';
 import type { BookMetadataClient } from '../metadata/types.js';
+import { createBookNoteHandler, serializeNote } from './notes.js';
 import {
   serializeBookShelf,
   serializeShelf,
@@ -172,13 +173,15 @@ export function createBootstrapRoutes(db: AppDatabase) {
   const routes = new Hono<{ Variables: AppVariables }>();
 
   routes.get('/', async (c) => {
-    const [bookRows, shelfRows, bookShelfRows] = await Promise.all([
+    const [bookRows, noteRows, shelfRows, bookShelfRows] = await Promise.all([
       db.select().from(books).orderBy(desc(books.createdAt)),
+      db.select().from(notes).orderBy(desc(notes.createdAt), desc(notes.id)),
       db.select().from(shelves).orderBy(asc(shelves.normalizedName)),
       db.select().from(bookShelves).orderBy(desc(bookShelves.addedAt)),
     ]);
     const payload: BootstrapResponse = {
       books: bookRows.map(serializeBook),
+      notes: noteRows.map(serializeNote),
       shelves: shelfRows.map(serializeShelf),
       bookShelves: bookShelfRows.map(serializeBookShelf),
       syncedAt: new Date().toISOString(),
@@ -386,6 +389,8 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
     const payload: BookResponse = { book: serializeBook(outcome.book) };
     return c.json(payload, outcome.kind === 'created' ? 201 : 200);
   });
+
+  routes.post('/:bookId/notes', createBookNoteHandler(db));
 
   routes.patch('/:id', async (c) => {
     const idParam = parseBookIdParam(c);

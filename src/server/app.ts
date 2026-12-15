@@ -5,6 +5,7 @@ import { createHttpBookMetadataClient } from './metadata/http-client.js';
 import type { BookMetadataClient } from './metadata/types.js';
 import { createAccountRoutes } from './routes/account.js';
 import { createBookRoutes, createBootstrapRoutes } from './routes/books.js';
+import { createNoteRoutes } from './routes/notes.js';
 import { createShelfRoutes } from './routes/shelves.js';
 
 export interface CreateAppOptions {
@@ -58,6 +59,7 @@ export function createApp(options: CreateAppOptions) {
   app.route('/api/account', createAccountRoutes(options.db));
   app.route('/api/bootstrap', createBootstrapRoutes(options.db));
   app.route('/api/books', createBookRoutes(options.db, { metadataClient: bookMetadataClient }));
+  app.route('/api/notes', createNoteRoutes(options.db));
   app.route('/api/shelves', createShelfRoutes(options.db));
 
   return app;
