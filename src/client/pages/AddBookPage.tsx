@@ -5,7 +5,6 @@ import {
   ExternalLink,
   PenLine,
   Search,
-  Star,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -19,7 +18,6 @@ import {
 } from '@shared/books';
 import {
   findExistingLibraryBook,
-  formatExternalRating,
   looksLikeIsbnQuery,
   normalizeIsbn,
   type ExternalBookMetadata,
@@ -34,7 +32,11 @@ import {
   parseBookFormState,
   type BookFormState,
 } from '../components/BookMetadataFields';
-import { ExternalBookResultCard } from '../components/ExternalBookResultCard';
+import {
+  ExternalBookResultCard,
+  ExternalRatingBadge,
+  SearchLanguageToggle,
+} from '../components/ExternalBookResultCard';
 import { ShelfSelector } from '../components/ShelfSelector';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
@@ -56,9 +58,8 @@ export function AddBookPage() {
   const [searchParams] = useSearchParams();
   const initialOwnership = resolveInitialOwnership(searchParams.get('posse'));
   const initialQueryParam = searchParams.get('q')?.trim() ?? '';
-  const initialManualMode = searchParams.get('modo') === 'manual';
 
-  const [mode, setMode] = useState<AddMode>(initialManualMode ? 'confirm' : 'search');
+  const [mode, setMode] = useState<AddMode>('search');
   const [query, setQuery] = useState(initialQueryParam);
   const [lang, setLang] = useState<SearchLangFilter>('pt');
   const [searching, setSearching] = useState(false);
@@ -123,10 +124,10 @@ export function AddBookPage() {
   }, []);
 
   useEffect(() => {
-    if (initialQueryParam && !initialManualMode) {
+    if (initialQueryParam) {
       void executeSearch(initialQueryParam, 'pt');
     }
-  }, [executeSearch, initialManualMode, initialQueryParam]);
+  }, [executeSearch, initialQueryParam]);
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -313,38 +314,11 @@ export function AddBookPage() {
             </form>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div
-                role="group"
-                aria-label="Idioma da busca"
-                className="inline-flex items-center gap-1.5"
-              >
-                <button
-                  type="button"
-                  aria-pressed={lang === 'pt'}
-                  onClick={() => handleChangeLang('pt')}
-                  className={[
-                    'px-3 py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer',
-                    lang === 'pt'
-                      ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30'
-                      : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
-                  ].join(' ')}
-                >
-                  Português
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={lang === 'all'}
-                  onClick={() => handleChangeLang('all')}
-                  className={[
-                    'px-3 py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer',
-                    lang === 'all'
-                      ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30'
-                      : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
-                  ].join(' ')}
-                >
-                  Todos os idiomas
-                </button>
-              </div>
+              <SearchLanguageToggle
+                value={lang}
+                onChange={handleChangeLang}
+                ariaLabel="Idioma da busca"
+              />
 
               <button
                 type="button"
@@ -525,20 +499,18 @@ export function AddBookPage() {
                 />
               </div>
               <div className="flex-1 min-w-0 space-y-1.5">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
-                  <span>Dados preenchidos das bases externas</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
+                    Dados preenchidos das bases externas
+                  </span>
+                  {selectedExternal.externalRating !== null && (
+                    <ExternalRatingBadge
+                      rating={selectedExternal.externalRating}
+                      count={selectedExternal.externalRatingsCount}
+                      prefix="Média externa"
+                    />
+                  )}
                 </div>
-                {selectedExternal.externalRating !== null && (
-                  <p className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--star)] ml-2">
-                    <Star className="w-3.5 h-3.5" fill="var(--star)" stroke="var(--star)" />
-                    <span>
-                      Média externa: {formatExternalRating(selectedExternal.externalRating)}
-                      {selectedExternal.externalRatingsCount
-                        ? ` (${selectedExternal.externalRatingsCount.toLocaleString('pt-BR')})`
-                        : ''}
-                    </span>
-                  </p>
-                )}
                 <p className="text-[12.5px] text-[var(--muted)]">
                   Você pode editar qualquer campo abaixo antes de salvar na sua Biblioteca.
                 </p>

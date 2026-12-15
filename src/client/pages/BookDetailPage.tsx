@@ -29,7 +29,6 @@ import {
   type ReadingStatus,
   type UpdateBookInput,
 } from '@shared/books';
-import { formatExternalRating } from '@shared/metadata';
 import type { Shelf } from '@shared/shelves';
 import { BookCover } from '../components/BookCover';
 import {
@@ -39,6 +38,7 @@ import {
   type BookFormState,
 } from '../components/BookMetadataFields';
 import { EnrichBookModal } from '../components/EnrichBookModal';
+import { ExternalRatingBadge } from '../components/ExternalBookResultCard';
 import {
   BookEvaluationCard,
   ReadingProgressCard,
@@ -965,18 +965,13 @@ export function BookDetailPage() {
                 )}
 
                 {book.externalRating !== null && (
-                  <div
-                    aria-label="Média externa"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--star-bg)] text-[var(--star)] font-semibold"
-                  >
-                    <Star className="w-3.5 h-3.5" fill="var(--star)" stroke="var(--star)" />
-                    <span>
-                      Média externa: {formatExternalRating(book.externalRating)}
-                      {book.externalRatingsCount
-                        ? ` (${book.externalRatingsCount.toLocaleString('pt-BR')})`
-                        : ''}
-                    </span>
-                  </div>
+                  <ExternalRatingBadge
+                    rating={book.externalRating}
+                    count={book.externalRatingsCount}
+                    prefix="Média externa"
+                    ariaLabel="Média externa"
+                    size="sm"
+                  />
                 )}
               </div>
             )}

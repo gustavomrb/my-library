@@ -3,8 +3,97 @@ import type { ReactNode } from 'react';
 import {
   formatExternalRating,
   type ExternalBookMetadata,
+  type SearchLangFilter,
 } from '@shared/metadata';
 import { BookCover } from './BookCover';
+
+interface ExternalRatingBadgeProps {
+  rating: number;
+  count?: number | null;
+  prefix?: string;
+  ariaLabel?: string;
+  size?: 'xs' | 'sm';
+  className?: string;
+}
+
+export function ExternalRatingBadge({
+  rating,
+  count = null,
+  prefix,
+  ariaLabel,
+  size = 'xs',
+  className = '',
+}: ExternalRatingBadgeProps) {
+  const iconClass = size === 'sm' ? 'w-3.5 h-3.5' : 'w-3 h-3';
+  const textClass =
+    size === 'sm' ? 'px-2.5 py-1 text-[12.5px] gap-1.5' : 'px-2 py-0.5 text-[11.5px] gap-1';
+
+  return (
+    <span
+      aria-label={ariaLabel}
+      title="Média externa nas bases"
+      className={[
+        'inline-flex items-center rounded-full font-semibold bg-[var(--star-bg)] text-[var(--star)] shrink-0',
+        textClass,
+        className,
+      ].join(' ')}
+    >
+      <Star className={iconClass} fill="var(--star)" stroke="var(--star)" />
+      <span>
+        {prefix ? `${prefix}: ` : ''}
+        {formatExternalRating(rating)}
+      </span>
+      {count !== null && count > 0 && (
+        <span className="font-normal opacity-80">({count.toLocaleString('pt-BR')})</span>
+      )}
+    </span>
+  );
+}
+
+interface SearchLanguageToggleProps {
+  value: SearchLangFilter;
+  onChange: (next: SearchLangFilter) => void;
+  ariaLabel: string;
+  compact?: boolean;
+}
+
+export function SearchLanguageToggle({
+  value,
+  onChange,
+  ariaLabel,
+  compact = false,
+}: SearchLanguageToggleProps) {
+  const sizeClass = compact ? 'px-3 py-1 text-[12px]' : 'px-3 py-1.5 text-[12.5px]';
+  const options: { key: SearchLangFilter; label: string }[] = [
+    { key: 'pt', label: 'Português' },
+    { key: 'all', label: 'Todos os idiomas' },
+  ];
+
+  return (
+    <div role="group" aria-label={ariaLabel} className="inline-flex items-center gap-1.5">
+      {options.map((opt) => {
+        const selected = value === opt.key;
+        return (
+          <button
+            key={opt.key}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChange(opt.key)}
+            className={[
+              'rounded-full font-semibold border transition-colors cursor-pointer',
+              sizeClass,
+              selected
+                ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30'
+                : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
+            ].join(' ')}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 interface ExternalBookResultCardProps {
   candidate: ExternalBookMetadata;
@@ -47,18 +136,10 @@ export function ExternalBookResultCard({
           </div>
 
           {candidate.externalRating !== null && (
-            <span
-              title="Média externa nas bases"
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--star-bg)] text-[var(--star)] shrink-0"
-            >
-              <Star className="w-3 h-3" fill="var(--star)" stroke="var(--star)" />
-              <span>{formatExternalRating(candidate.externalRating)}</span>
-              {candidate.externalRatingsCount !== null && candidate.externalRatingsCount > 0 && (
-                <span className="font-normal opacity-80">
-                  ({candidate.externalRatingsCount.toLocaleString('pt-BR')})
-                </span>
-              )}
-            </span>
+            <ExternalRatingBadge
+              rating={candidate.externalRating}
+              count={candidate.externalRatingsCount}
+            />
           )}
         </div>
 

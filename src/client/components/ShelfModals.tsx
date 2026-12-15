@@ -19,7 +19,7 @@ interface ModalFrameProps {
   children: ReactNode;
 }
 
-function ModalFrame({
+export function ModalFrame({
   titleId,
   busy,
   sheetOnMobile = false,

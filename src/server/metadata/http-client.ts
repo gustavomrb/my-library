@@ -138,9 +138,7 @@ function mapOpenLibraryDoc(
   const coverUrl =
     typeof doc.cover_i === 'number' && doc.cover_i > 0
       ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`
-      : isbn
-        ? `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`
-        : null;
+      : null;
 
   const language =
     doc.language?.find((code) => code === 'por' || code === 'pt') ?? doc.language?.[0] ?? null;
@@ -280,7 +278,7 @@ export function createHttpBookMetadataClient(
         fields: OPEN_LIBRARY_FIELDS,
       });
       if (lang === 'pt') {
-        params.set('language', 'por');
+        params.set('lang', 'pt');
       }
 
       const data = await fetchJson<OpenLibrarySearchResponse>(

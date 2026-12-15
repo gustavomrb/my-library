@@ -198,6 +198,26 @@ function deduplicateResults(items: ExternalBookMetadata[]): ExternalBookMetadata
   return output;
 }
 
+function createCascadeTracker() {
+  let attempted = 0;
+  let failed = 0;
+
+  return {
+    async run<T>(fn: () => Promise<T>): Promise<T | null> {
+      attempted += 1;
+      try {
+        return await fn();
+      } catch {
+        failed += 1;
+        return null;
+      }
+    },
+    allFailed(): boolean {
+      return attempted > 0 && failed === attempted;
+    },
+  };
+}
+
 export async function lookupBookMetadataByIsbn(
   client: BookMetadataClient,
   rawIsbn: string,
@@ -207,50 +227,34 @@ export async function lookupBookMetadataByIsbn(
     throw new Error('ISBN inválido.');
   }
 
-  let attempted = 0;
-  let failed = 0;
+  const tracker = createCascadeTracker();
   let merged: ExternalBookMetadata | null = null;
 
   // 1. Google Books (primária)
-  attempted += 1;
-  try {
-    const gbRaw = await client.lookupGoogleBooksByIsbn(isbn);
-    if (gbRaw && gbRaw.title.trim()) {
-      merged = normalizeRawExternalBook(gbRaw);
-    }
-  } catch {
-    failed += 1;
+  const gbRaw = await tracker.run(() => client.lookupGoogleBooksByIsbn(isbn));
+  if (gbRaw && gbRaw.title.trim()) {
+    merged = normalizeRawExternalBook(gbRaw);
   }
 
   // 2. BrasilAPI (?providers=cbl) — acionada apenas para ISBNs brasileiros 97885 / 97865
   if (isBrazilianIsbn(isbn) && (!merged || needsEnrichment(merged))) {
-    attempted += 1;
-    try {
-      const brRaw = await client.lookupBrasilApiByIsbn(isbn);
-      if (brRaw && brRaw.title.trim()) {
-        const normalizedBr = normalizeRawExternalBook(brRaw);
-        merged = merged ? mergeExternalBooks(merged, normalizedBr) : normalizedBr;
-      }
-    } catch {
-      failed += 1;
+    const brRaw = await tracker.run(() => client.lookupBrasilApiByIsbn(isbn));
+    if (brRaw && brRaw.title.trim()) {
+      const normalizedBr = normalizeRawExternalBook(brRaw);
+      merged = merged ? mergeExternalBooks(merged, normalizedBr) : normalizedBr;
     }
   }
 
   // 3. Open Library (fallback de metadados, capas e média externa)
   if (!merged || needsEnrichment(merged)) {
-    attempted += 1;
-    try {
-      const olRaw = await client.lookupOpenLibraryByIsbn(isbn);
-      if (olRaw && olRaw.title.trim()) {
-        const normalizedOl = normalizeRawExternalBook(olRaw);
-        merged = merged ? mergeExternalBooks(merged, normalizedOl) : normalizedOl;
-      }
-    } catch {
-      failed += 1;
+    const olRaw = await tracker.run(() => client.lookupOpenLibraryByIsbn(isbn));
+    if (olRaw && olRaw.title.trim()) {
+      const normalizedOl = normalizeRawExternalBook(olRaw);
+      merged = merged ? mergeExternalBooks(merged, normalizedOl) : normalizedOl;
     }
   }
 
-  if (!merged && attempted > 0 && failed === attempted) {
+  if (!merged && tracker.allFailed()) {
     throw new MetadataProvidersUnavailableError();
   }
 
@@ -287,15 +291,13 @@ export async function searchBooksMetadata(
     };
   }
 
-  let attempted = 0;
-  let failed = 0;
+  const tracker = createCascadeTracker();
   const providersUsed: MetadataProvider[] = [];
   let results: ExternalBookMetadata[] = [];
 
   // 1. Google Books (primária)
-  attempted += 1;
-  try {
-    const gbItems = await client.searchGoogleBooks(trimmedQuery, lang);
+  const gbItems = await tracker.run(() => client.searchGoogleBooks(trimmedQuery, lang));
+  if (gbItems) {
     const normalized = deduplicateResults(
       gbItems
         .filter((item) => item.title.trim().length > 0)
@@ -305,15 +307,12 @@ export async function searchBooksMetadata(
       results = normalized;
       providersUsed.push('google_books');
     }
-  } catch {
-    failed += 1;
   }
 
   // 2. Open Library (fallback quando Google Books falha ou não retorna resultados)
   if (results.length === 0) {
-    attempted += 1;
-    try {
-      const olItems = await client.searchOpenLibrary(trimmedQuery, lang);
+    const olItems = await tracker.run(() => client.searchOpenLibrary(trimmedQuery, lang));
+    if (olItems) {
       const normalized = deduplicateResults(
         olItems
           .filter((item) => item.title.trim().length > 0)
@@ -323,12 +322,10 @@ export async function searchBooksMetadata(
         results = normalized;
         providersUsed.push('open_library');
       }
-    } catch {
-      failed += 1;
     }
   }
 
-  if (results.length === 0 && attempted > 0 && failed === attempted) {
+  if (results.length === 0 && tracker.allFailed()) {
     throw new MetadataProvidersUnavailableError();
   }
 

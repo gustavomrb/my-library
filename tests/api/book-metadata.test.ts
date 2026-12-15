@@ -4,7 +4,11 @@ import { seedUser } from '@server/cli/seed-user.js';
 import { createHttpBookMetadataClient } from '@server/metadata/http-client.js';
 import type { BookMetadataClient, RawExternalBook } from '@server/metadata/types.js';
 import type { Book } from '@shared/books.js';
-import type { BookIsbnResponse, BookSearchResponse } from '@shared/metadata.js';
+import {
+  findExistingLibraryBook,
+  type BookIsbnResponse,
+  type BookSearchResponse,
+} from '@shared/metadata.js';
 import type { Shelf } from '@shared/shelves.js';
 import { createTestDatabase, type TestDatabaseHandle } from './helpers/test-db.js';
 
@@ -604,6 +608,13 @@ describe('API de busca externa de metadados e enriquecimento', () => {
                 ratings_average: 4.5,
                 ratings_count: 900,
               },
+              {
+                key: '/works/OL2W',
+                title: 'Sem Capa Confirmada',
+                author_name: ['Autora Exemplo'],
+                isbn: ['9781455563999'],
+                language: ['por'],
+              },
             ],
           }),
           { status: 200, headers: { 'content-type': 'application/json' } },
@@ -637,8 +648,61 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(cblMiss).toBeNull();
 
     const olResults = await httpClient.searchOpenLibrary('Pachinko', 'pt');
-    expect(olResults).toHaveLength(1);
+    expect(olResults).toHaveLength(2);
     expect(olResults[0]?.coverUrl).toBe('https://covers.openlibrary.org/b/id/123456-L.jpg');
-    expect(requestedUrls[4]).toContain('language=por');
+    expect(olResults[1]?.coverUrl).toBeNull();
+    expect(requestedUrls[4]).toContain('lang=pt');
+
+    // Detecção de duplicata: casa por ISBN ou título+Autor, sem falso positivo em homônimos de Autores distintos
+    const librarySample: Book[] = [
+      {
+        id: '00000000-0000-4000-8000-000000000001',
+        title: 'A Tempestade',
+        authors: ['William Shakespeare'],
+        isbn: '9788525406262',
+        language: 'Português',
+        publisher: null,
+        publishedYear: null,
+        totalPages: null,
+        synopsis: null,
+        formats: [],
+        genres: [],
+        coverUrl: null,
+        coverSource: 'typographic',
+        externalRating: null,
+        externalRatingsCount: null,
+        ownershipStatus: 'no_acervo',
+        readingStatus: 'nao_iniciado',
+        currentPage: null,
+        progressPercent: 0,
+        startedAt: null,
+        finishedAt: null,
+        ratingHalfStars: null,
+        impressionText: null,
+        isFavorite: false,
+        abandonmentReason: null,
+        abandonmentNote: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    expect(
+      findExistingLibraryBook(
+        { title: 'A Tempestade', authors: ['Outro Autor'], isbn: null },
+        librarySample,
+      ),
+    ).toBeNull();
+    expect(
+      findExistingLibraryBook(
+        { title: 'A Tempestade', authors: ['William Shakespeare'], isbn: null },
+        librarySample,
+      )?.id,
+    ).toBe('00000000-0000-4000-8000-000000000001');
+    expect(
+      findExistingLibraryBook(
+        { title: 'The Tempest', authors: ['W. Shakespeare'], isbn: '978-85-254-0626-2' },
+        librarySample,
+      )?.id,
+    ).toBe('00000000-0000-4000-8000-000000000001');
   });
 });

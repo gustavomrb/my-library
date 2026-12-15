@@ -329,8 +329,9 @@ export function findExistingLibraryBook(
   if (titleMatches.length === 0) return null;
 
   if (candidateAuthors.length > 0) {
-    const exactAuthorMatch = titleMatches.find((book) =>
-      book.authors.some((author) => {
+    const matchingBook = titleMatches.find((book) => {
+      if (book.authors.length === 0) return true;
+      return book.authors.some((author) => {
         const normalizedAuthor = normalizeSearchText(author);
         return candidateAuthors.some(
           (candAuthor) =>
@@ -338,9 +339,9 @@ export function findExistingLibraryBook(
             normalizedAuthor.includes(candAuthor) ||
             candAuthor.includes(normalizedAuthor),
         );
-      }),
-    );
-    if (exactAuthorMatch) return exactAuthorMatch;
+      });
+    });
+    return matchingBook ?? null;
   }
 
   return titleMatches[0] ?? null;

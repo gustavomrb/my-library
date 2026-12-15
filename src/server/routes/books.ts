@@ -193,6 +193,16 @@ export interface CreateBookRoutesOptions {
   metadataClient?: BookMetadataClient;
 }
 
+function handleMetadataError(c: Context<{ Variables: AppVariables }>, error: unknown) {
+  if (error instanceof MetadataProvidersUnavailableError) {
+    return c.json({ error: error.message }, 502);
+  }
+  return c.json(
+    { error: 'Não foi possível consultar as bases externas no momento.' },
+    502,
+  );
+}
+
 export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptions = {}) {
   const metadataClient = options.metadataClient ?? createHttpBookMetadataClient();
   const routes = new Hono<{ Variables: AppVariables }>();
@@ -217,13 +227,7 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
       );
       return c.json(payload);
     } catch (error) {
-      if (error instanceof MetadataProvidersUnavailableError) {
-        return c.json({ error: error.message }, 502);
-      }
-      return c.json(
-        { error: 'Não foi possível consultar as bases externas no momento.' },
-        502,
-      );
+      return handleMetadataError(c, error);
     }
   });
 
@@ -241,13 +245,7 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
       );
       return c.json(payload);
     } catch (error) {
-      if (error instanceof MetadataProvidersUnavailableError) {
-        return c.json({ error: error.message }, 502);
-      }
-      return c.json(
-        { error: 'Não foi possível consultar as bases externas no momento.' },
-        502,
-      );
+      return handleMetadataError(c, error);
     }
   });
 

@@ -125,7 +125,7 @@ export const BASE_GENRES = [
 ] as const;
 export type BaseGenre = (typeof BASE_GENRES)[number];
 
-function deduplicateStrings(values: string[]): string[] {
+export function deduplicateStrings(values: string[]): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
   for (const raw of values) {
