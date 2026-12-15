@@ -56,6 +56,7 @@ import {
 import { ShelfSelector } from '../components/ShelfSelector';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { useBookNotes } from '../hooks/useBookNotes';
+import type { ApiResult } from '../lib/api';
 import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import { deleteBook, fetchBootstrap, updateBook } from '../lib/books-api';
 import type { CompressedCoverResult } from '../lib/cover-compression';
@@ -428,42 +429,44 @@ export function BookDetailPage() {
     return true;
   }
 
+  async function runCoverMutation(
+    request: (bookId: string) => Promise<ApiResult<Book>>,
+    successMessage: string,
+  ): Promise<boolean> {
+    if (!book) return false;
+    setUpdatingBook(true);
+    setFeedback(null);
+    const result = await request(book.id);
+    setUpdatingBook(false);
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+    applyUpdatedBook(result.data);
+    setFeedback({ tone: 'success', message: successMessage });
+    return true;
+  }
+
   async function handleSelectExternalCover(coverUrl: string): Promise<boolean> {
-    const updated = await patchCurrentBook(
-      { coverUrl, coverSource: 'external' },
+    return runCoverMutation(
+      (bookId) => updateBook(bookId, { coverUrl, coverSource: 'external' }),
       'Capa do Livro atualizada.',
     );
-    return Boolean(updated);
   }
 
   async function handleSelectUploadedCover(
     compressed: CompressedCoverResult,
   ): Promise<boolean> {
-    if (!book) return false;
-    setUpdatingBook(true);
-    setFeedback(null);
-    const result = await uploadBookCover(book.id, compressed.blob, compressed.filename);
-    setUpdatingBook(false);
-    if (!result.ok) {
-      throw new Error(result.message);
-    }
-    applyUpdatedBook(result.data);
-    setFeedback({ tone: 'success', message: 'Capa personalizada enviada com sucesso.' });
-    return true;
+    return runCoverMutation(
+      (bookId) => uploadBookCover(bookId, compressed.blob, compressed.filename),
+      'Capa personalizada enviada com sucesso.',
+    );
   }
 
   async function handleSelectTypographicCover(): Promise<boolean> {
-    if (!book) return false;
-    setUpdatingBook(true);
-    setFeedback(null);
-    const result = await deleteBookCover(book.id);
-    setUpdatingBook(false);
-    if (!result.ok) {
-      throw new Error(result.message);
-    }
-    applyUpdatedBook(result.data);
-    setFeedback({ tone: 'success', message: 'Capa redefinida para capa tipográfica.' });
-    return true;
+    return runCoverMutation(
+      (bookId) => deleteBookCover(bookId),
+      'Capa redefinida para capa tipográfica.',
+    );
   }
 
   async function handleSaveDetails(event: FormEvent<HTMLFormElement>) {

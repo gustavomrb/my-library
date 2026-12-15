@@ -224,4 +224,32 @@ test('troca de capa na confirmação de /adicionar e na Ficha do Livro (busca ex
   blobs = await getBlobState(request);
   expect(blobs.urls).toEqual([]);
   expect(blobs.deletedUrls).toContain(thirdBlobUrl);
+
+  // 7. Cadastro manual em /adicionar com envio de foto via "Trocar capa" antes de salvar
+  await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
+  await page.getByLabel(/^Título/).fill('Caderno de Notas');
+  await page.getByLabel('Autor', { exact: true }).fill('Autora Local');
+
+  await page.getByRole('button', { name: 'Trocar capa' }).click();
+  await expect(dialog).toBeVisible();
+  const manualPng = createSolidPngBuffer(900, 1350, [145, 70, 102]);
+  await dialog.getByLabel('Enviar foto da capa').setInputFiles({
+    name: 'capa-manual.png',
+    mimeType: 'image/png',
+    buffer: manualPng,
+  });
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByText('Foto personalizada pronta para envio ao salvar o Livro.'),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Salvar Livro' }).click();
+  await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
+  const manualCoverImg = page.getByRole('img', { name: 'Capa de Caderno de Notas' });
+  await expect(manualCoverImg).toBeVisible();
+  await expect(manualCoverImg).toHaveAttribute('src', /^\/api\/__test\/blobs\//);
+
+  blobs = await getBlobState(request);
+  expect(blobs.urls).toHaveLength(1);
 });

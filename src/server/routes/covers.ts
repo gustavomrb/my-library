@@ -7,7 +7,7 @@ import {
   isAllowedCoverContentType,
 } from '../../shared/covers.js';
 import type { AppVariables } from '../app.js';
-import type { CoverStorage } from '../covers/types.js';
+import { deleteUploadedCoverBlob, type CoverStorage } from '../covers/types.js';
 import { CoverStorageNotConfiguredError } from '../covers/vercel-blob-storage.js';
 import type { AppDatabase } from '../db/client.js';
 import { books } from '../db/schema/index.js';
@@ -108,13 +108,7 @@ export function createCoverRoutes(db: AppDatabase, options: CreateCoverRoutesOpt
       return c.json({ error: 'Livro não encontrado.' }, 404);
     }
 
-    if (
-      existing.coverSource === 'upload' &&
-      existing.coverUrl &&
-      existing.coverUrl !== storedUrl
-    ) {
-      await coverStorage.delete(existing.coverUrl).catch(() => {});
-    }
+    await deleteUploadedCoverBlob(coverStorage, existing, storedUrl);
 
     const payload: BookResponse = { book: serializeBook(updated) };
     return c.json(payload);
@@ -154,9 +148,7 @@ export function createCoverRoutes(db: AppDatabase, options: CreateCoverRoutesOpt
       return c.json({ error: 'Livro não encontrado.' }, 404);
     }
 
-    if (existing.coverSource === 'upload' && existing.coverUrl) {
-      await coverStorage.delete(existing.coverUrl).catch(() => {});
-    }
+    await deleteUploadedCoverBlob(coverStorage, existing);
 
     const payload: BookResponse = { book: serializeBook(updated) };
     return c.json(payload);

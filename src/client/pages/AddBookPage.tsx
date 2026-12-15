@@ -490,6 +490,10 @@ export function AddBookPage() {
       : pendingCover.kind === 'upload'
         ? 'upload'
         : 'typographic';
+  const coverTitle = form.title || selectedExternal?.title || '';
+  const filledFormAuthors = form.authors.filter(Boolean);
+  const coverAuthors =
+    filledFormAuthors.length > 0 ? filledFormAuthors : selectedExternal?.authors ?? [];
 
   return (
     <div className="space-y-6 max-w-[760px]">
@@ -762,12 +766,8 @@ export function AddBookPage() {
           <div className="flex items-start gap-4 pb-5 border-b border-[var(--border)]">
             <div className="w-[68px] sm:w-[78px] shrink-0">
               <BookCover
-                title={form.title || selectedExternal?.title || 'Novo Livro'}
-                authors={
-                  form.authors.filter(Boolean).length > 0
-                    ? form.authors.filter(Boolean)
-                    : selectedExternal?.authors ?? []
-                }
+                title={coverTitle || 'Novo Livro'}
+                authors={coverAuthors}
                 coverUrl={effectiveCoverUrl}
                 coverSource={effectiveCoverSource}
                 compact
@@ -890,19 +890,11 @@ export function AddBookPage() {
 
       {changeCoverOpen && (
         <ChangeCoverModal
-          bookTitle={form.title || selectedExternal?.title || ''}
-          bookAuthors={
-            form.authors.filter(Boolean).length > 0
-              ? form.authors.filter(Boolean)
-              : selectedExternal?.authors ?? []
-          }
+          bookTitle={coverTitle}
+          bookAuthors={coverAuthors}
           currentCoverUrl={effectiveCoverUrl}
           currentCoverSource={effectiveCoverSource}
-          initialQuery={
-            [form.title || selectedExternal?.title || '', form.authors[0] || selectedExternal?.authors[0] || '']
-              .filter(Boolean)
-              .join(' ')
-          }
+          initialQuery={[coverTitle, coverAuthors[0] ?? ''].filter(Boolean).join(' ')}
           busy={saving}
           onSelectExternalCover={handleSelectPendingExternalCover}
           onSelectUploadedCover={handleSelectPendingUploadedCover}

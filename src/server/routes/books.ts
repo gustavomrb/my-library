@@ -25,7 +25,7 @@ import {
 } from '../../shared/metadata.js';
 import { bookCoversQuerySchema, type BookCoversResponse } from '../../shared/covers.js';
 import type { AppVariables } from '../app.js';
-import type { CoverStorage } from '../covers/types.js';
+import { deleteUploadedCoverBlob, type CoverStorage } from '../covers/types.js';
 import type { AppDatabase } from '../db/client.js';
 import { bookShelves, books, notes, shelves, type BookRow } from '../db/schema/index.js';
 import {
@@ -610,15 +610,9 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
       return c.json({ error: 'Livro não encontrado.' }, 404);
     }
 
-    if (
-      coverStorage &&
-      existing.coverSource === 'upload' &&
-      existing.coverUrl &&
-      (patchOutcome.book.coverSource !== 'upload' ||
-        patchOutcome.book.coverUrl !== existing.coverUrl)
-    ) {
-      await coverStorage.delete(existing.coverUrl).catch(() => {});
-    }
+    const keepUrl =
+      patchOutcome.book.coverSource === 'upload' ? patchOutcome.book.coverUrl : null;
+    await deleteUploadedCoverBlob(coverStorage, existing, keepUrl);
 
     const payload: BookResponse = { book: serializeBook(patchOutcome.book) };
     return c.json(payload);
@@ -642,9 +636,7 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
       return c.json({ error: 'Livro não encontrado.' }, 404);
     }
 
-    if (coverStorage && removed.coverSource === 'upload' && removed.coverUrl) {
-      await coverStorage.delete(removed.coverUrl).catch(() => {});
-    }
+    await deleteUploadedCoverBlob(coverStorage, removed);
 
     const payload: DeleteBookResponse = { deletedId: removed.id };
     return c.json(payload);

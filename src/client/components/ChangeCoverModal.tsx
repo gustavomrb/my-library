@@ -96,22 +96,32 @@ export function ChangeCoverModal({
     void executeSearch(query);
   }
 
-  async function handleSelectExternal(coverUrl: string) {
-    if (isBusy) return;
+  async function runCoverAction(
+    kind: 'external' | 'upload' | 'typographic',
+    task: () => Promise<boolean> | boolean,
+    fallbackMessage: string,
+  ) {
     setActionError(null);
-    setApplyingAction('external');
+    setApplyingAction(kind);
     try {
-      const ok = await onSelectExternalCover(coverUrl);
+      const ok = await task();
       if (ok) {
         onClose();
       }
     } catch (error) {
-      setActionError(
-        error instanceof Error ? error.message : 'Não foi possível aplicar a capa externa.',
-      );
+      setActionError(error instanceof Error ? error.message : fallbackMessage);
     } finally {
       setApplyingAction(null);
     }
+  }
+
+  async function handleSelectExternal(coverUrl: string) {
+    if (isBusy) return;
+    await runCoverAction(
+      'external',
+      () => onSelectExternalCover(coverUrl),
+      'Não foi possível aplicar a capa externa.',
+    );
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -135,39 +145,20 @@ export function ChangeCoverModal({
     }
     setCompressing(false);
 
-    setApplyingAction('upload');
-    try {
-      const ok = await onSelectUploadedCover(compressed);
-      if (ok) {
-        onClose();
-      }
-    } catch (error) {
-      setActionError(
-        error instanceof Error ? error.message : 'Não foi possível enviar a imagem da capa.',
-      );
-    } finally {
-      setApplyingAction(null);
-    }
+    await runCoverAction(
+      'upload',
+      () => onSelectUploadedCover(compressed),
+      'Não foi possível enviar a imagem da capa.',
+    );
   }
 
   async function handleSelectTypographic() {
     if (isBusy) return;
-    setActionError(null);
-    setApplyingAction('typographic');
-    try {
-      const ok = await onSelectTypographicCover();
-      if (ok) {
-        onClose();
-      }
-    } catch (error) {
-      setActionError(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível voltar para a capa tipográfica.',
-      );
-    } finally {
-      setApplyingAction(null);
-    }
+    await runCoverAction(
+      'typographic',
+      () => onSelectTypographicCover(),
+      'Não foi possível voltar para a capa tipográfica.',
+    );
   }
 
   return (
