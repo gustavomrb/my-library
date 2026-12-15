@@ -20,6 +20,7 @@ export interface CreateAppOptions {
     googleBooksApiKey?: string;
     blobReadWriteToken?: string;
     geminiApiKey?: string;
+    geminiModel?: string;
   };
   auth?: AppAuth;
   bookMetadataClient?: BookMetadataClient;
@@ -41,7 +42,11 @@ export function createApp(options: CreateAppOptions) {
     options.coverStorage ??
     createVercelBlobCoverStorage({ token: options.env.blobReadWriteToken });
   const llmProvider =
-    options.llmProvider ?? createGeminiLlmProvider({ apiKey: options.env.geminiApiKey });
+    options.llmProvider ??
+    createGeminiLlmProvider({
+      apiKey: options.env.geminiApiKey,
+      model: options.env.geminiModel,
+    });
   const app = new Hono<{ Variables: AppVariables }>();
 
   app.all('/api/auth/*', (c) => {
