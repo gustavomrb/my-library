@@ -5,9 +5,11 @@ import {
   Gauge,
   Heart,
   Image as ImageIcon,
+  LibraryBig,
   MoreHorizontal,
   PenLine,
   Search,
+  Sparkles,
   Star,
   Trash2,
 } from 'lucide-react';
@@ -30,6 +32,12 @@ import {
   type ReadingStatus,
   type UpdateBookInput,
 } from '@shared/books';
+import {
+  formatSeriesVolume,
+  type DetectSeriesResponse,
+  type DetectedKnownVolume,
+  type Series,
+} from '@shared/series';
 import type { Shelf } from '@shared/shelves';
 import { BookCover } from '../components/BookCover';
 import {
@@ -53,6 +61,7 @@ import {
   ConfirmResetModal,
   ProgressModal,
 } from '../components/ReadingTransitionModals';
+import { IdentifySeriesModal } from '../components/SeriesModals';
 import { ShelfSelector } from '../components/ShelfSelector';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { useBookNotes } from '../hooks/useBookNotes';
@@ -62,6 +71,7 @@ import { deleteBook, fetchBootstrap, updateBook } from '../lib/books-api';
 import type { CompressedCoverResult } from '../lib/cover-compression';
 import { deleteBookCover, uploadBookCover } from '../lib/covers-api';
 import { isBookReturnPath } from '../lib/library-context';
+import { detectSeries } from '../lib/series-api';
 import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
 
@@ -73,6 +83,7 @@ type ActiveModal =
   | 'confirm-reset'
   | 'enrich'
   | 'change-cover'
+  | 'identify-series'
   | null;
 
 interface BookDetailLocationState {
@@ -88,7 +99,11 @@ export function BookDetailPage() {
 
   const [book, setBook] = useState<Book | null>(null);
   const [shelves, setShelves] = useState<Shelf[]>([]);
+  const [seriesList, setSeriesList] = useState<Series[]>([]);
   const [bookShelfIds, setBookShelfIds] = useState<string[]>([]);
+  const [identifyingSeries, setIdentifyingSeries] = useState(false);
+  const [identifiedSeries, setIdentifiedSeries] = useState<DetectSeriesResponse | null>(null);
+  const [identifySeriesError, setIdentifySeriesError] = useState<string | null>(null);
   const [form, setForm] = useState<BookFormState | null>(null);
   const [impressionDraft, setImpressionDraft] = useState('');
   const [activeTab, setActiveTab] = useState<DetailTab>('resumo');
@@ -146,12 +161,17 @@ export function BookDetailPage() {
         setBook(found);
         loadNotes(result.data.notes.filter((note) => note.bookId === found.id));
         setShelves(result.data.shelves);
+        setSeriesList(result.data.series);
         setBookShelfIds(
           result.data.bookShelves
             .filter((link) => link.bookId === found.id)
             .map((link) => link.shelfId),
         );
-        setForm(bookToFormState(found));
+        const linkedSeriesName =
+          found.seriesId
+            ? (result.data.series.find((item) => item.id === found.seriesId)?.name ?? '')
+            : '';
+        setForm(bookToFormState(found, linkedSeriesName));
         setImpressionDraft(found.impressionText ?? '');
       }
       setLoading(false);
@@ -496,9 +516,87 @@ export function BookDetailPage() {
     }
 
     setBook(result.data);
-    setForm(bookToFormState(result.data));
+    const refreshed = await fetchBootstrap();
+    const nextSeriesList = refreshed.ok ? refreshed.data.series : seriesList;
+    if (refreshed.ok) {
+      setSeriesList(nextSeriesList);
+    }
+    const nextSeriesName = result.data.seriesId
+      ? (nextSeriesList.find((item) => item.id === result.data.seriesId)?.name ?? '')
+      : '';
+    setForm(bookToFormState(result.data, nextSeriesName));
     setImpressionDraft(result.data.impressionText ?? '');
     setFeedback({ tone: 'success', message: 'Detalhes do Livro atualizados com sucesso.' });
+  }
+
+  async function handleIdentifySeries() {
+    if (!book) return;
+    setMenuOpen(false);
+    setIdentifyingSeries(true);
+    setIdentifySeriesError(null);
+    setFeedback(null);
+
+    const result = await detectSeries({
+      title: book.title,
+      authors: book.authors,
+      language: book.language,
+    });
+    setIdentifyingSeries(false);
+
+    if (!result.ok) {
+      setFeedback({ tone: 'error', message: result.message });
+      return;
+    }
+
+    if (!result.data.found || !result.data.seriesName) {
+      setFeedback({
+        tone: 'success',
+        message: 'Nenhuma Série identificada para este Livro.',
+      });
+      return;
+    }
+
+    setIdentifiedSeries(result.data);
+    setActiveModal('identify-series');
+  }
+
+  async function handleConfirmIdentifiedSeries(payload: {
+    seriesName: string;
+    seriesVolume: number | null;
+    knownVolumes: DetectedKnownVolume[];
+  }) {
+    if (!book) return;
+    setUpdatingBook(true);
+    setIdentifySeriesError(null);
+    const result = await updateBook(book.id, {
+      seriesName: payload.seriesName,
+      seriesVolume: payload.seriesVolume,
+      seriesKnownVolumes: payload.knownVolumes,
+    });
+    setUpdatingBook(false);
+
+    if (!result.ok) {
+      setIdentifySeriesError(result.message);
+      return;
+    }
+
+    setBook(result.data);
+    const refreshed = await fetchBootstrap();
+    const nextSeriesList = refreshed.ok ? refreshed.data.series : seriesList;
+    if (refreshed.ok) {
+      setSeriesList(nextSeriesList);
+    }
+    const nextSeriesName = result.data.seriesId
+      ? (nextSeriesList.find((item) => item.id === result.data.seriesId)?.name ??
+        payload.seriesName)
+      : '';
+    setForm(bookToFormState(result.data, nextSeriesName));
+    setActiveModal(null);
+    setIdentifiedSeries(null);
+    setFeedback({
+      tone: 'success',
+      message: `Livro vinculado à Série "${nextSeriesName || payload.seriesName}".`,
+    });
   }
 
   async function handleConfirmDelete() {
@@ -569,6 +667,10 @@ export function BookDetailPage() {
   const showHundredPercentShortcut =
     book.readingStatus === 'lendo' && book.progressPercent === 100;
 
+  const linkedSeries = book.seriesId
+    ? (seriesList.find((item) => item.id === book.seriesId) ?? null)
+    : null;
+
   const returnTo = isBookReturnPath(locationState?.returnTo)
     ? locationState.returnTo
     : '/biblioteca';
@@ -577,7 +679,9 @@ export function BookDetailPage() {
       ? 'Voltar para Início'
       : returnTo.startsWith('/biblioteca/prateleiras/')
         ? 'Voltar para Prateleira'
-        : 'Voltar para Biblioteca';
+        : returnTo.startsWith('/biblioteca/series/')
+          ? 'Voltar para Série'
+          : 'Voltar para Biblioteca';
 
   return (
     <div className="space-y-5 max-w-[820px]">
@@ -636,6 +740,16 @@ export function BookDetailPage() {
               <button
                 type="button"
                 role="menuitem"
+                disabled={identifyingSeries}
+                onClick={() => void handleIdentifySeries()}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer disabled:opacity-60"
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>{identifyingSeries ? 'Identificando série...' : 'Identificar série'}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
                 onClick={() => {
                   setMenuOpen(false);
                   setConfirmDeleteOpen(true);
@@ -673,6 +787,20 @@ export function BookDetailPage() {
                 <p className="text-[14px] text-[var(--muted)] mt-1">
                   {book.authors.join(', ')}
                 </p>
+                {linkedSeries && (
+                  <Link
+                    to={`/biblioteca/series/${linkedSeries.id}`}
+                    className="inline-flex items-center gap-1.5 mt-1.5 text-[13px] font-semibold text-[var(--accent-dark)] hover:text-[var(--accent)] transition-colors"
+                  >
+                    <LibraryBig className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {linkedSeries.name}
+                      {book.seriesVolume !== null
+                        ? ` · Vol. ${formatSeriesVolume(book.seriesVolume)}`
+                        : ''}
+                    </span>
+                  </Link>
+                )}
               </div>
 
               <button
@@ -1095,12 +1223,13 @@ export function BookDetailPage() {
             collapsibleDetails={false}
             showStatusControls={false}
             idPrefix="edit-book"
+            seriesSuggestions={seriesList.map((item) => item.name)}
           />
 
           <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[var(--border)]">
             <button
               type="button"
-              onClick={() => setForm(bookToFormState(book))}
+              onClick={() => setForm(bookToFormState(book, linkedSeries?.name ?? ''))}
               className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
             >
               Descartar alterações
@@ -1162,6 +1291,19 @@ export function BookDetailPage() {
           busy={updatingBook}
           onClose={() => setActiveModal(null)}
           onApply={handleApplyEnrichment}
+        />
+      )}
+
+      {activeModal === 'identify-series' && identifiedSeries && (
+        <IdentifySeriesModal
+          detection={identifiedSeries}
+          busy={updatingBook}
+          errorMessage={identifySeriesError}
+          onClose={() => {
+            setActiveModal(null);
+            setIdentifiedSeries(null);
+          }}
+          onConfirm={handleConfirmIdentifiedSeries}
         />
       )}
 

@@ -29,6 +29,13 @@
       "when": 1797295855270,
       "tag": "0003_fair_shadow_king",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797302585812,
+      "tag": "0004_chubby_adam_warlock",
+      "breakpoints": true
     }
   ]
 }

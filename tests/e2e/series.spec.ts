@@ -1,0 +1,148 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const API_ORIGIN = 'http://127.0.0.1:4101';
+const USER_EMAIL = 'leitora@exemplo.com';
+const INITIAL_PASSWORD = 'SenhaInicial123!';
+
+async function signIn(page: Page) {
+  await page.goto('/login');
+  await page.getByLabel('E-mail').fill(USER_EMAIL);
+  await page.getByLabel('Senha').fill(INITIAL_PASSWORD);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL(/\/$/);
+}
+
+test.beforeEach(async ({ request }) => {
+  const res = await request.post(`${API_ORIGIN}/__test/reset`);
+  expect(res.ok()).toBe(true);
+});
+
+test('detecção em segundo plano em /adicionar, busca por Série, ordenação decimal, ações de volume faltante, dispensa, fusão ao renomear e remoção de Série órfã', async ({
+  page,
+}) => {
+  await signIn(page);
+
+  // 1. Em /adicionar, busca "Duna" e escolhe o resultado externo:
+  //    detecção de Série roda em segundo plano sem travar e preenche com selo "Sugerido"
+  await page.goto('/adicionar');
+  await page.getByLabel('Buscar por título, Autor ou ISBN').fill('Duna');
+  await page.getByRole('button', { name: 'Buscar' }).click();
+  await expect(page.getByRole('heading', { name: 'Duna' })).toBeVisible();
+  await page.getByRole('button', { name: 'Escolher' }).first().click();
+
+  await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
+  await expect(page.getByLabel('Volume')).toHaveValue('1');
+  await expect(page.getByText('Sugerido', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Salvar Livro' }).click();
+  await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
+
+  // Cabeçalho da Ficha do Livro exibe link direto para a Série
+  const seriesHeaderLink = page.getByRole('link', { name: /Crônicas de Duna · Vol\. 1/ });
+  await expect(seriesHeaderLink).toBeVisible();
+
+  // 2. Em /biblioteca, busca instantânea encontra o Livro pelo nome da Série,
+  //    e volumes conhecidos fora da Biblioteca NUNCA aparecem em Todos, Acervo ou Lista de desejos
+  await page.goto('/biblioteca');
+  await expect(page.getByText('Messias de Duna')).toHaveCount(0);
+  await expect(page.getByText('Prelúdio de Arrakis')).toHaveCount(0);
+
+  await page.getByLabel('Buscar na Biblioteca').fill('cronicas de duna');
+  await expect(page.getByRole('link', { name: /Duna/ })).toBeVisible();
+
+  // Recorte Séries lista a Série ativa e navega para /biblioteca/series/:id
+  await page.getByRole('tab', { name: /Séries/ }).click();
+  await page.getByRole('link', { name: /Crônicas de Duna/ }).click();
+  await expect(page).toHaveURL(/\/biblioteca\/series\/[0-9a-f-]+$/);
+
+  // 3. Verifica ordenação numérica (0,5 -> 1 -> 1,5 -> 2 -> Sem nº ao final)
+  const volumeHeadings = page.locator('section[aria-label="Volumes da Série"] ol li h3');
+  await expect(volumeHeadings).toHaveText([
+    'Prelúdio de Arrakis',
+    'Duna',
+    'Contos do Deserto',
+    'Messias de Duna',
+    'Apêndice de Arrakis',
+  ]);
+
+  // 4. Adiciona volume faltante "Messias de Duna" à Lista de desejos diretamente da Série
+  const messiasCard = page.getByRole('article', {
+    name: 'Volume fora da Biblioteca: Messias de Duna',
+  });
+  await messiasCard.getByRole('button', { name: '+ Lista de desejos' }).click();
+  await expect(
+    page.getByText('"Messias de Duna" adicionado à Lista de desejos.'),
+  ).toBeVisible();
+  await expect(messiasCard).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Messias de Duna/ })).toBeVisible();
+
+  // 5. Dispensa referência incorreta "Apêndice de Arrakis"
+  const apendiceCard = page.getByRole('article', {
+    name: 'Volume fora da Biblioteca: Apêndice de Arrakis',
+  });
+  await apendiceCard.getByRole('button', { name: 'Dispensar' }).click();
+  await expect(page.getByText('"Apêndice de Arrakis" dispensado desta Série.')).toBeVisible();
+  await expect(apendiceCard).toHaveCount(0);
+
+  // 6. Clica "+ Adicionar" em "Prelúdio de Arrakis" (vol 0,5) e confirma em /adicionar
+  const preludioCard = page.getByRole('article', {
+    name: 'Volume fora da Biblioteca: Prelúdio de Arrakis',
+  });
+  await preludioCard.getByRole('button', { name: '+ Adicionar' }).click();
+  await expect(page).toHaveURL(/\/adicionar/);
+  await expect(page.getByLabel(/^Título/)).toHaveValue('Prelúdio de Arrakis');
+  await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
+  await expect(page.getByLabel('Volume')).toHaveValue('0,5');
+  await page.getByRole('button', { name: 'Salvar Livro' }).click();
+  await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
+
+  // 7. Cadastra outro Livro em Série diferente ("Saga Duna") e funde ao renomear para "Crônicas de Duna"
+  await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
+  await page.getByLabel(/^Título/).fill('Filhos de Duna');
+  await page.getByLabel('Autor', { exact: true }).fill('Frank Herbert');
+  await page.getByLabel('Nome da Série').fill('Saga Duna');
+  await page.getByLabel('Volume').fill('3');
+  await page.getByRole('button', { name: 'Salvar Livro' }).click();
+  await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
+
+  await page.getByRole('link', { name: /Saga Duna · Vol\. 3/ }).click();
+  await expect(page).toHaveURL(/\/biblioteca\/series\/[0-9a-f-]+$/);
+  await page.getByRole('button', { name: 'Mais opções da Série' }).click();
+  await page.getByRole('menuitem', { name: 'Renomear Série' }).click();
+
+  const renameDialog = page.getByRole('dialog', { name: 'Renomear Série' });
+  await renameDialog.getByLabel('Nome da Série').fill('Crônicas de Duna');
+  await renameDialog.getByRole('button', { name: 'Salvar nome' }).click();
+
+  await expect(page.getByText('Séries unificadas em "Crônicas de Duna".')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Filhos de Duna/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Duna/ }).first()).toBeVisible();
+
+  // 8. "Identificar série" na Ficha do Livro + exclusão do último Livro remove Série órfã
+  await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
+  await page.getByLabel(/^Título/).fill('A Casa no Mar Cerúleo');
+  await page.getByLabel('Autor', { exact: true }).fill('TJ Klune');
+  await page.getByRole('button', { name: 'Salvar Livro' }).click();
+  await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
+
+  await page.getByRole('button', { name: 'Mais opções' }).click();
+  await page.getByRole('menuitem', { name: 'Identificar série' }).click();
+
+  const identifyDialog = page.getByRole('dialog', { name: 'Série identificada' });
+  await expect(identifyDialog).toBeVisible();
+  await expect(identifyDialog.getByLabel('Série')).toHaveValue('Mar Cerúleo');
+  await identifyDialog.getByRole('button', { name: 'Vincular Série' }).click();
+  await expect(page.getByRole('link', { name: /Mar Cerúleo · Vol\. 1/ })).toBeVisible();
+
+  // Excluir o único Livro de "Mar Cerúleo" remove a Série órfã automaticamente
+  await page.getByRole('button', { name: 'Mais opções' }).click();
+  await page.getByRole('menuitem', { name: 'Excluir Livro' }).click();
+  await page.getByRole('button', { name: 'Confirmar exclusão' }).click();
+  await expect(page).toHaveURL(/\/biblioteca/);
+
+  await page.getByRole('tab', { name: /Séries/ }).click();
+  await expect(page.getByRole('link', { name: /Crônicas de Duna/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Mar Cerúleo/ })).toHaveCount(0);
+});

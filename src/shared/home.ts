@@ -39,6 +39,7 @@ export function searchBooksInline(
   books: Book[],
   query: string,
   limit = 6,
+  seriesNameById?: Map<string, string>,
 ): HomeInlineSearchResult {
   const trimmed = query.trim();
   if (!trimmed) {
@@ -46,7 +47,7 @@ export function searchBooksInline(
   }
 
   const matched = sortLibraryBooks(
-    books.filter((book) => matchesBookSearch(book, trimmed)),
+    books.filter((book) => matchesBookSearch(book, trimmed, seriesNameById)),
     'recent_added',
   );
 

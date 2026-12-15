@@ -79,11 +79,18 @@ function stripNonAlphanumeric(value: string): string {
   return value.replace(/[^0-9a-zA-Z]/g, '').toLowerCase();
 }
 
-export function matchesBookSearch(book: Book, query: string): boolean {
+export function matchesBookSearch(
+  book: Book,
+  query: string,
+  seriesNameById?: Map<string, string>,
+): boolean {
   const normalizedQuery = normalizeSearchText(query);
   if (!normalizedQuery) return true;
 
-  const textHaystack = normalizeSearchText(`${book.title} ${book.authors.join(' ')}`);
+  const seriesName = book.seriesId ? (seriesNameById?.get(book.seriesId) ?? '') : '';
+  const textHaystack = normalizeSearchText(
+    `${book.title} ${book.authors.join(' ')} ${seriesName}`,
+  );
   if (textHaystack.includes(normalizedQuery)) {
     return true;
   }
@@ -142,11 +149,18 @@ export interface FilterLibraryBooksOptions {
   query: string;
   filters: LibraryFilters;
   shelfIdsByBookId: Map<string, Set<string>>;
+  seriesNameById?: Map<string, string>;
 }
 
 export function filterLibraryBooks(
   books: Book[],
-  { section = 'todos', query, filters, shelfIdsByBookId }: FilterLibraryBooksOptions,
+  {
+    section = 'todos',
+    query,
+    filters,
+    shelfIdsByBookId,
+    seriesNameById,
+  }: FilterLibraryBooksOptions,
 ): Book[] {
   if (section === 'prateleiras' || section === 'series') {
     return [];
@@ -165,7 +179,7 @@ export function filterLibraryBooks(
       return false;
     }
 
-    if (!matchesBookSearch(book, query)) {
+    if (!matchesBookSearch(book, query, seriesNameById)) {
       return false;
     }
 

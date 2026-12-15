@@ -19,6 +19,7 @@ import type {
   OwnershipStatus,
   ReadingStatus,
 } from '../../../shared/books.js';
+import { series } from './series.js';
 
 export const books = pgTable(
   'books',
@@ -41,6 +42,8 @@ export const books = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    seriesId: uuid('series_id').references(() => series.id, { onDelete: 'set null' }),
+    seriesVolume: numeric('series_volume', { precision: 6, scale: 2 }),
     coverUrl: text('cover_url'),
     coverSource: text('cover_source').$type<CoverSource>().notNull().default('typographic'),
     externalRating: numeric('external_rating', { precision: 3, scale: 2 }),
@@ -67,6 +70,7 @@ export const books = pgTable(
   },
   (table) => [
     index('books_isbn_idx').on(table.isbn),
+    index('books_series_id_idx').on(table.seriesId),
     check(
       'books_progress_percent_check',
       sql`${table.progressPercent} >= 0 AND ${table.progressPercent} <= 100`,

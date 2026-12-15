@@ -25,6 +25,7 @@ import {
   type LibrarySortKey,
   type LibraryViewMode,
 } from '@shared/library-query';
+import type { Series, SeriesKnownVolume } from '@shared/series';
 import type { BookShelf, Shelf } from '@shared/shelves';
 import { BookCompactList } from '../components/BookCompactList';
 import { BookGrid } from '../components/BookGrid';
@@ -35,6 +36,7 @@ import {
   type ArrayFilterValue,
 } from '../components/LibraryFiltersPanel';
 import { LibraryViewControls } from '../components/LibraryViewControls';
+import { SeriesSection } from '../components/SeriesSection';
 import { ShelfNameModal } from '../components/ShelfModals';
 import { ShelvesSection } from '../components/ShelvesSection';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
@@ -93,9 +95,9 @@ const SECTION_LIST: SectionConfig[] = [
     key: 'series',
     label: 'Séries',
     supportsBookList: false,
-    emptyTitle: 'Séries em breve',
+    emptyTitle: 'Nenhuma Série registrada ainda',
     emptyDescription:
-      'O acompanhamento de Séries e volumes conhecidos será habilitado nas próximas entregas.',
+      'Séries são criadas automaticamente ao vincular um Livro durante o cadastro ou na Ficha do Livro.',
     defaultOwnership: 'no_acervo',
   },
 ];
@@ -123,6 +125,8 @@ export function LibraryPage() {
   const [books, setBooks] = useState<Book[]>([]);
   const [shelves, setShelves] = useState<Shelf[]>([]);
   const [bookShelves, setBookShelves] = useState<BookShelf[]>([]);
+  const [seriesList, setSeriesList] = useState<Series[]>([]);
+  const [seriesKnownVolumes, setSeriesKnownVolumes] = useState<SeriesKnownVolume[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<StatusBannerProps | null>(
     locationState?.statusMessage
@@ -157,6 +161,8 @@ export function LibraryPage() {
         setBooks(result.data.books);
         setShelves(result.data.shelves);
         setBookShelves(result.data.bookShelves);
+        setSeriesList(result.data.series);
+        setSeriesKnownVolumes(result.data.seriesKnownVolumes);
       } else {
         setFeedback({ tone: 'error', message: result.message });
       }
@@ -290,6 +296,38 @@ export function LibraryPage() {
     return map;
   }, [bookShelves]);
 
+  const seriesNameById = useMemo(
+    () => new Map(seriesList.map((item) => [item.id, item.name])),
+    [seriesList],
+  );
+
+  const booksBySeriesId = useMemo(() => {
+    const map = new Map<string, Book[]>();
+    for (const book of books) {
+      if (!book.seriesId) continue;
+      const list = map.get(book.seriesId);
+      if (list) {
+        list.push(book);
+      } else {
+        map.set(book.seriesId, [book]);
+      }
+    }
+    return map;
+  }, [books]);
+
+  const knownVolumesBySeriesId = useMemo(() => {
+    const map = new Map<string, SeriesKnownVolume[]>();
+    for (const volume of seriesKnownVolumes) {
+      const list = map.get(volume.seriesId);
+      if (list) {
+        list.push(volume);
+      } else {
+        map.set(volume.seriesId, [volume]);
+      }
+    }
+    return map;
+  }, [seriesKnownVolumes]);
+
   const availableGenres = useMemo(() => collectLibraryGenres(books), [books]);
 
   const counts = useMemo(
@@ -298,8 +336,9 @@ export function LibraryPage() {
       acervo: books.filter((book) => book.ownershipStatus === 'no_acervo').length,
       lista_de_desejos: books.filter((book) => book.ownershipStatus === 'lista_de_desejos').length,
       prateleiras: shelves.length,
+      series: seriesList.length,
     }),
-    [books, shelves],
+    [books, shelves, seriesList],
   );
 
   const visibleBooks = useMemo(() => {
@@ -309,9 +348,19 @@ export function LibraryPage() {
       query,
       filters,
       shelfIdsByBookId,
+      seriesNameById,
     });
     return sortLibraryBooks(filtered, sort);
-  }, [books, currentSection.supportsBookList, section, query, filters, shelfIdsByBookId, sort]);
+  }, [
+    books,
+    currentSection.supportsBookList,
+    section,
+    query,
+    filters,
+    shelfIdsByBookId,
+    seriesNameById,
+    sort,
+  ]);
 
   const activeFilterCount = countActiveFilters(filters, showOwnershipFilter);
   const filtersActive = hasActiveFilters(filters, showOwnershipFilter);
@@ -433,7 +482,7 @@ export function LibraryPage() {
                   aria-label="Buscar na Biblioteca"
                   value={query}
                   onChange={(event) => handleQueryChange(event.target.value)}
-                  placeholder="Buscar por título, Autor ou ISBN..."
+                  placeholder="Buscar por título, Autor, Série ou ISBN..."
                   className="soft-input !pl-10 !pr-9 !py-2 text-[14px]"
                 />
                 {query.length > 0 && (
@@ -515,6 +564,13 @@ export function LibraryPage() {
           booksByShelfId={booksByShelfId}
           loading={loading}
           onOpenCreate={openCreateShelfModal}
+        />
+      ) : section === 'series' ? (
+        <SeriesSection
+          seriesList={seriesList}
+          booksBySeriesId={booksBySeriesId}
+          knownVolumesBySeriesId={knownVolumesBySeriesId}
+          loading={loading}
         />
       ) : !currentSection.supportsBookList ? (
         <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">

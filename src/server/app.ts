@@ -3,20 +3,28 @@ import { createAuth, type AppAuth, type AuthEnv } from './auth.js';
 import type { CoverStorage } from './covers/types.js';
 import { createVercelBlobCoverStorage } from './covers/vercel-blob-storage.js';
 import type { AppDatabase } from './db/client.js';
+import { createGeminiLlmProvider } from './llm/gemini-provider.js';
+import type { LlmProvider } from './llm/types.js';
 import { createHttpBookMetadataClient } from './metadata/http-client.js';
 import type { BookMetadataClient } from './metadata/types.js';
 import { createAccountRoutes } from './routes/account.js';
 import { createBookRoutes, createBootstrapRoutes } from './routes/books.js';
 import { createCoverRoutes } from './routes/covers.js';
 import { createNoteRoutes } from './routes/notes.js';
+import { createSeriesRoutes } from './routes/series.js';
 import { createShelfRoutes } from './routes/shelves.js';
 
 export interface CreateAppOptions {
   db: AppDatabase;
-  env: AuthEnv & { googleBooksApiKey?: string; blobReadWriteToken?: string };
+  env: AuthEnv & {
+    googleBooksApiKey?: string;
+    blobReadWriteToken?: string;
+    geminiApiKey?: string;
+  };
   auth?: AppAuth;
   bookMetadataClient?: BookMetadataClient;
   coverStorage?: CoverStorage;
+  llmProvider?: LlmProvider;
 }
 
 export interface AppVariables {
@@ -32,6 +40,8 @@ export function createApp(options: CreateAppOptions) {
   const coverStorage =
     options.coverStorage ??
     createVercelBlobCoverStorage({ token: options.env.blobReadWriteToken });
+  const llmProvider =
+    options.llmProvider ?? createGeminiLlmProvider({ apiKey: options.env.geminiApiKey });
   const app = new Hono<{ Variables: AppVariables }>();
 
   app.all('/api/auth/*', (c) => {
@@ -74,6 +84,13 @@ export function createApp(options: CreateAppOptions) {
   );
   app.route('/api/covers', createCoverRoutes(options.db, { coverStorage }));
   app.route('/api/notes', createNoteRoutes(options.db));
+  app.route(
+    '/api/series',
+    createSeriesRoutes(options.db, {
+      llmProvider,
+      metadataClient: bookMetadataClient,
+    }),
+  );
   app.route('/api/shelves', createShelfRoutes(options.db));
 
   return app;

@@ -1,5 +1,12 @@
 import { z } from 'zod';
 import type { Note } from './notes.js';
+import {
+  detectedKnownVolumeSchema,
+  optionalSeriesVolumeSchema,
+  seriesIdSchema,
+  type Series,
+  type SeriesKnownVolume,
+} from './series.js';
 import { shelfIdSchema, type BookShelf, type Shelf } from './shelves.js';
 
 export const OWNERSHIP_STATUSES = ['no_acervo', 'lista_de_desejos', 'nao_possuo'] as const;
@@ -353,6 +360,10 @@ const optionalBookMetadataShape = {
     .array(shelfIdSchema)
     .transform((list) => Array.from(new Set(list)))
     .optional(),
+  seriesId: z.union([seriesIdSchema, z.null()]).optional(),
+  seriesName: optionalNullableText(150, 'O nome da Série pode ter no máximo 150 caracteres.'),
+  seriesVolume: optionalSeriesVolumeSchema,
+  seriesKnownVolumes: z.array(detectedKnownVolumeSchema).max(50).optional(),
   updatedAt: z.iso.datetime({ offset: true }).optional(),
 };
 
@@ -394,6 +405,8 @@ export interface Book {
   synopsis: string | null;
   formats: BookFormat[];
   genres: string[];
+  seriesId: string | null;
+  seriesVolume: number | null;
   coverUrl: string | null;
   coverSource: CoverSource;
   externalRating: number | null;
@@ -422,6 +435,8 @@ export interface BootstrapResponse {
   notes: Note[];
   shelves: Shelf[];
   bookShelves: BookShelf[];
+  series: Series[];
+  seriesKnownVolumes: SeriesKnownVolume[];
   syncedAt: string;
 }
 

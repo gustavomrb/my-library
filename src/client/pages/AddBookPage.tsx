@@ -9,7 +9,7 @@ import {
   Search,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   OWNERSHIP_STATUSES,
   OWNERSHIP_STATUS_LABELS,
@@ -25,6 +25,12 @@ import {
   type ExternalBookMetadata,
   type SearchLangFilter,
 } from '@shared/metadata';
+import {
+  formatSeriesVolume,
+  normalizeSeriesName,
+  type DetectedKnownVolume,
+  type Series,
+} from '@shared/series';
 import type { Shelf } from '@shared/shelves';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { BookCover } from '../components/BookCover';
@@ -57,8 +63,24 @@ import {
 } from '../lib/books-api';
 import type { CompressedCoverResult } from '../lib/cover-compression';
 import { uploadBookCover } from '../lib/covers-api';
+import { detectSeries } from '../lib/series-api';
 import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
+
+interface PrefillKnownVolumeState {
+  title: string;
+  authors: string[];
+  isbn: string | null;
+  coverUrl: string | null;
+  externalRating: number | null;
+  externalRatingsCount: number | null;
+  seriesName: string;
+  seriesVolume: number | null;
+}
+
+interface AddBookLocationState {
+  prefillKnownVolume?: PrefillKnownVolumeState;
+}
 
 function resolveInitialOwnership(param: string | null): OwnershipStatus {
   if (param && (OWNERSHIP_STATUSES as readonly string[]).includes(param)) {
@@ -94,6 +116,8 @@ const INITIAL_CONFIRM_SESSION: ConfirmSessionState = {
 
 export function AddBookPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = location.state as AddBookLocationState | null;
   const [searchParams] = useSearchParams();
   const initialOwnership = resolveInitialOwnership(searchParams.get('posse'));
   const initialQueryParam = searchParams.get('q')?.trim() ?? '';
@@ -109,7 +133,22 @@ export function AddBookPage() {
 
   const [libraryBooks, setLibraryBooks] = useState<Book[]>([]);
   const [shelves, setShelves] = useState<Shelf[]>([]);
+  const [seriesList, setSeriesList] = useState<Series[]>([]);
   const [selectedShelfIds, setSelectedShelfIds] = useState<string[]>([]);
+  const [prefilledExternalRating, setPrefilledExternalRating] = useState<{
+    rating: number | null;
+    count: number | null;
+  }>({ rating: null, count: null });
+
+  const [seriesDetecting, setSeriesDetecting] = useState(false);
+  const [seriesSuggested, setSeriesSuggested] = useState(false);
+  const [detectedSeriesInfo, setDetectedSeriesInfo] = useState<{
+    seriesName: string;
+    knownVolumes: DetectedKnownVolume[];
+  } | null>(null);
+  const seriesManuallyEditedRef = useRef(false);
+  const detectAbortRef = useRef<AbortController | null>(null);
+  const consumedPrefillRef = useRef(false);
 
   const [confirmSession, setConfirmSession] = useState<ConfirmSessionState>(
     INITIAL_CONFIRM_SESSION,
@@ -143,19 +182,122 @@ export function AddBookPage() {
     };
   }, [pendingCover]);
 
-  function startConfirmSession(
-    next: Omit<ConfirmSessionState, 'sessionKey'>,
-    nextForm: BookFormState,
-  ) {
-    setConfirmSession((prev) => ({
-      ...next,
-      sessionKey: prev.sessionKey + 1,
-    }));
-    setScanFallback(null);
-    setForm(nextForm);
-    setFeedback(null);
-    setMode('confirm');
-  }
+  const cancelBackgroundSeriesDetection = useCallback(() => {
+    detectAbortRef.current?.abort();
+    detectAbortRef.current = null;
+    setSeriesDetecting(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      detectAbortRef.current?.abort();
+    };
+  }, []);
+
+  const triggerBackgroundSeriesDetection = useCallback(
+    (input: { title: string; authors: string[]; language: string | null }) => {
+      const title = input.title.trim();
+      const authors = input.authors.map((a) => a.trim()).filter(Boolean);
+      if (!title || authors.length === 0) return;
+
+      cancelBackgroundSeriesDetection();
+      const controller = new AbortController();
+      detectAbortRef.current = controller;
+      setSeriesDetecting(true);
+
+      void detectSeries({ title, authors, language: input.language }, controller.signal).then(
+        (response) => {
+          if (controller.signal.aborted) return;
+          setSeriesDetecting(false);
+          if (!response.ok || !response.data.found || !response.data.seriesName) {
+            return;
+          }
+          if (seriesManuallyEditedRef.current) {
+            return;
+          }
+          const detectedName = response.data.seriesName;
+          const detectedVol =
+            response.data.volumeNumber !== null
+              ? formatSeriesVolume(response.data.volumeNumber)
+              : '';
+          setForm((prev) => ({
+            ...prev,
+            seriesName: prev.seriesName.trim() ? prev.seriesName : detectedName,
+            seriesVolume: prev.seriesVolume.trim() ? prev.seriesVolume : detectedVol,
+          }));
+          setSeriesSuggested(true);
+          setDetectedSeriesInfo({
+            seriesName: detectedName,
+            knownVolumes: response.data.knownVolumes,
+          });
+        },
+      );
+    },
+    [cancelBackgroundSeriesDetection],
+  );
+
+  const startConfirmSession = useCallback(
+    (
+      next: Omit<ConfirmSessionState, 'sessionKey'>,
+      nextForm: BookFormState,
+      options: { detectInBackground?: boolean } = {},
+    ) => {
+      cancelBackgroundSeriesDetection();
+      seriesManuallyEditedRef.current = false;
+      setSeriesSuggested(false);
+      setDetectedSeriesInfo(null);
+      setPrefilledExternalRating({ rating: null, count: null });
+      setConfirmSession((prev) => ({
+        ...next,
+        sessionKey: prev.sessionKey + 1,
+      }));
+      setScanFallback(null);
+      setForm(nextForm);
+      setFeedback(null);
+      setMode('confirm');
+
+      if (options.detectInBackground && !nextForm.seriesName.trim()) {
+        triggerBackgroundSeriesDetection({
+          title: nextForm.title,
+          authors: nextForm.authors,
+          language: nextForm.language.trim() || null,
+        });
+      }
+    },
+    [cancelBackgroundSeriesDetection, triggerBackgroundSeriesDetection],
+  );
+
+  useEffect(() => {
+    const prefill = locationState?.prefillKnownVolume;
+    if (!prefill || consumedPrefillRef.current) return;
+    consumedPrefillRef.current = true;
+
+    const nextForm = createEmptyBookFormState(initialOwnership);
+    nextForm.title = prefill.title;
+    nextForm.authors = prefill.authors.length > 0 ? [...prefill.authors] : [''];
+    nextForm.isbn = prefill.isbn ?? '';
+    nextForm.seriesName = prefill.seriesName;
+    nextForm.seriesVolume =
+      prefill.seriesVolume !== null ? formatSeriesVolume(prefill.seriesVolume) : '';
+
+    startConfirmSession(
+      {
+        selectedExternal: null,
+        pendingCover: prefill.coverUrl
+          ? { kind: 'external', url: prefill.coverUrl }
+          : { kind: 'typographic' },
+        manualPrefilledIsbn: false,
+        fromScanner: false,
+        scannedDuplicate: null,
+      },
+      nextForm,
+      { detectInBackground: false },
+    );
+    setPrefilledExternalRating({
+      rating: prefill.externalRating,
+      count: prefill.externalRatingsCount,
+    });
+  }, [initialOwnership, locationState, startConfirmSession]);
 
   useEffect(() => {
     let active = true;
@@ -164,6 +306,7 @@ export function AddBookPage() {
       if (!active || !result.ok) return;
       setLibraryBooks(result.data.books);
       setShelves(result.data.shelves);
+      setSeriesList(result.data.series);
     }
     void loadLibraryContext();
     return () => {
@@ -305,6 +448,7 @@ export function AddBookPage() {
             scannedDuplicate: existing,
           },
           nextForm,
+          { detectInBackground: true },
         );
         return;
       }
@@ -338,10 +482,12 @@ export function AddBookPage() {
         scannedDuplicate: null,
       },
       externalBookToFormState(candidate, initialOwnership),
+      { detectInBackground: true },
     );
   }
 
   function handleBackToSearch() {
+    cancelBackgroundSeriesDetection();
     setFeedback(null);
     setConfirmSession((prev) => ({
       ...prev,
@@ -381,14 +527,24 @@ export function AddBookPage() {
     const coverUrl = pendingCover.kind === 'external' ? pendingCover.url : null;
     const coverSource: CoverSource = coverUrl ? 'external' : 'typographic';
 
+    const matchingKnownVolumes =
+      parsed.data.seriesName &&
+      detectedSeriesInfo &&
+      normalizeSeriesName(parsed.data.seriesName) ===
+        normalizeSeriesName(detectedSeriesInfo.seriesName)
+        ? detectedSeriesInfo.knownVolumes
+        : undefined;
+
     setSavingAction(options.scanNext ? 'save_and_scan' : 'save');
     const result = await createBook({
       ...parsed.data,
       shelfIds: selectedShelfIds,
+      seriesKnownVolumes: matchingKnownVolumes,
       coverUrl,
       coverSource,
-      externalRating: selectedExternal?.externalRating ?? null,
-      externalRatingsCount: selectedExternal?.externalRatingsCount ?? null,
+      externalRating: selectedExternal?.externalRating ?? prefilledExternalRating.rating,
+      externalRatingsCount:
+        selectedExternal?.externalRatingsCount ?? prefilledExternalRating.count,
     });
 
     if (!result.ok) {
@@ -816,6 +972,13 @@ export function AddBookPage() {
             collapsibleDetails={true}
             defaultDetailsOpen={manualPrefilledIsbn}
             idPrefix="add-book"
+            seriesSuggestions={seriesList.map((item) => item.name)}
+            seriesSuggested={seriesSuggested}
+            seriesDetecting={seriesDetecting}
+            onSeriesManualEdit={() => {
+              seriesManuallyEditedRef.current = true;
+              setSeriesSuggested(false);
+            }}
           />
 
           <fieldset className="space-y-2.5 pt-2 border-t border-[var(--border)]">

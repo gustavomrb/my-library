@@ -3,6 +3,7 @@ import { createApp } from '../../src/server/app.js';
 import { seedUser } from '../../src/server/cli/seed-user.js';
 import { InMemoryCoverStorage } from '../../src/server/covers/memory-storage.js';
 import { createTestDatabase, type TestDatabaseHandle } from '../api/helpers/test-db.js';
+import { createE2eFakeLlmProvider } from './fake-llm-provider.js';
 import { createE2eFakeMetadataClient } from './fake-metadata-client.js';
 
 export const E2E_USER = {
@@ -46,6 +47,7 @@ async function resetState() {
     env,
     bookMetadataClient: createE2eFakeMetadataClient(),
     coverStorage,
+    llmProvider: createE2eFakeLlmProvider(),
   });
 }
 

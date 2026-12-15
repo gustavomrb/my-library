@@ -667,6 +667,8 @@ describe('API de busca externa de metadados e enriquecimento', () => {
         synopsis: null,
         formats: [],
         genres: [],
+        seriesId: null,
+        seriesVolume: null,
         coverUrl: null,
         coverSource: 'typographic',
         externalRating: null,

@@ -27,7 +27,25 @@ import { bookCoversQuerySchema, type BookCoversResponse } from '../../shared/cov
 import type { AppVariables } from '../app.js';
 import { deleteUploadedCoverBlob, type CoverStorage } from '../covers/types.js';
 import type { AppDatabase } from '../db/client.js';
-import { bookShelves, books, notes, shelves, type BookRow } from '../db/schema/index.js';
+import {
+  bookShelves,
+  books,
+  notes,
+  series,
+  seriesKnownVolumes,
+  shelves,
+  type BookRow,
+} from '../db/schema/index.js';
+import {
+  cleanupOrphanSeries,
+  findOrCreateSeriesByName,
+  formatNumericVolume,
+  serializeSeries,
+  serializeSeriesKnownVolume,
+  upsertKnownVolumesForSeries,
+  verifySeriesExists,
+} from '../llm/series-service.js';
+import { compareSeriesVolumes } from '../../shared/series.js';
 import {
   MetadataProvidersUnavailableError,
   lookupBookMetadataByIsbn,
@@ -57,6 +75,8 @@ export function serializeBook(row: BookRow): Book {
     synopsis: row.synopsis,
     formats: row.formats,
     genres: row.genres,
+    seriesId: row.seriesId,
+    seriesVolume: row.seriesVolume !== null ? Number(row.seriesVolume) : null,
     coverUrl: row.coverUrl,
     coverSource: row.coverSource,
     externalRating: row.externalRating !== null ? Number(row.externalRating) : null,
@@ -176,17 +196,24 @@ export function createBootstrapRoutes(db: AppDatabase) {
   const routes = new Hono<{ Variables: AppVariables }>();
 
   routes.get('/', async (c) => {
-    const [bookRows, noteRows, shelfRows, bookShelfRows] = await Promise.all([
-      db.select().from(books).orderBy(desc(books.createdAt)),
-      db.select().from(notes).orderBy(desc(notes.createdAt), desc(notes.id)),
-      db.select().from(shelves).orderBy(asc(shelves.normalizedName)),
-      db.select().from(bookShelves).orderBy(desc(bookShelves.addedAt)),
-    ]);
+    const [bookRows, noteRows, shelfRows, bookShelfRows, seriesRows, knownVolumeRows] =
+      await Promise.all([
+        db.select().from(books).orderBy(desc(books.createdAt)),
+        db.select().from(notes).orderBy(desc(notes.createdAt), desc(notes.id)),
+        db.select().from(shelves).orderBy(asc(shelves.normalizedName)),
+        db.select().from(bookShelves).orderBy(desc(bookShelves.addedAt)),
+        db.select().from(series).orderBy(asc(series.normalizedName)),
+        db.select().from(seriesKnownVolumes).orderBy(asc(seriesKnownVolumes.title)),
+      ]);
     const payload: BootstrapResponse = {
       books: bookRows.map(serializeBook),
       notes: noteRows.map(serializeNote),
       shelves: shelfRows.map(serializeShelf),
       bookShelves: bookShelfRows.map(serializeBookShelf),
+      series: seriesRows.map(serializeSeries),
+      seriesKnownVolumes: knownVolumeRows
+        .map(serializeSeriesKnownVolume)
+        .sort(compareSeriesVolumes),
       syncedAt: new Date().toISOString(),
     };
     return c.json(payload);
@@ -350,6 +377,20 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
         }
       }
 
+      let resolvedSeriesId: string | null = null;
+      if (data.seriesName !== undefined && data.seriesName !== null) {
+        const linkedSeries = await findOrCreateSeriesByName(tx, data.seriesName, now);
+        resolvedSeriesId = linkedSeries.id;
+      } else if (data.seriesId !== undefined && data.seriesId !== null) {
+        const exists = await verifySeriesExists(tx, data.seriesId);
+        if (!exists) {
+          return { kind: 'invalid_series' as const };
+        }
+        resolvedSeriesId = data.seriesId;
+      }
+      const resolvedSeriesVolume =
+        resolvedSeriesId !== null ? formatNumericVolume(data.seriesVolume) : null;
+
       const inserted = await tx
         .insert(books)
         .values({
@@ -360,6 +401,8 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
           readingStatus: data.readingStatus,
           formats: data.formats,
           genres: data.genres,
+          seriesId: resolvedSeriesId,
+          seriesVolume: resolvedSeriesVolume,
           isbn: data.isbn ?? null,
           language: data.language ?? null,
           publisher: data.publisher ?? null,
@@ -393,6 +436,9 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
         if (data.shelfIds && data.shelfIds.length > 0) {
           await syncBookShelvesForBook(tx, createdRow.id, data.shelfIds, now);
         }
+        if (resolvedSeriesId && data.seriesKnownVolumes && data.seriesKnownVolumes.length > 0) {
+          await upsertKnownVolumesForSeries(tx, resolvedSeriesId, data.seriesKnownVolumes, now);
+        }
         return { kind: 'created' as const, book: createdRow };
       }
 
@@ -408,6 +454,9 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
         { error: 'Uma ou mais Prateleiras informadas não foram encontradas.' },
         400,
       );
+    }
+    if (outcome.kind === 'invalid_series') {
+      return c.json({ error: 'A Série informada não foi encontrada.' }, 400);
     }
     if (outcome.kind === 'failed') {
       return c.json({ error: 'Não foi possível salvar o Livro.' }, 500);
@@ -582,6 +631,43 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
         }
       }
 
+      let nextSeriesId = existing.seriesId;
+      let seriesLinkChanged = false;
+      if (data.seriesName !== undefined) {
+        seriesLinkChanged = true;
+        if (data.seriesName === null) {
+          nextSeriesId = null;
+        } else {
+          const linkedSeries = await findOrCreateSeriesByName(
+            tx,
+            data.seriesName,
+            incomingUpdatedAt,
+          );
+          nextSeriesId = linkedSeries.id;
+        }
+      } else if (data.seriesId !== undefined) {
+        seriesLinkChanged = true;
+        if (data.seriesId === null) {
+          nextSeriesId = null;
+        } else {
+          const exists = await verifySeriesExists(tx, data.seriesId);
+          if (!exists) {
+            return { kind: 'invalid_series' as const };
+          }
+          nextSeriesId = data.seriesId;
+        }
+      }
+
+      if (seriesLinkChanged) {
+        updates.seriesId = nextSeriesId;
+        if (nextSeriesId === null) {
+          updates.seriesVolume = null;
+        }
+      }
+      if (data.seriesVolume !== undefined && nextSeriesId !== null) {
+        updates.seriesVolume = formatNumericVolume(data.seriesVolume);
+      }
+
       const updatedRows = await tx
         .update(books)
         .set(updates)
@@ -597,6 +683,19 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
         await syncBookShelvesForBook(tx, idParam.id, data.shelfIds, incomingUpdatedAt);
       }
 
+      if (nextSeriesId && data.seriesKnownVolumes && data.seriesKnownVolumes.length > 0) {
+        await upsertKnownVolumesForSeries(
+          tx,
+          nextSeriesId,
+          data.seriesKnownVolumes,
+          incomingUpdatedAt,
+        );
+      }
+
+      if (existing.seriesId && existing.seriesId !== nextSeriesId) {
+        await cleanupOrphanSeries(tx, existing.seriesId);
+      }
+
       return { kind: 'ok' as const, book: updated };
     });
 
@@ -605,6 +704,9 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
         { error: 'Uma ou mais Prateleiras informadas não foram encontradas.' },
         400,
       );
+    }
+    if (patchOutcome.kind === 'invalid_series') {
+      return c.json({ error: 'A Série informada não foi encontrada.' }, 400);
     }
     if (patchOutcome.kind === 'not_found') {
       return c.json({ error: 'Livro não encontrado.' }, 404);
@@ -622,16 +724,27 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
     const idParam = parseBookIdParam(c);
     if (!idParam.ok) return idParam.response;
 
-    const deleted = await db
-      .delete(books)
-      .where(eq(books.id, idParam.id))
-      .returning({
-        id: books.id,
-        coverUrl: books.coverUrl,
-        coverSource: books.coverSource,
-      });
+    const removed = await db.transaction(async (tx) => {
+      const deleted = await tx
+        .delete(books)
+        .where(eq(books.id, idParam.id))
+        .returning({
+          id: books.id,
+          coverUrl: books.coverUrl,
+          coverSource: books.coverSource,
+          seriesId: books.seriesId,
+        });
 
-    const removed = deleted[0];
+      const row = deleted[0];
+      if (!row) return null;
+
+      if (row.seriesId) {
+        await cleanupOrphanSeries(tx, row.seriesId);
+      }
+
+      return row;
+    });
+
     if (!removed) {
       return c.json({ error: 'Livro não encontrado.' }, 404);
     }

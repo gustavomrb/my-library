@@ -8,6 +8,7 @@ import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { LoginPage } from './pages/LoginPage';
 import { RecommendationsPage } from './pages/RecommendationsPage';
+import { SeriesDetailPage } from './pages/SeriesDetailPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ShelfDetailPage } from './pages/ShelfDetailPage';
 
@@ -45,6 +46,7 @@ export function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/biblioteca" element={<LibraryPage />} />
             <Route path="/biblioteca/prateleiras/:id" element={<ShelfDetailPage />} />
+            <Route path="/biblioteca/series/:id" element={<SeriesDetailPage />} />
             <Route path="/livros/:id" element={<BookDetailPage />} />
             <Route path="/recomendacoes" element={<RecommendationsPage />} />
             <Route path="/adicionar" element={<AddBookPage />} />

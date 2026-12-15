@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Plus, Sparkles, X } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import {
   BASE_GENRES,
@@ -14,6 +14,7 @@ import {
   type ReadingStatus,
 } from '@shared/books';
 import type { ExternalBookMetadata } from '@shared/metadata';
+import { formatSeriesVolume, parseSeriesVolumeInput } from '@shared/series';
 import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 
 export interface BookFormState {
@@ -23,6 +24,8 @@ export interface BookFormState {
   readingStatus: ReadingStatus;
   formats: BookFormat[];
   genres: string[];
+  seriesName: string;
+  seriesVolume: string;
   isbn: string;
   language: string;
   publisher: string;
@@ -41,6 +44,8 @@ export function createEmptyBookFormState(
     readingStatus: 'nao_iniciado',
     formats: [],
     genres: [],
+    seriesName: '',
+    seriesVolume: '',
     isbn: '',
     language: '',
     publisher: '',
@@ -50,7 +55,7 @@ export function createEmptyBookFormState(
   };
 }
 
-export function bookToFormState(book: Book): BookFormState {
+export function bookToFormState(book: Book, seriesName = ''): BookFormState {
   return {
     title: book.title,
     authors: book.authors.length > 0 ? [...book.authors] : [''],
@@ -58,6 +63,8 @@ export function bookToFormState(book: Book): BookFormState {
     readingStatus: book.readingStatus,
     formats: [...book.formats],
     genres: [...book.genres],
+    seriesName,
+    seriesVolume: book.seriesVolume !== null ? formatSeriesVolume(book.seriesVolume) : '',
     isbn: book.isbn ?? '',
     language: book.language ?? '',
     publisher: book.publisher ?? '',
@@ -78,6 +85,8 @@ export function externalBookToFormState(
     readingStatus: 'nao_iniciado',
     formats: [],
     genres: [...candidate.genres],
+    seriesName: '',
+    seriesVolume: '',
     isbn: candidate.isbn ?? '',
     language: candidate.language ?? '',
     publisher: candidate.publisher ?? '',
@@ -94,6 +103,8 @@ export interface ParsedBookFormPayload {
   readingStatus: ReadingStatus;
   formats: BookFormat[];
   genres: string[];
+  seriesName: string | null;
+  seriesVolume: number | null;
   isbn: string | null;
   language: string | null;
   publisher: string | null;
@@ -133,6 +144,16 @@ export function parseBookFormState(
     totalPages = parsedPages;
   }
 
+  const seriesName = state.seriesName.trim() || null;
+  let seriesVolume: number | null = null;
+  if (seriesName && state.seriesVolume.trim()) {
+    const parsedVolume = parseSeriesVolumeInput(state.seriesVolume);
+    if (!parsedVolume.ok) {
+      return { ok: false, message: parsedVolume.message };
+    }
+    seriesVolume = parsedVolume.value;
+  }
+
   return {
     ok: true,
     data: {
@@ -142,6 +163,8 @@ export function parseBookFormState(
       readingStatus: state.readingStatus,
       formats: state.formats,
       genres: state.genres,
+      seriesName,
+      seriesVolume,
       isbn: state.isbn.trim() || null,
       language: state.language.trim() || null,
       publisher: state.publisher.trim() || null,
@@ -163,6 +186,10 @@ interface BookMetadataFieldsProps {
   defaultDetailsOpen?: boolean;
   showStatusControls?: boolean;
   idPrefix?: string;
+  seriesSuggestions?: string[];
+  seriesSuggested?: boolean;
+  seriesDetecting?: boolean;
+  onSeriesManualEdit?: () => void;
 }
 
 export function BookMetadataFields({
@@ -172,6 +199,10 @@ export function BookMetadataFields({
   defaultDetailsOpen,
   showStatusControls = true,
   idPrefix = 'book',
+  seriesSuggestions = [],
+  seriesSuggested = false,
+  seriesDetecting = false,
+  onSeriesManualEdit,
 }: BookMetadataFieldsProps) {
   const [detailsOpen, setDetailsOpen] = useState(
     defaultDetailsOpen !== undefined ? defaultDetailsOpen : !collapsibleDetails,
@@ -458,6 +489,79 @@ export function BookMetadataFields({
           </button>
         </div>
       </fieldset>
+
+      {/* Série (opcional) */}
+      <div className="pt-2 border-t border-[var(--border)] space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-[13px] font-semibold text-[var(--ink-2)]">
+              Série (opcional)
+            </span>
+            {seriesSuggested && value.seriesName.trim().length > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
+                <Sparkles className="w-3 h-3" />
+                <span>Sugerido</span>
+              </span>
+            )}
+          </div>
+          {seriesDetecting && (
+            <span className="text-[12px] text-[var(--muted)]">
+              Identificando Série em segundo plano...
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px] gap-3">
+          <div>
+            <label
+              htmlFor={`${idPrefix}-series-name`}
+              className="block text-[12px] font-medium text-[var(--muted)] mb-1"
+            >
+              Nome da Série
+            </label>
+            <input
+              id={`${idPrefix}-series-name`}
+              type="text"
+              list={seriesSuggestions.length > 0 ? `${idPrefix}-series-datalist` : undefined}
+              value={value.seriesName}
+              onChange={(e) => {
+                onSeriesManualEdit?.();
+                onChange({ ...value, seriesName: e.target.value });
+              }}
+              placeholder="Ex.: Crônicas de Duna"
+              className="soft-input"
+            />
+            {seriesSuggestions.length > 0 && (
+              <datalist id={`${idPrefix}-series-datalist`}>
+                {seriesSuggestions.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor={`${idPrefix}-series-volume`}
+              className="block text-[12px] font-medium text-[var(--muted)] mb-1"
+            >
+              Volume
+            </label>
+            <input
+              id={`${idPrefix}-series-volume`}
+              type="text"
+              inputMode="decimal"
+              value={value.seriesVolume}
+              onChange={(e) => {
+                onSeriesManualEdit?.();
+                onChange({ ...value, seriesVolume: e.target.value });
+              }}
+              placeholder="Ex.: 1 ou 1,5"
+              className="soft-input"
+            />
+          </div>
+        </div>
+      </div>
 
       {/* Mais detalhes (expansível no cadastro, aberto em Detalhes) */}
       <div className="pt-2 border-t border-[var(--border)]">

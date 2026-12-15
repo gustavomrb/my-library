@@ -4,6 +4,7 @@ export interface ServerEnv extends AuthEnv {
   databaseUrl: string;
   googleBooksApiKey?: string;
   blobReadWriteToken?: string;
+  geminiApiKey?: string;
 }
 
 export function readServerEnv(source: Record<string, string | undefined> = process.env): ServerEnv {
@@ -13,6 +14,7 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
   const authUrl = source.BETTER_AUTH_URL?.trim() || 'http://localhost:5173';
   const googleBooksApiKey = source.GOOGLE_BOOKS_API_KEY?.trim() || undefined;
   const blobReadWriteToken = source.BLOB_READ_WRITE_TOKEN?.trim() || undefined;
+  const geminiApiKey = source.GEMINI_API_KEY?.trim() || undefined;
 
   if (!databaseUrl) {
     throw new Error('Variável de ambiente DATABASE_URL não definida.');
@@ -37,5 +39,6 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
     trustedOrigins: [...trustedOrigins],
     googleBooksApiKey,
     blobReadWriteToken,
+    geminiApiKey,
   };
 }
