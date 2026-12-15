@@ -6,7 +6,18 @@ import {
   Headphones,
   Tablet,
 } from 'lucide-react';
-import type { BookFormat, OwnershipStatus } from '@shared/books';
+import type { Book, BookFormat, OwnershipStatus } from '@shared/books';
+import { hasBookEvaluation } from '@shared/library-query';
+
+export function shouldShowExternalRating(
+  book: Pick<Book, 'ratingHalfStars' | 'impressionText' | 'readingStatus' | 'externalRating'>,
+): boolean {
+  return (
+    !hasBookEvaluation(book) &&
+    book.readingStatus !== 'lendo' &&
+    book.externalRating !== null
+  );
+}
 
 export const OWNERSHIP_PILL_STYLE: Record<OwnershipStatus, string> = {
   no_acervo: 'bg-[var(--acervo-bg)] text-[var(--acervo-fg)] border-[var(--acervo-fg)]/25',

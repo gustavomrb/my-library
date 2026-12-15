@@ -176,6 +176,7 @@ test('Busca sem acento/ISBN, 7 filtros combinados OU/E, 5 ordenações, selos be
     formats: ['fisico', 'audiobook'],
     genres: ['Clássico'],
     impressionText: 'Leitura rica em ironia.',
+    externalRating: 4.8, // não deve aparecer na capa porque há Avaliação textual da leitora
     isFavorite: false,
     shelfIds: [shelfBrasileiros.id, shelfFiccao.id],
   });
@@ -204,6 +205,10 @@ test('Busca sem acento/ISBN, 7 filtros combinados OU/E, 5 ordenações, selos be
   await expect(horaItem.locator('[data-badge="external-rating"]')).toContainText('4,6');
   await expect(horaItem.locator('[data-badge="user-rating"]')).toHaveCount(0);
   await expect(horaItem.locator('[data-badge="reading-progress"]')).toHaveCount(0);
+
+  // Livro com Avaliação textual (sem estrelas) e externalRating não exibe média externa
+  const memoriasItem = libraryList.locator('li', { hasText: 'Memórias Póstumas' });
+  await expect(memoriasItem.locator('[data-badge="external-rating"]')).toHaveCount(0);
 
   // 2. Alternância para Lista compacta: ícone semântico de Situação de posse + ícones puros de Formatos
   await page.getByRole('button', { name: 'Lista compacta' }).click();
@@ -290,7 +295,19 @@ test('Busca sem acento/ISBN, 7 filtros combinados OU/E, 5 ordenações, selos be
   }
   await expect(libraryList.locator('li')).toHaveCount(5);
 
-  // Testa Formato + Prateleira + Gênero + Avaliação (Sem avaliação)
+  // Testa Avaliação: Com avaliação (3: Coração, O Hobbit, Memórias) vs Sem avaliação (2: Duna, A Hora da Estrela)
+  await toggleFilterOption(page, isMobile, 'Avaliação', 'Com avaliação');
+  await closeFiltersOverlayIfMobile(page, isMobile);
+  await expect(libraryList.locator('li')).toHaveCount(3);
+  await toggleFilterOption(page, isMobile, 'Avaliação', 'Com avaliação');
+  await toggleFilterOption(page, isMobile, 'Avaliação', 'Sem avaliação');
+  await closeFiltersOverlayIfMobile(page, isMobile);
+  await expect(libraryList.locator('li')).toHaveCount(2);
+  await toggleFilterOption(page, isMobile, 'Avaliação', 'Sem avaliação');
+  await closeFiltersOverlayIfMobile(page, isMobile);
+  await expect(libraryList.locator('li')).toHaveCount(5);
+
+  // Testa Formato + Prateleira + Gênero
   await toggleFilterOption(page, isMobile, 'Formato', 'Audiobook');
   await toggleFilterOption(page, isMobile, 'Prateleira', 'Ficção Especulativa');
   await closeFiltersOverlayIfMobile(page, isMobile);
@@ -405,6 +422,15 @@ test('Busca sem acento/ISBN, 7 filtros combinados OU/E, 5 ordenações, selos be
   await expect(shelfList.locator('li')).toHaveCount(3);
 
   const shelfSort = page.getByLabel('Ordenar Livros');
+  await expect(shelfSort).toHaveValue('recent_added');
+  expect((await getVisibleBookTitles(page, 'Livros da Prateleira'))[0]).toBe('Memórias Póstumas');
+
+  await shelfSort.selectOption('recent_read');
+  expect((await getVisibleBookTitles(page, 'Livros da Prateleira'))[0]).toBe('Coração de Vidro');
+
+  await shelfSort.selectOption('highest_rated');
+  expect((await getVisibleBookTitles(page, 'Livros da Prateleira'))[0]).toBe('Coração de Vidro');
+
   await shelfSort.selectOption('title_asc');
   expect(await getVisibleBookTitles(page, 'Livros da Prateleira')).toEqual([
     'A Hora da Estrela',

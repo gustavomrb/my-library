@@ -55,16 +55,6 @@ export interface LibraryFilters {
   ratingFilters: RatingFilterOption[];
 }
 
-export const EMPTY_LIBRARY_FILTERS: LibraryFilters = {
-  ownershipStatuses: [],
-  readingStatuses: [],
-  genres: [],
-  formats: [],
-  shelfIds: [],
-  favoritesOnly: false,
-  ratingFilters: [],
-};
-
 export interface LibraryQueryState {
   section: LibrarySection;
   query: string;
@@ -238,6 +228,11 @@ function compareIsoDesc(a: string, b: string): number {
   return b.localeCompare(a);
 }
 
+function compareCreatedDescThenTitle(a: Book, b: Book): number {
+  const byCreated = compareIsoDesc(a.createdAt, b.createdAt);
+  return byCreated !== 0 ? byCreated : compareTextPtBr(a.title, b.title);
+}
+
 function recentReadPriority(book: Book): number {
   if (book.finishedAt !== null) return 0;
   if (book.readingStatus === 'lido') return 1;
@@ -249,10 +244,8 @@ export function sortLibraryBooks(books: Book[], sort: LibrarySortKey): Book[] {
 
   copy.sort((a, b) => {
     switch (sort) {
-      case 'recent_added': {
-        const byCreated = compareIsoDesc(a.createdAt, b.createdAt);
-        return byCreated !== 0 ? byCreated : compareTextPtBr(a.title, b.title);
-      }
+      case 'recent_added':
+        return compareCreatedDescThenTitle(a, b);
 
       case 'recent_read': {
         const groupDiff = recentReadPriority(a) - recentReadPriority(b);
@@ -265,8 +258,7 @@ export function sortLibraryBooks(books: Book[], sort: LibrarySortKey): Book[] {
         if (a.readingStatus === 'lido' && b.readingStatus === 'lido') {
           return compareIsoDesc(a.updatedAt, b.updatedAt);
         }
-        const byCreated = compareIsoDesc(a.createdAt, b.createdAt);
-        return byCreated !== 0 ? byCreated : compareTextPtBr(a.title, b.title);
+        return compareCreatedDescThenTitle(a, b);
       }
 
       case 'highest_rated': {
@@ -279,8 +271,7 @@ export function sortLibraryBooks(books: Book[], sort: LibrarySortKey): Book[] {
           if (a.isFavorite !== b.isFavorite) return a.isFavorite ? -1 : 1;
           return compareTextPtBr(a.title, b.title);
         }
-        const byCreated = compareIsoDesc(a.createdAt, b.createdAt);
-        return byCreated !== 0 ? byCreated : compareTextPtBr(a.title, b.title);
+        return compareCreatedDescThenTitle(a, b);
       }
 
       case 'title_asc':

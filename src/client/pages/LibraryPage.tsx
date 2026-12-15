@@ -8,9 +8,9 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import type { Book, BookFormat, OwnershipStatus, ReadingStatus } from '@shared/books';
+import type { Book, OwnershipStatus } from '@shared/books';
 import {
   buildLibrarySearchParams,
   collectLibraryGenres,
@@ -24,22 +24,23 @@ import {
   type LibrarySection,
   type LibrarySortKey,
   type LibraryViewMode,
-  type RatingFilterOption,
 } from '@shared/library-query';
 import type { BookShelf, Shelf } from '@shared/shelves';
 import { BookCompactList } from '../components/BookCompactList';
 import { BookGrid } from '../components/BookGrid';
-import { DesktopFilterBar, MobileFiltersSheet } from '../components/LibraryFiltersPanel';
+import {
+  DesktopFilterBar,
+  MobileFiltersSheet,
+  type ArrayFilterField,
+  type ArrayFilterValue,
+} from '../components/LibraryFiltersPanel';
 import { LibraryViewControls } from '../components/LibraryViewControls';
 import { ShelfNameModal } from '../components/ShelfModals';
 import { ShelvesSection } from '../components/ShelvesSection';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
 import { fetchBootstrap } from '../lib/books-api';
-import {
-  clearReturnContext,
-  peekReturnContext,
-  saveReturnContext,
-} from '../lib/library-context';
+import { peekReturnContext } from '../lib/library-context';
 import { formatBookCount, insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
 
@@ -134,7 +135,8 @@ export function LibraryPage() {
   const [creatingShelf, setCreatingShelf] = useState(false);
   const [createShelfError, setCreateShelfError] = useState<string | null>(null);
 
-  const restoredScrollRef = useRef(false);
+  const { returnTo: currentReturnTo, onBookOpen: handleBookOpen } =
+    useReturnScrollRestoration(loading);
 
   // If returning to /biblioteca without query params while a saved return context exists, restore it.
   useEffect(() => {
@@ -165,21 +167,6 @@ export function LibraryPage() {
       active = false;
     };
   }, []);
-
-  // Restore scroll position once data has loaded and DOM has painted.
-  useEffect(() => {
-    if (loading || restoredScrollRef.current) return;
-    const saved = peekReturnContext(location.pathname);
-    if (!saved) return;
-
-    restoredScrollRef.current = true;
-    const targetY = saved.scrollY;
-    const frameId = window.requestAnimationFrame(() => {
-      window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
-      clearReturnContext();
-    });
-    return () => window.cancelAnimationFrame(frameId);
-  }, [loading, location.pathname]);
 
   const updateQueryState = useCallback(
     (updater: (prev: LibraryQueryState) => LibraryQueryState) => {
@@ -213,52 +200,12 @@ export function LibraryPage() {
     updateQueryState((prev) => ({ ...prev, viewMode: nextMode }));
   }
 
-  function handleToggleOwnership(value: OwnershipStatus) {
+  function handleToggleFilter<K extends ArrayFilterField>(field: K, value: ArrayFilterValue<K>) {
     updateQueryState((prev) => ({
       ...prev,
       filters: {
         ...prev.filters,
-        ownershipStatuses: toggleArrayItem(prev.filters.ownershipStatuses, value),
-      },
-    }));
-  }
-
-  function handleToggleReading(value: ReadingStatus) {
-    updateQueryState((prev) => ({
-      ...prev,
-      filters: {
-        ...prev.filters,
-        readingStatuses: toggleArrayItem(prev.filters.readingStatuses, value),
-      },
-    }));
-  }
-
-  function handleToggleGenre(value: string) {
-    updateQueryState((prev) => ({
-      ...prev,
-      filters: {
-        ...prev.filters,
-        genres: toggleArrayItem(prev.filters.genres, value),
-      },
-    }));
-  }
-
-  function handleToggleFormat(value: BookFormat) {
-    updateQueryState((prev) => ({
-      ...prev,
-      filters: {
-        ...prev.filters,
-        formats: toggleArrayItem(prev.filters.formats, value),
-      },
-    }));
-  }
-
-  function handleToggleShelf(shelfId: string) {
-    updateQueryState((prev) => ({
-      ...prev,
-      filters: {
-        ...prev.filters,
-        shelfIds: toggleArrayItem(prev.filters.shelfIds, shelfId),
+        [field]: toggleArrayItem(prev.filters[field] as ArrayFilterValue<K>[], value),
       },
     }));
   }
@@ -269,16 +216,6 @@ export function LibraryPage() {
       filters: {
         ...prev.filters,
         favoritesOnly: !prev.filters.favoritesOnly,
-      },
-    }));
-  }
-
-  function handleToggleRating(value: RatingFilterOption) {
-    updateQueryState((prev) => ({
-      ...prev,
-      filters: {
-        ...prev.filters,
-        ratingFilters: toggleArrayItem(prev.filters.ratingFilters, value),
       },
     }));
   }
@@ -296,10 +233,6 @@ export function LibraryPage() {
       query: '',
       filters: createEmptyLibraryFilters(),
     }));
-  }
-
-  function handleBookOpen() {
-    saveReturnContext(location.pathname, location.search, window.scrollY);
   }
 
   async function handleCreateShelf(name: string) {
@@ -395,7 +328,16 @@ export function LibraryPage() {
 
   const addBookLink = `/adicionar?posse=${currentSection.defaultOwnership}`;
   const addSearchedBookLink = `/adicionar?q=${encodeURIComponent(trimmedQuery)}&posse=${currentSection.defaultOwnership}`;
-  const currentReturnTo = `${location.pathname}${location.search}`;
+
+  const sharedFilterBarProps = {
+    filters,
+    showOwnershipFilter,
+    availableGenres,
+    shelves,
+    activeFilterCount,
+    onToggleFilter: handleToggleFilter,
+    onClearFilters: handleClearFiltersOnly,
+  };
 
   function openCreateShelfModal() {
     setCreateShelfError(null);
@@ -556,21 +498,7 @@ export function LibraryPage() {
             </div>
           </div>
 
-          <DesktopFilterBar
-            filters={filters}
-            showOwnershipFilter={showOwnershipFilter}
-            availableGenres={availableGenres}
-            shelves={shelves}
-            activeFilterCount={activeFilterCount}
-            onToggleOwnership={handleToggleOwnership}
-            onToggleReading={handleToggleReading}
-            onToggleGenre={handleToggleGenre}
-            onToggleFormat={handleToggleFormat}
-            onToggleShelf={handleToggleShelf}
-            onToggleFavorites={handleToggleFavorites}
-            onToggleRating={handleToggleRating}
-            onClearFilters={handleClearFiltersOnly}
-          />
+          <DesktopFilterBar {...sharedFilterBarProps} />
 
           {!loading && hasSearchOrFilters && visibleBooks.length > 0 && (
             <p className="text-[12.5px] text-[var(--muted)]">
@@ -700,19 +628,8 @@ export function LibraryPage() {
         open={mobileFiltersOpen}
         resultCount={visibleBooks.length}
         onClose={() => setMobileFiltersOpen(false)}
-        filters={filters}
-        showOwnershipFilter={showOwnershipFilter}
-        availableGenres={availableGenres}
-        shelves={shelves}
-        activeFilterCount={activeFilterCount}
-        onToggleOwnership={handleToggleOwnership}
-        onToggleReading={handleToggleReading}
-        onToggleGenre={handleToggleGenre}
-        onToggleFormat={handleToggleFormat}
-        onToggleShelf={handleToggleShelf}
         onToggleFavorites={handleToggleFavorites}
-        onToggleRating={handleToggleRating}
-        onClearFilters={handleClearFiltersOnly}
+        {...sharedFilterBarProps}
       />
 
       {createShelfOpen && (

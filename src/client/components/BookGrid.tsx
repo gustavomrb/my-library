@@ -2,6 +2,7 @@ import { Heart, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatHalfStars, type Book } from '@shared/books';
 import { formatExternalRating } from '@shared/metadata';
+import { shouldShowExternalRating } from '../lib/book-ui';
 import { BookCover } from './BookCover';
 
 interface BookGridProps {
@@ -20,8 +21,7 @@ export function BookGrid({ books, ariaLabel, returnTo, onBookOpen }: BookGridPro
     >
       {books.map((book) => {
         const showUserRating = book.ratingHalfStars !== null;
-        const showExternalRating =
-          !showUserRating && book.readingStatus !== 'lendo' && book.externalRating !== null;
+        const showExternalRating = shouldShowExternalRating(book);
         const showProgressBar = book.readingStatus === 'lendo';
 
         return (

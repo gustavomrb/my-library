@@ -8,7 +8,12 @@ import {
   type Book,
 } from '@shared/books';
 import { formatExternalRating } from '@shared/metadata';
-import { FORMAT_ICONS, OWNERSHIP_ICONS, OWNERSHIP_ICON_STYLE } from '../lib/book-ui';
+import {
+  FORMAT_ICONS,
+  OWNERSHIP_ICONS,
+  OWNERSHIP_ICON_STYLE,
+  shouldShowExternalRating,
+} from '../lib/book-ui';
 import { BookCover } from './BookCover';
 
 interface BookCompactListProps {
@@ -36,8 +41,7 @@ export function BookCompactList({
           const ownershipLabel = OWNERSHIP_STATUS_LABELS[book.ownershipStatus];
           const readingLabel = READING_STATUS_LABELS[book.readingStatus];
           const showUserRating = book.ratingHalfStars !== null;
-          const showExternalRating =
-            !showUserRating && book.readingStatus !== 'lendo' && book.externalRating !== null;
+          const showExternalRating = shouldShowExternalRating(book);
 
           return (
             <li key={book.id}>

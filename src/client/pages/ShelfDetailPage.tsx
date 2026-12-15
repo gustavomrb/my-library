@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Book } from '@shared/books';
 import {
   resolveLibrarySort,
@@ -28,19 +28,14 @@ import {
   ShelfNameModal,
 } from '../components/ShelfModals';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
 import { fetchBootstrap } from '../lib/books-api';
-import {
-  clearReturnContext,
-  peekReturnContext,
-  saveReturnContext,
-} from '../lib/library-context';
 import { formatBookCount, matchesBookSearch } from '../lib/shelf-ui';
 import { deleteShelf, setShelfBooks, updateShelf } from '../lib/shelves-api';
 
 export function ShelfDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const query = searchParams.get('q') ?? '';
@@ -64,7 +59,8 @@ export function ShelfDetailPage() {
   const [busy, setBusy] = useState(false);
 
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
-  const restoredScrollRef = useRef(false);
+  const { returnTo: currentReturnTo, onBookOpen: handleBookOpen } =
+    useReturnScrollRestoration(loading);
 
   function updateShelfParams(updates: {
     q?: string;
@@ -131,20 +127,6 @@ export function ShelfDetailPage() {
   }, [id]);
 
   useEffect(() => {
-    if (loading || restoredScrollRef.current) return;
-    const saved = peekReturnContext(location.pathname);
-    if (!saved) return;
-
-    restoredScrollRef.current = true;
-    const targetY = saved.scrollY;
-    const frameId = window.requestAnimationFrame(() => {
-      window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
-      clearReturnContext();
-    });
-    return () => window.cancelAnimationFrame(frameId);
-  }, [loading, location.pathname]);
-
-  useEffect(() => {
     if (!menuOpen) return;
     function handleOutsideClick(event: MouseEvent) {
       if (
@@ -174,10 +156,6 @@ export function ShelfDetailPage() {
     const filtered = shelfBooks.filter((book) => matchesBookSearch(book, query));
     return sortLibraryBooks(filtered, sort);
   }, [shelfBooks, query, sort]);
-
-  function handleBookOpen() {
-    saveReturnContext(location.pathname, location.search, window.scrollY);
-  }
 
   async function handleRename(nextName: string) {
     if (!shelf) return;
@@ -282,8 +260,6 @@ export function ShelfDetailPage() {
       </div>
     );
   }
-
-  const currentReturnTo = `${location.pathname}${location.search}`;
 
   return (
     <div className="space-y-6">

@@ -24,19 +24,23 @@ interface FilterOption<T extends string = string> {
   label: string;
 }
 
-interface LibraryFiltersSharedProps {
+export type ArrayFilterField =
+  | 'ownershipStatuses'
+  | 'readingStatuses'
+  | 'genres'
+  | 'formats'
+  | 'shelfIds'
+  | 'ratingFilters';
+
+export type ArrayFilterValue<K extends ArrayFilterField> = LibraryFilters[K][number];
+
+export interface LibraryFiltersBarProps {
   filters: LibraryFilters;
   showOwnershipFilter: boolean;
   availableGenres: string[];
   shelves: Shelf[];
   activeFilterCount: number;
-  onToggleOwnership: (value: OwnershipStatus) => void;
-  onToggleReading: (value: ReadingStatus) => void;
-  onToggleGenre: (value: string) => void;
-  onToggleFormat: (value: BookFormat) => void;
-  onToggleShelf: (shelfId: string) => void;
-  onToggleFavorites: () => void;
-  onToggleRating: (value: RatingFilterOption) => void;
+  onToggleFilter: <K extends ArrayFilterField>(field: K, value: ArrayFilterValue<K>) => void;
   onClearFilters: () => void;
 }
 
@@ -59,6 +63,13 @@ const RATING_OPTIONS: FilterOption<RatingFilterOption>[] = RATING_FILTER_OPTIONS
   value: option.key,
   label: option.label,
 }));
+
+function buildDynamicOptions(availableGenres: string[], shelves: Shelf[]) {
+  return {
+    genreOptions: availableGenres.map((genre) => ({ value: genre, label: genre })),
+    shelfOptions: shelves.map((shelf) => ({ value: shelf.id, label: shelf.name })),
+  };
+}
 
 interface DesktopFilterDropdownProps<T extends string> {
   label: string;
@@ -151,14 +162,9 @@ export function DesktopFilterBar({
   availableGenres,
   shelves,
   activeFilterCount,
-  onToggleOwnership,
-  onToggleReading,
-  onToggleGenre,
-  onToggleFormat,
-  onToggleShelf,
-  onToggleRating,
+  onToggleFilter,
   onClearFilters,
-}: LibraryFiltersSharedProps) {
+}: LibraryFiltersBarProps) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -191,15 +197,7 @@ export function DesktopFilterBar({
     }
   }, [showOwnershipFilter, openMenu]);
 
-  const genreOptions: FilterOption[] = availableGenres.map((genre) => ({
-    value: genre,
-    label: genre,
-  }));
-
-  const shelfOptions: FilterOption[] = shelves.map((shelf) => ({
-    value: shelf.id,
-    label: shelf.name,
-  }));
+  const { genreOptions, shelfOptions } = buildDynamicOptions(availableGenres, shelves);
 
   return (
     <div
@@ -213,7 +211,7 @@ export function DesktopFilterBar({
           label="Situação de posse"
           options={OWNERSHIP_OPTIONS}
           selected={filters.ownershipStatuses}
-          onToggle={onToggleOwnership}
+          onToggle={(value) => onToggleFilter('ownershipStatuses', value)}
           isOpen={openMenu === 'posse'}
           onToggleOpen={() => setOpenMenu((prev) => (prev === 'posse' ? null : 'posse'))}
         />
@@ -223,7 +221,7 @@ export function DesktopFilterBar({
         label="Estado de leitura"
         options={READING_OPTIONS}
         selected={filters.readingStatuses}
-        onToggle={onToggleReading}
+        onToggle={(value) => onToggleFilter('readingStatuses', value)}
         isOpen={openMenu === 'estado'}
         onToggleOpen={() => setOpenMenu((prev) => (prev === 'estado' ? null : 'estado'))}
       />
@@ -233,7 +231,7 @@ export function DesktopFilterBar({
         options={genreOptions}
         selected={filters.genres}
         emptyMessage="Nenhum Gênero cadastrado ainda."
-        onToggle={onToggleGenre}
+        onToggle={(value) => onToggleFilter('genres', value)}
         isOpen={openMenu === 'genero'}
         onToggleOpen={() => setOpenMenu((prev) => (prev === 'genero' ? null : 'genero'))}
       />
@@ -242,7 +240,7 @@ export function DesktopFilterBar({
         label="Formato"
         options={FORMAT_OPTIONS}
         selected={filters.formats}
-        onToggle={onToggleFormat}
+        onToggle={(value) => onToggleFilter('formats', value)}
         isOpen={openMenu === 'formato'}
         onToggleOpen={() => setOpenMenu((prev) => (prev === 'formato' ? null : 'formato'))}
       />
@@ -252,7 +250,7 @@ export function DesktopFilterBar({
         options={shelfOptions}
         selected={filters.shelfIds}
         emptyMessage="Nenhuma Prateleira criada ainda."
-        onToggle={onToggleShelf}
+        onToggle={(value) => onToggleFilter('shelfIds', value)}
         isOpen={openMenu === 'prateleira'}
         onToggleOpen={() => setOpenMenu((prev) => (prev === 'prateleira' ? null : 'prateleira'))}
       />
@@ -261,7 +259,7 @@ export function DesktopFilterBar({
         label="Avaliação"
         options={RATING_OPTIONS}
         selected={filters.ratingFilters}
-        onToggle={onToggleRating}
+        onToggle={(value) => onToggleFilter('ratingFilters', value)}
         isOpen={openMenu === 'avaliacao'}
         onToggleOpen={() => setOpenMenu((prev) => (prev === 'avaliacao' ? null : 'avaliacao'))}
       />
@@ -327,9 +325,10 @@ function FilterChipGroup<T extends string>({
   );
 }
 
-interface MobileFiltersSheetProps extends LibraryFiltersSharedProps {
+interface MobileFiltersSheetProps extends LibraryFiltersBarProps {
   open: boolean;
   resultCount: number;
+  onToggleFavorites: () => void;
   onClose: () => void;
 }
 
@@ -342,13 +341,8 @@ export function MobileFiltersSheet({
   availableGenres,
   shelves,
   activeFilterCount,
-  onToggleOwnership,
-  onToggleReading,
-  onToggleGenre,
-  onToggleFormat,
-  onToggleShelf,
+  onToggleFilter,
   onToggleFavorites,
-  onToggleRating,
   onClearFilters,
 }: MobileFiltersSheetProps) {
   useEffect(() => {
@@ -366,15 +360,7 @@ export function MobileFiltersSheet({
 
   if (!open) return null;
 
-  const genreOptions: FilterOption[] = availableGenres.map((genre) => ({
-    value: genre,
-    label: genre,
-  }));
-
-  const shelfOptions: FilterOption[] = shelves.map((shelf) => ({
-    value: shelf.id,
-    label: shelf.name,
-  }));
+  const { genreOptions, shelfOptions } = buildDynamicOptions(availableGenres, shelves);
 
   return (
     <div
@@ -444,7 +430,7 @@ export function MobileFiltersSheet({
               title="Situação de posse"
               options={OWNERSHIP_OPTIONS}
               selected={filters.ownershipStatuses}
-              onToggle={onToggleOwnership}
+              onToggle={(value) => onToggleFilter('ownershipStatuses', value)}
             />
           )}
 
@@ -452,21 +438,21 @@ export function MobileFiltersSheet({
             title="Estado de leitura"
             options={READING_OPTIONS}
             selected={filters.readingStatuses}
-            onToggle={onToggleReading}
+            onToggle={(value) => onToggleFilter('readingStatuses', value)}
           />
 
           <FilterChipGroup
             title="Avaliação"
             options={RATING_OPTIONS}
             selected={filters.ratingFilters}
-            onToggle={onToggleRating}
+            onToggle={(value) => onToggleFilter('ratingFilters', value)}
           />
 
           <FilterChipGroup
             title="Formato"
             options={FORMAT_OPTIONS}
             selected={filters.formats}
-            onToggle={onToggleFormat}
+            onToggle={(value) => onToggleFilter('formats', value)}
           />
 
           {genreOptions.length > 0 && (
@@ -474,7 +460,7 @@ export function MobileFiltersSheet({
               title="Gênero"
               options={genreOptions}
               selected={filters.genres}
-              onToggle={onToggleGenre}
+              onToggle={(value) => onToggleFilter('genres', value)}
             />
           )}
 
@@ -483,7 +469,7 @@ export function MobileFiltersSheet({
               title="Prateleira"
               options={shelfOptions}
               selected={filters.shelfIds}
-              onToggle={onToggleShelf}
+              onToggle={(value) => onToggleFilter('shelfIds', value)}
             />
           )}
         </div>
