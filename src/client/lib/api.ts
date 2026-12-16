@@ -65,23 +65,46 @@ export async function requestJson<T>(
   }
 }
 
+export type ProfileFetchStatus =
+  | { status: 'authenticated'; profile: AccountProfile }
+  | { status: 'unauthenticated' }
+  | { status: 'offline' };
+
+export async function fetchCurrentProfileStatus(): Promise<ProfileFetchStatus> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { status: 'offline' };
+  }
+  try {
+    const res = await fetch('/api/auth/get-session', {
+      method: 'GET',
+      credentials: 'include',
+    });
+    if (res.status === 401 || res.status === 403) {
+      return { status: 'unauthenticated' };
+    }
+    if (!res.ok) {
+      return { status: 'offline' };
+    }
+    const data = (await res.json()) as BetterAuthSessionResponse | null;
+    if (!data?.user) {
+      return { status: 'unauthenticated' };
+    }
+    return {
+      status: 'authenticated',
+      profile: {
+        id: data.user.id,
+        name: data.user.name,
+        email: data.user.email,
+      },
+    };
+  } catch {
+    return { status: 'offline' };
+  }
+}
+
 export async function fetchCurrentProfile(): Promise<AccountProfile | null> {
-  const res = await fetch('/api/auth/get-session', {
-    method: 'GET',
-    credentials: 'include',
-  });
-  if (!res.ok) {
-    return null;
-  }
-  const data = (await res.json()) as BetterAuthSessionResponse | null;
-  if (!data?.user) {
-    return null;
-  }
-  return {
-    id: data.user.id,
-    name: data.user.name,
-    email: data.user.email,
-  };
+  const result = await fetchCurrentProfileStatus();
+  return result.status === 'authenticated' ? result.profile : null;
 }
 
 export async function signInWithEmail(

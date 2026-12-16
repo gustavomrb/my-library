@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AccountProfile } from './account.js';
 import type { Note } from './notes.js';
 import type {
   DismissedRecommendation,
@@ -443,6 +444,7 @@ export interface BootstrapResponse {
   seriesKnownVolumes: SeriesKnownVolume[];
   recommendationsCache: RecommendationsCache | null;
   dismissedRecommendations: DismissedRecommendation[];
+  profile: AccountProfile;
   syncedAt: string;
 }
 

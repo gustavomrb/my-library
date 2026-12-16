@@ -3,10 +3,12 @@ import { LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { StatusBanner } from '../components/StatusBanner';
 import { useAuth } from '../context/AuthContext';
+import { useSync } from '../context/SyncContext';
 import { changeAccountPassword } from '../lib/api';
 
 export function SettingsPage() {
   const { user, updateName, signOut } = useAuth();
+  const { isOnline } = useSync();
   const navigate = useNavigate();
 
   const [name, setName] = useState(user?.name ?? '');
@@ -121,6 +123,13 @@ export function SettingsPage() {
           Personalize sua saudação e gerencie o acesso da sua conta.
         </p>
       </header>
+
+      {!isOnline && (
+        <StatusBanner
+          tone="info"
+          message="Você está sem conexão. Alterações de conta e senha exigem conexão com a internet."
+        />
+      )}
 
       {/* Bloco 1: Nome da leitora */}
       <section className="soft-card rounded-[20px] p-5 sm:p-6">

@@ -227,6 +227,7 @@ export function createBootstrapRoutes(db: AppDatabase) {
         .from(dismissedRecommendations)
         .orderBy(desc(dismissedRecommendations.dismissedAt)),
     ]);
+    const currentUser = c.get('user');
     const payload: BootstrapResponse = {
       books: bookRows.map(serializeBook),
       notes: noteRows.map(serializeNote),
@@ -238,6 +239,11 @@ export function createBootstrapRoutes(db: AppDatabase) {
         .sort(compareSeriesVolumes),
       recommendationsCache: cacheRows[0] ? serializeRecommendationsCache(cacheRows[0]) : null,
       dismissedRecommendations: dismissedRows.map(serializeDismissedRecommendation),
+      profile: {
+        id: currentUser.id,
+        name: currentUser.name,
+        email: currentUser.email,
+      },
       syncedAt: new Date().toISOString(),
     };
     return c.json(payload);

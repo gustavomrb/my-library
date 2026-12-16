@@ -54,6 +54,7 @@ import {
 } from '../components/ScannedBookFeedback';
 import { ShelfSelector } from '../components/ShelfSelector';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+import { useSync } from '../context/SyncContext';
 import { OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import {
   createBook,
@@ -115,6 +116,7 @@ const INITIAL_CONFIRM_SESSION: ConfirmSessionState = {
 };
 
 export function AddBookPage() {
+  const { isOnline } = useSync();
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = location.state as AddBookLocationState | null;
@@ -256,7 +258,7 @@ export function AddBookPage() {
       setFeedback(null);
       setMode('confirm');
 
-      if (options.detectInBackground && !nextForm.seriesName.trim()) {
+      if (options.detectInBackground && !nextForm.seriesName.trim() && isOnline) {
         triggerBackgroundSeriesDetection({
           title: nextForm.title,
           authors: nextForm.authors,
@@ -264,7 +266,7 @@ export function AddBookPage() {
         });
       }
     },
-    [cancelBackgroundSeriesDetection, triggerBackgroundSeriesDetection],
+    [cancelBackgroundSeriesDetection, isOnline, triggerBackgroundSeriesDetection],
   );
 
   useEffect(() => {
@@ -695,6 +697,12 @@ export function AddBookPage() {
 
       {mode === 'search' ? (
         <div className="space-y-5">
+          {!isOnline && (
+            <StatusBanner
+              tone="info"
+              message="Você está sem conexão. A busca externa e a consulta de ISBN precisam de internet, mas o cadastro manual continua disponível."
+            />
+          )}
           {/* Barra de busca + alternador de idioma + cadastro manual */}
           <section
             aria-label="Busca externa de Livros"

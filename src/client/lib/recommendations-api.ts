@@ -6,42 +6,43 @@ import type {
   UpdateRecommendationItemResponse,
 } from '@shared/recommendations';
 import { requestJson, type ApiResult } from './api';
+import {
+  dismissRecommendationOfflineFirst,
+  isAppOnline,
+  updateCachedRecommendations,
+  updateRecommendationItemOfflineFirst,
+} from './offline-store';
 
 export async function generateRecommendations(): Promise<
   ApiResult<GenerateRecommendationsResponse>
 > {
-  return requestJson<GenerateRecommendationsResponse>(
+  if (!isAppOnline()) {
+    return {
+      ok: false,
+      message:
+        'Sem conexão para gerar novas Recomendações agora. Suas Recomendações em cache continuam disponíveis.',
+    };
+  }
+  const result = await requestJson<GenerateRecommendationsResponse>(
     '/api/recommendations/generate',
     { method: 'POST' },
     'Não foi possível gerar novas Recomendações agora. Suas Recomendações anteriores continuam disponíveis.',
   );
+  if (result.ok) {
+    await updateCachedRecommendations(result.data.cache);
+  }
+  return result;
 }
 
 export async function dismissRecommendation(
   input: DismissRecommendationInput,
 ): Promise<ApiResult<DismissRecommendationResponse>> {
-  return requestJson<DismissRecommendationResponse>(
-    '/api/recommendations/dismiss',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(input),
-    },
-    'Não foi possível dispensar esta Recomendação.',
-  );
+  return dismissRecommendationOfflineFirst(input);
 }
 
 export async function updateRecommendationItem(
   itemId: string,
   input: UpdateRecommendationItemInput,
 ): Promise<ApiResult<UpdateRecommendationItemResponse>> {
-  return requestJson<UpdateRecommendationItemResponse>(
-    `/api/recommendations/items/${encodeURIComponent(itemId)}`,
-    {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(input),
-    },
-    'Não foi possível atualizar o estado desta Recomendação.',
-  );
+  return updateRecommendationItemOfflineFirst(itemId, input);
 }

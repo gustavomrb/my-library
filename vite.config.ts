@@ -19,7 +19,13 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg'],
+        includeAssets: [
+          'icon.svg',
+          'apple-touch-icon.png',
+          'icon-192.png',
+          'icon-512.png',
+          'icon-maskable-512.png',
+        ],
         manifest: {
           name: appName,
           short_name: appShortName,
@@ -31,16 +37,52 @@ export default defineConfig(({ mode }) => {
           theme_color: '#FAF4F6',
           icons: [
             {
+              src: '/icon-192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/icon-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/icon-maskable-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+            {
               src: '/icon.svg',
               sizes: 'any',
               type: 'image/svg+xml',
-              purpose: 'any maskable',
+              purpose: 'any',
             },
           ],
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'],
+          navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
+          runtimeCaching: [
+            {
+              urlPattern:
+                /^https:\/\/(books\.googleusercontent\.com|books\.google\.com|covers\.openlibrary\.org|[^/]+\.public\.blob\.vercel-storage\.com)\//i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'book-covers-cache',
+                expiration: {
+                  maxEntries: 500,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+          ],
         },
       }),
     ],

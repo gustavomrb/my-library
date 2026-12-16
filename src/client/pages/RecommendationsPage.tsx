@@ -12,6 +12,7 @@ import {
 import { RecommendationAlreadyReadModal } from '../components/RecommendationAlreadyReadModal';
 import { RecommendationCardItem } from '../components/RecommendationCardItem';
 import { StatusBanner } from '../components/StatusBanner';
+import { useSync } from '../context/SyncContext';
 import { createBook, fetchBootstrap } from '../lib/books-api';
 import {
   dismissRecommendation,
@@ -20,9 +21,12 @@ import {
 } from '../lib/recommendations-api';
 
 export function RecommendationsPage() {
-  const [books, setBooks] = useState<Book[]>([]);
-  const [cache, setCache] = useState<RecommendationsCache | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { isOnline, snapshot } = useSync();
+  const [books, setBooks] = useState<Book[]>(() => snapshot?.books ?? []);
+  const [cache, setCache] = useState<RecommendationsCache | null>(
+    () => snapshot?.recommendationsCache ?? null,
+  );
+  const [loading, setLoading] = useState(() => !snapshot);
   const [generating, setGenerating] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [alreadyReadCard, setAlreadyReadCard] = useState<RecommendationCard | null>(null);
@@ -30,7 +34,9 @@ export function RecommendationsPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
+    if (!snapshot) {
+      setLoading(true);
+    }
     const res = await fetchBootstrap();
     if (res.ok) {
       setBooks(res.data.books);
@@ -224,6 +230,12 @@ export function RecommendationsPage() {
         )}
       </header>
 
+      {!isOnline && (
+        <StatusBanner
+          tone="info"
+          message="Você está sem conexão. Gerar novas Recomendações precisa de internet, mas sua última leva em cache continua disponível."
+        />
+      )}
       {errorMessage && <StatusBanner tone="error" message={errorMessage} />}
       {successMessage && <StatusBanner tone="success" message={successMessage} />}
 

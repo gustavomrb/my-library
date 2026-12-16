@@ -1,5 +1,15 @@
-import { BookMarked, BookOpen, Compass, Home, Plus, Settings } from 'lucide-react';
+import {
+  BookMarked,
+  BookOpen,
+  CloudOff,
+  Compass,
+  Home,
+  Plus,
+  RefreshCw,
+  Settings,
+} from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useSync } from '../context/SyncContext';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Início', icon: Home, end: true },
@@ -11,6 +21,11 @@ export function AppShell() {
   const appName = import.meta.env.VITE_APP_NAME || 'Biblioteca Pessoal';
   const location = useLocation();
   const isAddRoute = location.pathname === '/adicionar';
+  const { isOnline, isSyncing, pendingCount, syncNow } = useSync();
+
+  const showSyncIndicator = !isOnline || pendingCount > 0;
+  const pendingLabel =
+    pendingCount === 1 ? '1 alteração pendente' : `${pendingCount} alterações pendentes`;
 
   return (
     <div className="min-h-screen flex bg-[var(--bg)] text-[var(--ink)]">
@@ -78,6 +93,46 @@ export function AppShell() {
 
       {/* Conteúdo principal */}
       <main className="flex-1 min-w-0 px-4 pt-5 pb-28 md:px-10 md:py-8 md:pb-16 max-w-[1120px]">
+        {showSyncIndicator && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="sync-status-indicator"
+            className="mb-4 inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-[12.5px] font-medium text-[var(--ink-2)] shadow-[0_2px_10px_rgba(61,34,44,0.05)]"
+          >
+            {!isOnline ? (
+              <>
+                <CloudOff className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" strokeWidth={2.2} />
+                <span>
+                  Modo offline
+                  {pendingCount > 0 ? ` · ${pendingLabel}` : ' · Biblioteca disponível'}
+                </span>
+              </>
+            ) : isSyncing ? (
+              <>
+                <RefreshCw
+                  className="w-3.5 h-3.5 text-[var(--accent)] animate-spin shrink-0"
+                  strokeWidth={2.2}
+                />
+                <span>
+                  Sincronizando{pendingCount > 0 ? ` (${pendingLabel})` : '...'}
+                </span>
+              </>
+            ) : (
+              <>
+                <RefreshCw className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" strokeWidth={2.2} />
+                <span>{pendingLabel}</span>
+                <button
+                  type="button"
+                  onClick={() => void syncNow()}
+                  className="ml-1 font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  Sincronizar
+                </button>
+              </>
+            )}
+          </div>
+        )}
         <Outlet />
       </main>
 

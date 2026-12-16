@@ -41,6 +41,7 @@ import { ShelfNameModal } from '../components/ShelfModals';
 import { ShelvesSection } from '../components/ShelvesSection';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
+import { useSync } from '../context/SyncContext';
 import { fetchBootstrap } from '../lib/books-api';
 import { peekReturnContext } from '../lib/library-context';
 import { formatBookCount, insertShelfSorted } from '../lib/shelf-ui';
@@ -122,12 +123,15 @@ export function LibraryPage() {
   const queryState = useMemo(() => parseLibrarySearchParams(searchParams), [searchParams]);
   const { section, query, filters, sort, viewMode } = queryState;
 
-  const [books, setBooks] = useState<Book[]>([]);
-  const [shelves, setShelves] = useState<Shelf[]>([]);
-  const [bookShelves, setBookShelves] = useState<BookShelf[]>([]);
-  const [seriesList, setSeriesList] = useState<Series[]>([]);
-  const [seriesKnownVolumes, setSeriesKnownVolumes] = useState<SeriesKnownVolume[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { snapshot } = useSync();
+  const [books, setBooks] = useState<Book[]>(() => snapshot?.books ?? []);
+  const [shelves, setShelves] = useState<Shelf[]>(() => snapshot?.shelves ?? []);
+  const [bookShelves, setBookShelves] = useState<BookShelf[]>(() => snapshot?.bookShelves ?? []);
+  const [seriesList, setSeriesList] = useState<Series[]>(() => snapshot?.series ?? []);
+  const [seriesKnownVolumes, setSeriesKnownVolumes] = useState<SeriesKnownVolume[]>(
+    () => snapshot?.seriesKnownVolumes ?? [],
+  );
+  const [loading, setLoading] = useState(() => !snapshot);
   const [feedback, setFeedback] = useState<StatusBannerProps | null>(
     locationState?.statusMessage
       ? { tone: 'success', message: locationState.statusMessage }
@@ -154,7 +158,9 @@ export function LibraryPage() {
   useEffect(() => {
     let active = true;
     async function load() {
-      setLoading(true);
+      if (!snapshot) {
+        setLoading(true);
+      }
       const result = await fetchBootstrap();
       if (!active) return;
       if (result.ok) {

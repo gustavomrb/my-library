@@ -7,6 +7,7 @@ import {
   type ExternalBookMetadata,
   type SearchLangFilter,
 } from '@shared/metadata';
+import { useSync } from '../context/SyncContext';
 import { lookupExternalBookByIsbn, searchExternalBooks } from '../lib/books-api';
 import { BookCover } from './BookCover';
 import {
@@ -157,11 +158,12 @@ function buildEnrichmentOptions(
 }
 
 export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModalProps) {
+  const { isOnline } = useSync();
   const initialQuery = `${book.title} ${book.authors[0] ?? ''}`.trim();
 
   const [query, setQuery] = useState(initialQuery);
   const [lang, setLang] = useState<SearchLangFilter>('pt');
-  const [searching, setSearching] = useState(true);
+  const [searching, setSearching] = useState(isOnline);
   const [results, setResults] = useState<ExternalBookMetadata[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selected, setSelected] = useState<ExternalBookMetadata | null>(null);
@@ -196,6 +198,13 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
 
   useEffect(() => {
     let active = true;
+    if (!isOnline) {
+      setSearching(false);
+      setErrorMessage(
+        'Enriquecer metadados nas bases externas precisa de conexão com a internet.',
+      );
+      return;
+    }
     async function initialLookup() {
       const normalizedIsbn = normalizeIsbn(book.isbn);
       if (normalizedIsbn) {
@@ -219,7 +228,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
     return () => {
       active = false;
     };
-  }, [book.isbn, initialQuery, runSearch]);
+  }, [book.isbn, initialQuery, isOnline, runSearch]);
 
   const enrichmentOptions = useMemo(
     () => (selected ? buildEnrichmentOptions(book, selected) : []),

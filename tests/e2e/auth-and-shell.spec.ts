@@ -65,7 +65,7 @@ test('autenticação privada, navegação responsiva e configurações de conta'
     await expect(page).toHaveURL(/\/recomendacoes$/);
     await expect(page.getByRole('heading', { name: 'Recomendações', exact: true })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Adicionar Livro' }).click();
+    await page.getByLabel('Adicionar Livro').click();
     await expect(page).toHaveURL(/\/adicionar$/);
     await expect(page.getByRole('heading', { name: 'Adicionar Livro' })).toBeVisible();
 

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import type { CoverSource } from '@shared/books';
 import type { ExternalCoverOption } from '@shared/covers';
 import type { MetadataProvider } from '@shared/metadata';
+import { useSync } from '../context/SyncContext';
 import { compressCoverImage, type CompressedCoverResult } from '../lib/cover-compression';
 import { searchExternalCovers } from '../lib/covers-api';
 import { BookCover } from './BookCover';
@@ -40,6 +41,7 @@ export function ChangeCoverModal({
   onSelectTypographicCover,
   onClose,
 }: ChangeCoverModalProps) {
+  const { isOnline } = useSync();
   const defaultQuery =
     initialQuery?.trim() ||
     [bookTitle.trim(), bookAuthors[0]?.trim()].filter(Boolean).join(' ').trim();
@@ -86,10 +88,10 @@ export function ChangeCoverModal({
   }, []);
 
   useEffect(() => {
-    if (defaultQuery) {
+    if (defaultQuery && isOnline) {
       void executeSearch(defaultQuery);
     }
-  }, [defaultQuery, executeSearch]);
+  }, [defaultQuery, executeSearch, isOnline]);
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -194,6 +196,12 @@ export function ChangeCoverModal({
       </div>
 
       <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-5 space-y-5">
+        {!isOnline && (
+          <StatusBanner
+            tone="info"
+            message="Você está sem conexão. Buscar capas externas ou enviar foto precisa de internet, mas você ainda pode usar a capa tipográfica."
+          />
+        )}
         {actionError && <StatusBanner tone="error" message={actionError} />}
 
         {/* Caminhos rápidos: Foto da câmera/galeria e Capa tipográfica */}
@@ -222,7 +230,7 @@ export function ChangeCoverModal({
               />
               <button
                 type="button"
-                disabled={isBusy}
+                disabled={isBusy || !isOnline}
                 onClick={() => fileInputRef.current?.click()}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] border border-[var(--border-strong)] text-[var(--ink)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
               >

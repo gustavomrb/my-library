@@ -7,11 +7,23 @@ import type {
   RenameSeriesResponse,
 } from '@shared/series';
 import { requestJson, type ApiResult } from './api';
+import {
+  dismissSeriesKnownVolumeOfflineFirst,
+  isAppOnline,
+  renameSeriesOfflineFirst,
+  updateCachedSeriesKnownVolumes,
+} from './offline-store';
 
 export async function detectSeries(
   input: DetectSeriesInput,
   signal?: AbortSignal,
 ): Promise<ApiResult<DetectSeriesResponse>> {
+  if (!isAppOnline()) {
+    return {
+      ok: false,
+      message: 'A identificação automática de Série via IA precisa de conexão com a internet.',
+    };
+  }
   return requestJson<DetectSeriesResponse>(
     '/api/series/detect',
     {
@@ -32,34 +44,33 @@ export async function renameSeries(
   id: string,
   input: RenameSeriesInput,
 ): Promise<ApiResult<RenameSeriesResponse>> {
-  return requestJson<RenameSeriesResponse>(
-    `/api/series/${encodeURIComponent(id)}`,
-    {
-      method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(input),
-    },
-    'Não foi possível renomear a Série.',
-  );
+  return renameSeriesOfflineFirst(id, input);
 }
 
 export async function refreshSeriesKnownVolumes(
   id: string,
 ): Promise<ApiResult<RefreshSeriesResponse>> {
-  return requestJson<RefreshSeriesResponse>(
+  if (!isAppOnline()) {
+    return {
+      ok: false,
+      message:
+        'Atualizar volumes conhecidos da Série via IA precisa de conexão com a internet. Os volumes já salvos continuam visíveis.',
+    };
+  }
+  const result = await requestJson<RefreshSeriesResponse>(
     `/api/series/${encodeURIComponent(id)}/refresh`,
     { method: 'POST' },
     'Não foi possível atualizar os volumes conhecidos da Série.',
   );
+  if (result.ok) {
+    await updateCachedSeriesKnownVolumes(id, result.data.knownVolumes);
+  }
+  return result;
 }
 
 export async function dismissSeriesKnownVolume(
   seriesId: string,
   volumeId: string,
 ): Promise<ApiResult<DismissKnownVolumeResponse>> {
-  return requestJson<DismissKnownVolumeResponse>(
-    `/api/series/${encodeURIComponent(seriesId)}/known-volumes/${encodeURIComponent(volumeId)}`,
-    { method: 'DELETE' },
-    'Não foi possível dispensar este volume.',
-  );
+  return dismissSeriesKnownVolumeOfflineFirst(seriesId, volumeId);
 }

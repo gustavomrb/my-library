@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { SyncProvider } from './context/SyncContext';
 import { AddBookPage } from './pages/AddBookPage';
 import { BookDetailPage } from './pages/BookDetailPage';
 import { HomePage } from './pages/HomePage';
@@ -33,28 +34,30 @@ function RequireAuth({ children }: { children: ReactNode }) {
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route
-            element={
-              <RequireAuth>
-                <AppShell />
-              </RequireAuth>
-            }
-          >
-            <Route path="/" element={<HomePage />} />
-            <Route path="/biblioteca" element={<LibraryPage />} />
-            <Route path="/biblioteca/prateleiras/:id" element={<ShelfDetailPage />} />
-            <Route path="/biblioteca/series/:id" element={<SeriesDetailPage />} />
-            <Route path="/livros/:id" element={<BookDetailPage />} />
-            <Route path="/recomendacoes" element={<RecommendationsPage />} />
-            <Route path="/adicionar" element={<AddBookPage />} />
-            <Route path="/configuracoes" element={<SettingsPage />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </BrowserRouter>
+      <SyncProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              element={
+                <RequireAuth>
+                  <AppShell />
+                </RequireAuth>
+              }
+            >
+              <Route path="/" element={<HomePage />} />
+              <Route path="/biblioteca" element={<LibraryPage />} />
+              <Route path="/biblioteca/prateleiras/:id" element={<ShelfDetailPage />} />
+              <Route path="/biblioteca/series/:id" element={<SeriesDetailPage />} />
+              <Route path="/livros/:id" element={<BookDetailPage />} />
+              <Route path="/recomendacoes" element={<RecommendationsPage />} />
+              <Route path="/adicionar" element={<AddBookPage />} />
+              <Route path="/configuracoes" element={<SettingsPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </SyncProvider>
     </AuthProvider>
   );
 }

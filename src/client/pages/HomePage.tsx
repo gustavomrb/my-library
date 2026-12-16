@@ -24,6 +24,7 @@ import { NoteFormModal, type NoteFormPayload } from '../components/NoteModals';
 import { ClosureModal, ProgressModal } from '../components/ReadingTransitionModals';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { useAuth } from '../context/AuthContext';
+import { useSync } from '../context/SyncContext';
 import { fetchBootstrap, updateBook } from '../lib/books-api';
 import { createBookNote } from '../lib/notes-api';
 
@@ -35,12 +36,13 @@ type ActiveHomeModal =
 
 export function HomePage() {
   const { user } = useAuth();
+  const { snapshot } = useSync();
   const displayName = user?.name || 'Leitora';
 
-  const [books, setBooks] = useState<Book[]>([]);
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [shelves, setShelves] = useState<Shelf[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [books, setBooks] = useState<Book[]>(() => snapshot?.books ?? []);
+  const [notes, setNotes] = useState<Note[]>(() => snapshot?.notes ?? []);
+  const [shelves, setShelves] = useState<Shelf[]>(() => snapshot?.shelves ?? []);
+  const [loading, setLoading] = useState(() => !snapshot);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [status, setStatus] = useState<StatusBannerProps | null>(null);
 
@@ -50,7 +52,9 @@ export function HomePage() {
   const [noteModalError, setNoteModalError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
+    if (!snapshot) {
+      setLoading(true);
+    }
     setLoadError(null);
     const result = await fetchBootstrap();
     if (!result.ok) {
