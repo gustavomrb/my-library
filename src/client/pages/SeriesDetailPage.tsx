@@ -29,6 +29,7 @@ import { BookCover } from '../components/BookCover';
 import { ExternalRatingBadge } from '../components/ExternalBookResultCard';
 import { RenameSeriesModal } from '../components/SeriesModals';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+import { useSync } from '../context/SyncContext';
 import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
 import { OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import { createBook, fetchBootstrap } from '../lib/books-api';
@@ -48,15 +49,25 @@ type SeriesSequenceItem =
 
 export function SeriesDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { snapshot } = useSync();
+  const cachedSeries = id ? (snapshot?.series.find((item) => item.id === id) ?? null) : null;
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = location.state as SeriesDetailLocationState | null;
 
-  const [series, setSeries] = useState<Series | null>(null);
-  const [books, setBooks] = useState<Book[]>([]);
-  const [knownVolumes, setKnownVolumes] = useState<SeriesKnownVolume[]>([]);
+  const [series, setSeries] = useState<Series | null>(cachedSeries);
+  const [books, setBooks] = useState<Book[]>(() =>
+    cachedSeries && snapshot
+      ? snapshot.books.filter((book) => book.seriesId === cachedSeries.id)
+      : [],
+  );
+  const [knownVolumes, setKnownVolumes] = useState<SeriesKnownVolume[]>(() =>
+    cachedSeries && snapshot
+      ? snapshot.seriesKnownVolumes.filter((volume) => volume.seriesId === cachedSeries.id)
+      : [],
+  );
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedSeries);
   const [notFoundError, setNotFoundError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<StatusBannerProps | null>(
     locationState?.statusMessage
@@ -83,7 +94,9 @@ export function SeriesDetailPage() {
         setLoading(false);
         return;
       }
-      setLoading(true);
+      if (!cachedSeries) {
+        setLoading(true);
+      }
       setNotFoundError(null);
       const result = await fetchBootstrap();
       if (!active) return;

@@ -216,6 +216,26 @@ export async function updateCachedBook(book: Book): Promise<void> {
   });
 }
 
+async function updateCachedNote(note: Note): Promise<void> {
+  const current = await ensureLocalMirrorLoaded();
+  if (!current) return;
+  await persistSnapshot({
+    ...current,
+    notes: current.notes.map((item) => (item.id === note.id ? note : item)),
+  });
+}
+
+async function updateCachedShelf(shelf: Shelf): Promise<void> {
+  const current = await ensureLocalMirrorLoaded();
+  if (!current) return;
+  await persistSnapshot({
+    ...current,
+    shelves: current.shelves
+      .map((item) => (item.id === shelf.id ? shelf : item))
+      .sort((a, b) => a.normalizedName.localeCompare(b.normalizedName)),
+  });
+}
+
 export async function updateCachedSeriesKnownVolumes(
   seriesId: string,
   knownVolumes: SeriesKnownVolume[],
@@ -257,117 +277,116 @@ export async function drainOutbox(): Promise<DrainResult> {
 
   const run = async (): Promise<DrainResult> => {
     const responses = new Map<string, { status: number; data: unknown; error?: string }>();
-    const queue = await listOutboxFromDb();
-    if (queue.length === 0) {
-      emitStatus({ pendingCount: 0, isSyncing: false });
-      return {
-        drainedCount: 0,
-        remainingCount: 0,
-        responses,
-        networkFailed: false,
-        unauthorized: false,
-      };
-    }
-
-    if (!isAppOnline()) {
-      emitStatus({ isOnline: false, isSyncing: false, pendingCount: queue.length });
-      return {
-        drainedCount: 0,
-        remainingCount: queue.length,
-        responses,
-        networkFailed: true,
-        unauthorized: false,
-      };
-    }
-
-    emitStatus({ isSyncing: true, lastError: null, pendingCount: queue.length });
     let drainedCount = 0;
-    let remainingCount = queue.length;
     let networkFailed = false;
     let unauthorized = false;
 
-    for (const op of queue) {
-      if (op.seq === undefined) continue;
-      try {
-        const headers: Record<string, string> = {};
-        if (op.body !== null) {
-          headers['content-type'] = 'application/json';
-        }
-        const res = await fetch(op.url, {
-          method: op.method,
-          credentials: 'include',
-          headers,
-          body: op.body !== null ? JSON.stringify(op.body) : undefined,
-        });
+    while (true) {
+      const queue = await listOutboxFromDb();
+      if (queue.length === 0) {
+        break;
+      }
 
-        if (res.status === 401) {
-          unauthorized = true;
-          responses.set(op.opId, {
-            status: 401,
-            data: null,
-            error: 'Sua sessão expirou. Entre novamente para sincronizar.',
+      if (!isAppOnline()) {
+        networkFailed = true;
+        emitStatus({ isOnline: false, isSyncing: false, pendingCount: queue.length });
+        return {
+          drainedCount,
+          remainingCount: queue.length,
+          responses,
+          networkFailed: true,
+          unauthorized: false,
+        };
+      }
+
+      emitStatus({ isSyncing: true, lastError: null, pendingCount: queue.length });
+      let shouldStop = false;
+
+      for (const op of queue) {
+        if (op.seq === undefined) continue;
+        try {
+          const headers: Record<string, string> = {};
+          if (op.body !== null) {
+            headers['content-type'] = 'application/json';
+          }
+          const res = await fetch(op.url, {
+            method: op.method,
+            credentials: 'include',
+            headers,
+            body: op.body !== null ? JSON.stringify(op.body) : undefined,
           });
-          emitStatus({
-            isSyncing: false,
-            lastError: 'Sua sessão expirou. Entre novamente para sincronizar.',
-          });
-          break;
-        }
 
-        if (res.status >= 500) {
-          networkFailed = true;
-          const message = await parseErrorMessage(
-            res,
-            'Servidor temporariamente indisponível. Tentaremos sincronizar novamente.',
-          );
-          responses.set(op.opId, { status: res.status, data: null, error: message });
-          emitStatus({ isSyncing: false, lastError: message });
-          break;
-        }
+          if (res.status === 401) {
+            unauthorized = true;
+            shouldStop = true;
+            responses.set(op.opId, {
+              status: 401,
+              data: null,
+              error: 'Sua sessão expirou. Entre novamente para sincronizar.',
+            });
+            emitStatus({
+              isSyncing: false,
+              lastError: 'Sua sessão expirou. Entre novamente para sincronizar.',
+            });
+            break;
+          }
 
-        if (res.status === 404 && op.method === 'DELETE') {
-          // Idempotência: recurso já foi removido no servidor
+          if (res.status >= 500) {
+            networkFailed = true;
+            shouldStop = true;
+            const message = await parseErrorMessage(
+              res,
+              'Servidor temporariamente indisponível. Tentaremos sincronizar novamente.',
+            );
+            responses.set(op.opId, { status: res.status, data: null, error: message });
+            emitStatus({ isSyncing: false, lastError: message });
+            break;
+          }
+
+          if (res.status === 404 && op.method === 'DELETE') {
+            // Idempotência: recurso já foi removido no servidor
+            await removeOutboxItemFromDb(op.seq);
+            drainedCount += 1;
+            responses.set(op.opId, { status: 200, data: { deletedId: op.entityId } });
+            continue;
+          }
+
+          if (!res.ok) {
+            const message = await parseErrorMessage(
+              res,
+              'Não foi possível sincronizar esta alteração.',
+            );
+            await removeOutboxItemFromDb(op.seq);
+            responses.set(op.opId, { status: res.status, data: null, error: message });
+            continue;
+          }
+
+          const data = (await res.json()) as unknown;
           await removeOutboxItemFromDb(op.seq);
           drainedCount += 1;
-          remainingCount -= 1;
-          responses.set(op.opId, { status: 200, data: { deletedId: op.entityId } });
-          emitStatus({ pendingCount: remainingCount });
-          continue;
+          responses.set(op.opId, { status: res.status, data });
+        } catch {
+          networkFailed = true;
+          shouldStop = true;
+          break;
         }
+      }
 
-        if (!res.ok) {
-          const message = await parseErrorMessage(
-            res,
-            'Não foi possível sincronizar esta alteração.',
-          );
-          await removeOutboxItemFromDb(op.seq);
-          remainingCount -= 1;
-          responses.set(op.opId, { status: res.status, data: null, error: message });
-          emitStatus({ pendingCount: remainingCount });
-          continue;
-        }
-
-        const data = (await res.json()) as unknown;
-        await removeOutboxItemFromDb(op.seq);
-        drainedCount += 1;
-        remainingCount -= 1;
-        responses.set(op.opId, { status: res.status, data });
-        emitStatus({ pendingCount: remainingCount });
-      } catch {
-        networkFailed = true;
-        emitStatus({
-          isOnline: isAppOnline(),
-          isSyncing: false,
-          pendingCount: remainingCount,
-        });
+      if (shouldStop) {
         break;
       }
     }
 
+    const remainingQueue = await listOutboxFromDb();
+    const remainingCount = remainingQueue.length;
     emitStatus({
+      isOnline: isAppOnline(),
       isSyncing: false,
       pendingCount: remainingCount,
-      lastSyncedAt: remainingCount === 0 && drainedCount > 0 ? new Date().toISOString() : syncStatus.lastSyncedAt,
+      lastSyncedAt:
+        remainingCount === 0 && drainedCount > 0
+          ? new Date().toISOString()
+          : syncStatus.lastSyncedAt,
     });
 
     return {
@@ -1007,14 +1026,7 @@ export async function createBookNoteOfflineFirst(
     clientUpdatedAt: nowIso,
     optimisticData: optimisticNote,
     extractServerData: (raw) => (raw as { note: Note }).note,
-    onServerSuccess: async (serverNote) => {
-      const latest = await ensureLocalMirrorLoaded();
-      if (!latest) return;
-      await persistSnapshot({
-        ...latest,
-        notes: latest.notes.map((item) => (item.id === serverNote.id ? serverNote : item)),
-      });
-    },
+    onServerSuccess: updateCachedNote,
   });
 }
 
@@ -1068,14 +1080,7 @@ export async function updateNoteOfflineFirst(
     clientUpdatedAt: nowIso,
     optimisticData: optimisticNote,
     extractServerData: (raw) => (raw as { note: Note }).note,
-    onServerSuccess: async (serverNote) => {
-      const latest = await ensureLocalMirrorLoaded();
-      if (!latest) return;
-      await persistSnapshot({
-        ...latest,
-        notes: latest.notes.map((item) => (item.id === serverNote.id ? serverNote : item)),
-      });
-    },
+    onServerSuccess: updateCachedNote,
   });
 }
 
@@ -1143,16 +1148,7 @@ export async function createShelfOfflineFirst(input: CreateShelfInput): Promise<
     clientUpdatedAt: nowIso,
     optimisticData: optimisticShelf,
     extractServerData: (raw) => (raw as { shelf: Shelf }).shelf,
-    onServerSuccess: async (serverShelf) => {
-      const latest = await ensureLocalMirrorLoaded();
-      if (!latest) return;
-      await persistSnapshot({
-        ...latest,
-        shelves: latest.shelves
-          .map((item) => (item.id === serverShelf.id ? serverShelf : item))
-          .sort((a, b) => a.normalizedName.localeCompare(b.normalizedName)),
-      });
-    },
+    onServerSuccess: updateCachedShelf,
   });
 }
 
@@ -1203,16 +1199,7 @@ export async function updateShelfOfflineFirst(
     clientUpdatedAt: nowIso,
     optimisticData: optimisticShelf,
     extractServerData: (raw) => (raw as { shelf: Shelf }).shelf,
-    onServerSuccess: async (serverShelf) => {
-      const latest = await ensureLocalMirrorLoaded();
-      if (!latest) return;
-      await persistSnapshot({
-        ...latest,
-        shelves: latest.shelves
-          .map((item) => (item.id === serverShelf.id ? serverShelf : item))
-          .sort((a, b) => a.normalizedName.localeCompare(b.normalizedName)),
-      });
-    },
+    onServerSuccess: updateCachedShelf,
   });
 }
 

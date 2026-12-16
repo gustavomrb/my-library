@@ -74,6 +74,7 @@ import { isBookReturnPath } from '../lib/library-context';
 import { detectSeries } from '../lib/series-api';
 import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
+import { useSync } from '../context/SyncContext';
 
 type DetailTab = 'resumo' | 'anotacoes' | 'detalhes';
 type ActiveModal =
@@ -93,24 +94,38 @@ interface BookDetailLocationState {
 
 export function BookDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { snapshot } = useSync();
+  const cachedBook = id ? (snapshot?.books.find((item) => item.id === id) ?? null) : null;
+  const cachedSeriesName =
+    cachedBook?.seriesId
+      ? (snapshot?.series.find((item) => item.id === cachedBook.seriesId)?.name ?? '')
+      : '';
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = location.state as BookDetailLocationState | null;
 
-  const [book, setBook] = useState<Book | null>(null);
-  const [shelves, setShelves] = useState<Shelf[]>([]);
-  const [seriesList, setSeriesList] = useState<Series[]>([]);
-  const [bookShelfIds, setBookShelfIds] = useState<string[]>([]);
+  const [book, setBook] = useState<Book | null>(cachedBook);
+  const [shelves, setShelves] = useState<Shelf[]>(() => snapshot?.shelves ?? []);
+  const [seriesList, setSeriesList] = useState<Series[]>(() => snapshot?.series ?? []);
+  const [bookShelfIds, setBookShelfIds] = useState<string[]>(() =>
+    cachedBook && snapshot
+      ? snapshot.bookShelves
+          .filter((link) => link.bookId === cachedBook.id)
+          .map((link) => link.shelfId)
+      : [],
+  );
   const [identifyingSeries, setIdentifyingSeries] = useState(false);
   const [identifiedSeries, setIdentifiedSeries] = useState<DetectSeriesResponse | null>(null);
   const [identifySeriesError, setIdentifySeriesError] = useState<string | null>(null);
-  const [form, setForm] = useState<BookFormState | null>(null);
-  const [impressionDraft, setImpressionDraft] = useState('');
+  const [form, setForm] = useState<BookFormState | null>(() =>
+    cachedBook ? bookToFormState(cachedBook, cachedSeriesName) : null,
+  );
+  const [impressionDraft, setImpressionDraft] = useState(() => cachedBook?.impressionText ?? '');
   const [activeTab, setActiveTab] = useState<DetailTab>('resumo');
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [rereadDateSuggestion, setRereadDateSuggestion] = useState(false);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedBook);
   const [notFoundError, setNotFoundError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [updatingBook, setUpdatingBook] = useState(false);
@@ -145,7 +160,9 @@ export function BookDetailPage() {
         setLoading(false);
         return;
       }
-      setLoading(true);
+      if (!cachedBook) {
+        setLoading(true);
+      }
       setNotFoundError(null);
       const result = await fetchBootstrap();
       if (!active) return;

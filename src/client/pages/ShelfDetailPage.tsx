@@ -28,6 +28,7 @@ import {
   ShelfNameModal,
 } from '../components/ShelfModals';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+import { useSync } from '../context/SyncContext';
 import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
 import { fetchBootstrap } from '../lib/books-api';
 import { formatBookCount, matchesBookSearch } from '../lib/shelf-ui';
@@ -35,6 +36,8 @@ import { deleteShelf, setShelfBooks, updateShelf } from '../lib/shelves-api';
 
 export function ShelfDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { snapshot } = useSync();
+  const cachedShelf = id ? (snapshot?.shelves.find((item) => item.id === id) ?? null) : null;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -42,11 +45,11 @@ export function ShelfDetailPage() {
   const sort = resolveLibrarySort(searchParams.get('ordem'));
   const viewMode = resolveLibraryViewMode(searchParams.get('modo'));
 
-  const [shelf, setShelf] = useState<Shelf | null>(null);
-  const [books, setBooks] = useState<Book[]>([]);
-  const [bookShelves, setBookShelves] = useState<BookShelf[]>([]);
+  const [shelf, setShelf] = useState<Shelf | null>(cachedShelf);
+  const [books, setBooks] = useState<Book[]>(() => snapshot?.books ?? []);
+  const [bookShelves, setBookShelves] = useState<BookShelf[]>(() => snapshot?.bookShelves ?? []);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !cachedShelf);
   const [notFoundError, setNotFoundError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<StatusBannerProps | null>(null);
 
@@ -100,7 +103,9 @@ export function ShelfDetailPage() {
         setLoading(false);
         return;
       }
-      setLoading(true);
+      if (!cachedShelf) {
+        setLoading(true);
+      }
       setNotFoundError(null);
       const result = await fetchBootstrap();
       if (!active) return;

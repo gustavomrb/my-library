@@ -154,14 +154,18 @@ export async function listOutboxFromDb(): Promise<OutboxOperation[]> {
   }
 }
 
+function pushFallbackOutbox(op: Omit<OutboxOperation, 'seq'>): OutboxOperation {
+  const saved: OutboxOperation = { ...op, seq: fallbackSeq++ };
+  fallbackOutbox.push(saved);
+  return saved;
+}
+
 export async function enqueueOutboxInDb(
   op: Omit<OutboxOperation, 'seq'>,
 ): Promise<OutboxOperation> {
   const db = await openOfflineDb();
   if (!db) {
-    const saved: OutboxOperation = { ...op, seq: fallbackSeq++ };
-    fallbackOutbox.push(saved);
-    return saved;
+    return pushFallbackOutbox(op);
   }
 
   try {
@@ -171,9 +175,7 @@ export async function enqueueOutboxInDb(
     await transactionDone(tx);
     return { ...op, seq };
   } catch {
-    const saved: OutboxOperation = { ...op, seq: fallbackSeq++ };
-    fallbackOutbox.push(saved);
-    return saved;
+    return pushFallbackOutbox(op);
   }
 }
 

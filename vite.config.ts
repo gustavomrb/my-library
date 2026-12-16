@@ -15,6 +15,17 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
+      {
+        name: 'html-app-metadata',
+        transformIndexHtml(html) {
+          return html
+            .replace(/<title>.*?<\/title>/, `<title>${appName}</title>`)
+            .replace(
+              /<meta name="apple-mobile-web-app-title" content=".*?" \/>/,
+              `<meta name="apple-mobile-web-app-title" content="${appShortName}" />`,
+            );
+        },
+      },
       react(),
       tailwindcss(),
       VitePWA({
