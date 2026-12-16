@@ -179,20 +179,102 @@ function stripJsonCodeFences(raw: string): string {
   return fenced ? fenced[1]!.trim() : trimmed;
 }
 
+function normalizeRecommendationCandidates(
+  rawItems: ReadonlyArray<{ title: string; authors: string[]; reason: string }>,
+) {
+  return rawItems
+    .map((item) => ({
+      title: item.title.trim(),
+      authors: item.authors.map((a) => a.trim()).filter(Boolean),
+      reason: item.reason.trim(),
+    }))
+    .filter((item) => item.title.length > 0 && item.authors.length > 0 && item.reason.length > 0);
+}
+
 export function createGeminiLlmProvider(options: GeminiLlmProviderOptions = {}): LlmProvider {
   const apiKey = options.apiKey?.trim();
   const model = options.model ?? DEFAULT_GEMINI_MODEL;
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
+  async function requestGeminiJson(params: {
+    prompt: string;
+    temperature: number;
+    requestTimeoutMs: number;
+    missingKeyMessage: string;
+    networkErrorMessage?: string;
+    quotaErrorMessage?: string;
+    httpErrorMessage?: string;
+  }): Promise<unknown | null> {
+    if (!apiKey) {
+      throw new LlmProviderUnavailableError(params.missingKeyMessage);
+    }
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model,
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), params.requestTimeoutMs);
+
+    let response: Response;
+    try {
+      response = await fetchImpl(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: params.prompt }],
+            },
+          ],
+          generationConfig: {
+            temperature: params.temperature,
+            responseMimeType: 'application/json',
+          },
+        }),
+        signal: controller.signal,
+      });
+    } catch {
+      throw new LlmProviderUnavailableError(params.networkErrorMessage);
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (!response.ok) {
+      if (response.status === 429 && params.quotaErrorMessage) {
+        throw new LlmProviderUnavailableError(params.quotaErrorMessage);
+      }
+      throw new LlmProviderUnavailableError(params.httpErrorMessage);
+    }
+
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new LlmProviderUnavailableError();
+    }
+
+    const rawText = (
+      payload as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      }
+    )?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+    if (!rawText) {
+      return null;
+    }
+
+    try {
+      return JSON.parse(stripJsonCodeFences(rawText));
+    } catch {
+      throw new LlmProviderUnavailableError();
+    }
+  }
+
   return {
     async detectSeries(input: SeriesDetectionInput): Promise<LlmSeriesDetectionResult> {
-      if (!apiKey) {
-        throw new LlmProviderUnavailableError(
-          'A identificação automática de Séries via IA não está configurada no servidor.',
-        );
-      }
-
       // Garante que apenas título, Autores e idioma são enviados no prompt.
       const strictInput: SeriesDetectionInput = {
         title: input.title,
@@ -200,64 +282,16 @@ export function createGeminiLlmProvider(options: GeminiLlmProviderOptions = {}):
         language: input.language,
       };
 
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model,
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const parsedJson = await requestGeminiJson({
+        prompt: buildSeriesPrompt(strictInput),
+        temperature: 0.1,
+        requestTimeoutMs: timeoutMs,
+        missingKeyMessage:
+          'A identificação automática de Séries via IA não está configurada no servidor.',
+      });
 
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), timeoutMs);
-
-      let response: Response;
-      try {
-        response = await fetchImpl(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: buildSeriesPrompt(strictInput) }],
-              },
-            ],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: 'application/json',
-            },
-          }),
-          signal: controller.signal,
-        });
-      } catch {
-        throw new LlmProviderUnavailableError();
-      } finally {
-        clearTimeout(timeout);
-      }
-
-      if (!response.ok) {
-        throw new LlmProviderUnavailableError();
-      }
-
-      let payload: unknown;
-      try {
-        payload = await response.json();
-      } catch {
-        throw new LlmProviderUnavailableError();
-      }
-
-      const rawText = (
-        payload as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        }
-      )?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-      if (!rawText) {
+      if (parsedJson === null) {
         return { seriesName: null, volumeNumber: null, knownVolumes: [] };
-      }
-
-      let parsedJson: unknown;
-      try {
-        parsedJson = JSON.parse(stripJsonCodeFences(rawText));
-      } catch {
-        throw new LlmProviderUnavailableError();
       }
 
       const validated = geminiSeriesResponseSchema.safeParse(parsedJson);
@@ -286,78 +320,20 @@ export function createGeminiLlmProvider(options: GeminiLlmProviderOptions = {}):
     async generateRecommendations(
       input: RecommendationGenerationInput,
     ): Promise<LlmRecommendationsResult> {
-      if (!apiKey) {
-        throw new LlmProviderUnavailableError(
-          'O motor de Recomendações via IA não está configurado no servidor.',
-        );
-      }
-
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model,
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), Math.max(timeoutMs, 20000));
-
-      let response: Response;
-      try {
-        response = await fetchImpl(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: buildRecommendationsPrompt(input) }],
-              },
-            ],
-            generationConfig: {
-              temperature: 0.5,
-              responseMimeType: 'application/json',
-            },
-          }),
-          signal: controller.signal,
-        });
-      } catch {
-        throw new LlmProviderUnavailableError(
+      const parsedJson = await requestGeminiJson({
+        prompt: buildRecommendationsPrompt(input),
+        temperature: 0.5,
+        requestTimeoutMs: Math.max(timeoutMs, 20000),
+        missingKeyMessage: 'O motor de Recomendações via IA não está configurado no servidor.',
+        networkErrorMessage:
           'Não foi possível gerar novas Recomendações agora. Suas Recomendações anteriores continuam disponíveis.',
-        );
-      } finally {
-        clearTimeout(timeout);
-      }
-
-      if (!response.ok) {
-        if (response.status === 429) {
-          throw new LlmProviderUnavailableError(
-            'O limite temporário do provedor de IA foi atingido. Tente novamente mais tarde.',
-          );
-        }
-        throw new LlmProviderUnavailableError(
+        quotaErrorMessage:
+          'O limite temporário do provedor de IA foi atingido. Tente novamente mais tarde.',
+        httpErrorMessage:
           'Não foi possível gerar novas Recomendações agora. Tente novamente em instantes.',
-        );
-      }
+      });
 
-      let payload: unknown;
-      try {
-        payload = await response.json();
-      } catch {
-        throw new LlmProviderUnavailableError();
-      }
-
-      const rawText = (
-        payload as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        }
-      )?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-      if (!rawText) {
-        throw new LlmProviderUnavailableError();
-      }
-
-      let parsedJson: unknown;
-      try {
-        parsedJson = JSON.parse(stripJsonCodeFences(rawText));
-      } catch {
+      if (parsedJson === null) {
         throw new LlmProviderUnavailableError();
       }
 
@@ -367,24 +343,10 @@ export function createGeminiLlmProvider(options: GeminiLlmProviderOptions = {}):
       }
 
       return {
-        forYou: validated.data.forYou
-          .map((item) => ({
-            title: item.title.trim(),
-            authors: item.authors.map((a) => a.trim()).filter(Boolean),
-            reason: item.reason.trim(),
-          }))
-          .filter((item) => item.title.length > 0 && item.authors.length > 0 && item.reason.length > 0),
+        forYou: normalizeRecommendationCandidates(validated.data.forYou),
         becauseYouRead: validated.data.becauseYouRead.map((group) => ({
           anchorBookId: group.anchorBookId.trim(),
-          items: group.items
-            .map((item) => ({
-              title: item.title.trim(),
-              authors: item.authors.map((a) => a.trim()).filter(Boolean),
-              reason: item.reason.trim(),
-            }))
-            .filter(
-              (item) => item.title.length > 0 && item.authors.length > 0 && item.reason.length > 0,
-            ),
+          items: normalizeRecommendationCandidates(group.items),
         })),
       };
     },

@@ -4,7 +4,7 @@ import type { DismissedRecommendationRow } from '../db/schema/recommendations.js
 import {
   buildRecommendationKey,
   countBooksWithRecommendationSignal,
-  type BecauseYouReadShelf,
+  type BecauseYouReadGroup,
   type RecommendationCard,
   type RecommendationsCache,
   type RecommendationsPayload,
@@ -303,12 +303,25 @@ function isExcluded(
   );
 }
 
+interface CandidateValidationContext {
+  metadataClient: BookMetadataClient;
+  preferredLanguages: readonly string[];
+  allowedLanguageSet: ReadonlySet<string>;
+  exclusionIndex: ExclusionIndex;
+  seenKeys: Set<string>;
+}
+
+function isAllowedLanguage(
+  rawLanguage: string | null,
+  allowedLanguageSet: ReadonlySet<string>,
+): boolean {
+  const code = normalizeLanguageCode(rawLanguage);
+  return code === null || allowedLanguageSet.has(code);
+}
+
 async function validateAndEnrichCandidate(
-  metadataClient: BookMetadataClient,
+  ctx: CandidateValidationContext,
   candidate: LlmRecommendationCandidate,
-  preferredLanguages: readonly string[],
-  exclusionIndex: ExclusionIndex,
-  seenKeys: Set<string>,
 ): Promise<RecommendationCard | null> {
   const title = candidate.title.trim();
   const authors = candidate.authors.map((a) => a.trim()).filter(Boolean);
@@ -318,19 +331,21 @@ async function validateAndEnrichCandidate(
   }
 
   const candidateKey = buildRecommendationKey(title, authors);
-  if (seenKeys.has(candidateKey) || isExcluded(exclusionIndex, title, authors, null)) {
+  if (ctx.seenKeys.has(candidateKey) || isExcluded(ctx.exclusionIndex, title, authors, null)) {
     return null;
   }
 
   const langFilter =
-    preferredLanguages.length === 1 && preferredLanguages[0] === 'pt' ? 'pt' : 'all';
+    ctx.preferredLanguages.length === 1 && ctx.preferredLanguages[0] === 'pt' ? 'pt' : 'all';
 
   try {
     const query = `${title} ${authors[0]}`.trim();
-    const searchRes = await searchBooksMetadata(metadataClient, query, langFilter);
+    const searchRes = await searchBooksMetadata(ctx.metadataClient, query, langFilter);
     const match = searchRes.results.find(
       (result) =>
-        titlesLookSimilar(title, result.title) && authorsOverlap(authors, result.authors),
+        titlesLookSimilar(title, result.title) &&
+        authorsOverlap(authors, result.authors) &&
+        isAllowedLanguage(result.language, ctx.allowedLanguageSet),
     );
     if (!match) {
       return null;
@@ -341,14 +356,14 @@ async function validateAndEnrichCandidate(
     const finalKey = buildRecommendationKey(finalTitle, finalAuthors);
 
     if (
-      seenKeys.has(finalKey) ||
-      isExcluded(exclusionIndex, finalTitle, finalAuthors, match.isbn)
+      ctx.seenKeys.has(finalKey) ||
+      isExcluded(ctx.exclusionIndex, finalTitle, finalAuthors, match.isbn)
     ) {
       return null;
     }
 
-    seenKeys.add(candidateKey);
-    seenKeys.add(finalKey);
+    ctx.seenKeys.add(candidateKey);
+    ctx.seenKeys.add(finalKey);
 
     return {
       id: crypto.randomUUID(),
@@ -374,6 +389,22 @@ async function validateAndEnrichCandidate(
   }
 }
 
+async function validateCandidateList(
+  ctx: CandidateValidationContext,
+  candidates: readonly LlmRecommendationCandidate[],
+  limit: number,
+): Promise<RecommendationCard[]> {
+  const validated: RecommendationCard[] = [];
+  for (const candidate of candidates) {
+    if (validated.length >= limit) break;
+    const card = await validateAndEnrichCandidate(ctx, candidate);
+    if (card) {
+      validated.push(card);
+    }
+  }
+  return validated;
+}
+
 export async function generateRecommendationsWithValidation(
   llmProvider: LlmProvider,
   metadataClient: BookMetadataClient,
@@ -389,26 +420,18 @@ export async function generateRecommendationsWithValidation(
   const input = buildRecommendationInput(options);
   const rawResult = await llmProvider.generateRecommendations(input);
 
-  const exclusionIndex = createExclusionIndex(options.books, options.dismissed);
-  const seenKeys = new Set<string>();
+  const ctx: CandidateValidationContext = {
+    metadataClient,
+    preferredLanguages: input.preferredLanguages,
+    allowedLanguageSet: new Set(input.preferredLanguages),
+    exclusionIndex: createExclusionIndex(options.books, options.dismissed),
+    seenKeys: new Set<string>(),
+  };
 
-  const forYou: RecommendationCard[] = [];
-  for (const candidate of rawResult.forYou) {
-    if (forYou.length >= MAX_FOR_YOU_ITEMS) break;
-    const validated = await validateAndEnrichCandidate(
-      metadataClient,
-      candidate,
-      input.preferredLanguages,
-      exclusionIndex,
-      seenKeys,
-    );
-    if (validated) {
-      forYou.push(validated);
-    }
-  }
+  const forYou = await validateCandidateList(ctx, rawResult.forYou, MAX_FOR_YOU_ITEMS);
 
   const anchorById = new Map(input.anchors.map((anchor) => [anchor.bookId, anchor]));
-  const becauseYouRead: BecauseYouReadShelf[] = [];
+  const becauseYouRead: BecauseYouReadGroup[] = [];
 
   for (const group of rawResult.becauseYouRead) {
     if (becauseYouRead.length >= MAX_BECAUSE_YOU_READ_SHELVES) break;
@@ -416,26 +439,12 @@ export async function generateRecommendationsWithValidation(
     if (!anchor) continue;
     if (becauseYouRead.some((existing) => existing.anchorBookId === anchor.bookId)) continue;
 
-    const shelfItems: RecommendationCard[] = [];
-    for (const candidate of group.items) {
-      if (shelfItems.length >= MAX_BECAUSE_YOU_READ_ITEMS) break;
-      const validated = await validateAndEnrichCandidate(
-        metadataClient,
-        candidate,
-        input.preferredLanguages,
-        exclusionIndex,
-        seenKeys,
-      );
-      if (validated) {
-        shelfItems.push(validated);
-      }
-    }
-
-    if (shelfItems.length > 0) {
+    const groupItems = await validateCandidateList(ctx, group.items, MAX_BECAUSE_YOU_READ_ITEMS);
+    if (groupItems.length > 0) {
       becauseYouRead.push({
         anchorBookId: anchor.bookId,
         anchorBookTitle: anchor.title,
-        items: shelfItems,
+        items: groupItems,
       });
     }
   }

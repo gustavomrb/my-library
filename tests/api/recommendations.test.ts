@@ -622,4 +622,125 @@ describe('API do Motor de Recomendações com privacidade estrita e pós-valida�
     expect(secondBatchAnchors).toContain('A Casa no Mar Cerúleo');
     expect(secondBatchAnchors).not.toEqual(firstBatchAnchors);
   });
+
+  it('descarta candidatos em idioma não autorizado na pós-validação e preserva cache anterior quando nenhum candidato é validado', async () => {
+    const metadataByQuery: Record<string, RawExternalBook[]> = {
+      'circe': [
+        {
+          provider: 'google_books',
+          externalId: 'gb-circe',
+          title: 'Circe',
+          authors: ['Madeline Miller'],
+          isbn: '9788542217001',
+          language: 'pt',
+          publisher: 'Planeta',
+          publishedYear: 2019,
+          totalPages: 368,
+          synopsis: 'A história de Circe.',
+          rawCategories: ['Fantasy'],
+          coverUrl: 'https://covers.example/circe.jpg',
+          externalRating: 4.6,
+          externalRatingsCount: 1520,
+        },
+      ],
+      'le rouge et le noir': [
+        {
+          provider: 'google_books',
+          externalId: 'gb-rouge',
+          title: 'Le Rouge et le Noir',
+          authors: ['Stendhal'],
+          isbn: '9782070360000',
+          language: 'fr',
+          publisher: 'Gallimard',
+          publishedYear: 1830,
+          totalPages: 500,
+          synopsis: 'Romance francês.',
+          rawCategories: ['Classics'],
+          coverUrl: 'https://covers.example/rouge.jpg',
+          externalRating: 4.2,
+          externalRatingsCount: 300,
+        },
+      ],
+    };
+
+    let returnOnlyHallucinations = false;
+    const fakeLlm = createFakeLlmProvider(async () => {
+      if (returnOnlyHallucinations) {
+        return {
+          forYou: [
+            {
+              title: 'Título Completamente Inventado',
+              authors: ['Ninguém'],
+              reason: 'Alucinação pura.',
+            },
+          ],
+          becauseYouRead: [],
+        };
+      }
+      return {
+        forYou: [
+          {
+            title: 'Le Rouge et le Noir',
+            authors: ['Stendhal'],
+            reason: 'Em francês (idioma não autorizado).',
+          },
+          {
+            title: 'Circe',
+            authors: ['Madeline Miller'],
+            reason: 'Em português (autorizado).',
+          },
+        ],
+        becauseYouRead: [],
+      };
+    });
+
+    const { app, cookie, addBook } = await setupAuthenticated({
+      llmProvider: fakeLlm.provider,
+      metadataClient: createStubMetadataClient(metadataByQuery),
+    });
+
+    await addBook({
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      language: 'pt',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lido',
+    });
+    await addBook({
+      title: 'Piranesi',
+      authors: ['Susanna Clarke'],
+      language: 'en',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lido',
+    });
+    await addBook({
+      title: 'O Hobbit',
+      authors: ['J.R.R. Tolkien'],
+      language: 'pt',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lendo',
+    });
+
+    const gen1Res = await app.request('/api/recommendations/generate', {
+      method: 'POST',
+      headers: { cookie },
+    });
+    expect(gen1Res.status).toBe(200);
+    const gen1 = (await gen1Res.json()) as GenerateRecommendationsResponse;
+    // Livro em 'fr' é descartado mesmo com preferredLanguages = ['pt', 'en']
+    expect(gen1.cache.payload.forYou.map((c) => c.title)).toEqual(['Circe']);
+
+    // Se a próxima tentativa só trouxer alucinações, retorna 502 e preserva o cache anterior
+    returnOnlyHallucinations = true;
+    const emptyRes = await app.request('/api/recommendations/generate', {
+      method: 'POST',
+      headers: { cookie },
+    });
+    expect(emptyRes.status).toBe(502);
+
+    const bootstrapRes = await app.request('/api/bootstrap', { headers: { cookie } });
+    const bootstrap = (await bootstrapRes.json()) as BootstrapResponse;
+    expect(bootstrap.recommendationsCache?.id).toBe(gen1.cache.id);
+    expect(bootstrap.recommendationsCache?.payload.forYou.map((c) => c.title)).toEqual(['Circe']);
+  });
 });

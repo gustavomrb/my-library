@@ -1,7 +1,7 @@
 import { BookOpen, Compass, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getLocalTodayIsoDate, type Book } from '@shared/books';
+import { getLocalTodayIsoDate, type Book, type CreateBookInput } from '@shared/books';
 import {
   MIN_BOOKS_WITH_SIGNAL,
   countBooksWithRecommendationSignal,
@@ -67,7 +67,29 @@ export function RecommendationsPage() {
     setGenerating(false);
   }
 
-  async function handleSaveWishlist(card: RecommendationCard) {
+  async function saveRecommendationAsBook(
+    card: RecommendationCard,
+    options: {
+      bookOverrides: Omit<
+        CreateBookInput,
+        | 'title'
+        | 'authors'
+        | 'isbn'
+        | 'language'
+        | 'publisher'
+        | 'publishedYear'
+        | 'totalPages'
+        | 'synopsis'
+        | 'genres'
+        | 'coverUrl'
+        | 'coverSource'
+        | 'externalRating'
+        | 'externalRatingsCount'
+      >;
+      itemStatus: 'saved_wishlist' | 'saved_read';
+      successText: string;
+    },
+  ): Promise<boolean> {
     setBusyItemId(card.id);
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -86,30 +108,41 @@ export function RecommendationsPage() {
       coverSource: card.coverUrl ? 'external' : 'typographic',
       externalRating: card.externalRating,
       externalRatingsCount: card.externalRatingsCount,
-      ownershipStatus: 'lista_de_desejos',
-      readingStatus: 'nao_iniciado',
+      ...options.bookOverrides,
     });
 
     if (!created.ok) {
       setErrorMessage(created.message);
       setBusyItemId(null);
-      return;
+      return false;
     }
 
     setBooks((prev) => [created.data, ...prev]);
 
     const updated = await updateRecommendationItem(card.id, {
-      status: 'saved_wishlist',
+      status: options.itemStatus,
       savedBookId: created.data.id,
     });
     if (updated.ok) {
       setCache(updated.data.cache);
-      setSuccessMessage(`"${card.title}" foi salvo na sua Lista de desejos.`);
+      setSuccessMessage(options.successText);
     } else {
       setErrorMessage(updated.message);
     }
 
     setBusyItemId(null);
+    return updated.ok;
+  }
+
+  async function handleSaveWishlist(card: RecommendationCard) {
+    await saveRecommendationAsBook(card, {
+      bookOverrides: {
+        ownershipStatus: 'lista_de_desejos',
+        readingStatus: 'nao_iniciado',
+      },
+      itemStatus: 'saved_wishlist',
+      successText: `"${card.title}" foi salvo na sua Lista de desejos.`,
+    });
   }
 
   async function handleConfirmAlreadyRead(values: {
@@ -117,55 +150,22 @@ export function RecommendationsPage() {
     isFavorite: boolean;
   }) {
     if (!alreadyReadCard) return;
-    const card = alreadyReadCard;
-    setBusyItemId(card.id);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-
-    const created = await createBook({
-      title: card.title,
-      authors: card.authors,
-      isbn: card.isbn,
-      language: card.language,
-      publisher: card.publisher,
-      publishedYear: card.publishedYear,
-      totalPages: card.totalPages,
-      synopsis: card.synopsis,
-      genres: card.genres,
-      coverUrl: card.coverUrl,
-      coverSource: card.coverUrl ? 'external' : 'typographic',
-      externalRating: card.externalRating,
-      externalRatingsCount: card.externalRatingsCount,
-      ownershipStatus: 'nao_possuo',
-      readingStatus: 'lido',
-      progressPercent: 100,
-      currentPage: card.totalPages,
-      finishedAt: getLocalTodayIsoDate(),
-      ratingHalfStars: values.ratingHalfStars,
-      isFavorite: values.isFavorite,
+    const ok = await saveRecommendationAsBook(alreadyReadCard, {
+      bookOverrides: {
+        ownershipStatus: 'nao_possuo',
+        readingStatus: 'lido',
+        progressPercent: 100,
+        currentPage: alreadyReadCard.totalPages,
+        finishedAt: getLocalTodayIsoDate(),
+        ratingHalfStars: values.ratingHalfStars,
+        isFavorite: values.isFavorite,
+      },
+      itemStatus: 'saved_read',
+      successText: `"${alreadyReadCard.title}" foi registrado como Lido na sua Biblioteca.`,
     });
-
-    if (!created.ok) {
-      setErrorMessage(created.message);
-      setBusyItemId(null);
-      return;
+    if (ok) {
+      setAlreadyReadCard(null);
     }
-
-    setBooks((prev) => [created.data, ...prev]);
-
-    const updated = await updateRecommendationItem(card.id, {
-      status: 'saved_read',
-      savedBookId: created.data.id,
-    });
-    if (updated.ok) {
-      setCache(updated.data.cache);
-      setSuccessMessage(`"${card.title}" foi registrado como Lido na sua Biblioteca.`);
-    } else {
-      setErrorMessage(updated.message);
-    }
-
-    setAlreadyReadCard(null);
-    setBusyItemId(null);
   }
 
   async function handleDismiss(card: RecommendationCard) {
@@ -192,7 +192,7 @@ export function RecommendationsPage() {
   const hasCards =
     cache !== null &&
     (cache.payload.forYou.length > 0 ||
-      cache.payload.becauseYouRead.some((shelf) => shelf.items.length > 0));
+      cache.payload.becauseYouRead.some((group) => group.items.length > 0));
 
   return (
     <div className="space-y-6">
@@ -345,27 +345,27 @@ export function RecommendationsPage() {
             </section>
           )}
 
-          {cache.payload.becauseYouRead.map((shelf) => (
+          {cache.payload.becauseYouRead.map((group) => (
             <section
-              key={shelf.anchorBookId}
-              aria-labelledby={`shelf-${shelf.anchorBookId}`}
+              key={group.anchorBookId}
+              aria-labelledby={`group-${group.anchorBookId}`}
               className="space-y-3.5"
             >
               <div className="flex items-baseline justify-between gap-2">
                 <h2
-                  id={`shelf-${shelf.anchorBookId}`}
+                  id={`group-${group.anchorBookId}`}
                   className="font-display text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]"
                 >
-                  Porque você leu {shelf.anchorBookTitle}
+                  Porque você leu {group.anchorBookTitle}
                 </h2>
                 <span className="text-[12.5px] text-[var(--muted)]">
-                  {shelf.items.length}{' '}
-                  {shelf.items.length === 1 ? 'Recomendação' : 'Recomendações'}
+                  {group.items.length}{' '}
+                  {group.items.length === 1 ? 'Recomendação' : 'Recomendações'}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {shelf.items.map((card) => (
+                {group.items.map((card) => (
                   <RecommendationCardItem
                     key={card.id}
                     card={card}

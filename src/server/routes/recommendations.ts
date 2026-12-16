@@ -60,7 +60,9 @@ export function serializeDismissedRecommendation(
   };
 }
 
-async function getLatestCacheRow(db: AppDatabase): Promise<RecommendationsCacheRow | null> {
+async function getLatestCacheRow(
+  db: Pick<AppDatabase, 'select'>,
+): Promise<RecommendationsCacheRow | null> {
   const rows = await db
     .select()
     .from(recommendationsCache)
@@ -82,11 +84,11 @@ function removeDismissedFromPayload(
   return {
     forYou: payload.forYou.filter(shouldKeep),
     becauseYouRead: payload.becauseYouRead
-      .map((shelf) => ({
-        ...shelf,
-        items: shelf.items.filter(shouldKeep),
+      .map((group) => ({
+        ...group,
+        items: group.items.filter(shouldKeep),
       }))
-      .filter((shelf) => shelf.items.length > 0),
+      .filter((group) => group.items.length > 0),
   };
 }
 
@@ -118,9 +120,9 @@ function updateItemInPayload(
 
   const nextPayload: RecommendationsPayload = {
     forYou: payload.forYou.map(mapCard),
-    becauseYouRead: payload.becauseYouRead.map((shelf) => ({
-      ...shelf,
-      items: shelf.items.map(mapCard),
+    becauseYouRead: payload.becauseYouRead.map((group) => ({
+      ...group,
+      items: group.items.map(mapCard),
     })),
   };
 
@@ -172,6 +174,19 @@ export function createRecommendationRoutes(
         {
           error:
             'Não foi possível gerar novas Recomendações agora. Suas Recomendações anteriores continuam disponíveis.',
+        },
+        502,
+      );
+    }
+
+    const hasValidatedCards =
+      generated.payload.forYou.length > 0 ||
+      generated.payload.becauseYouRead.some((group) => group.items.length > 0);
+    if (!hasValidatedCards && previousCache) {
+      return c.json(
+        {
+          error:
+            'Não foi possível validar novos títulos nesta tentativa. Suas Recomendações anteriores continuam disponíveis.',
         },
         502,
       );
@@ -237,12 +252,7 @@ export function createRecommendationRoutes(
         .limit(1);
       const dismissedRow = dismissedRows[0]!;
 
-      const cacheRows = await tx
-        .select()
-        .from(recommendationsCache)
-        .orderBy(desc(recommendationsCache.generatedAt))
-        .limit(1);
-      const currentCache = cacheRows[0] ?? null;
+      const currentCache = await getLatestCacheRow(tx);
 
       let updatedCache: RecommendationsCacheRow | null = null;
       if (currentCache) {

@@ -31,7 +31,7 @@ export interface RecommendationCard {
   savedBookId: string | null;
 }
 
-export interface BecauseYouReadShelf {
+export interface BecauseYouReadGroup {
   anchorBookId: string;
   anchorBookTitle: string;
   items: RecommendationCard[];
@@ -39,7 +39,7 @@ export interface BecauseYouReadShelf {
 
 export interface RecommendationsPayload {
   forYou: RecommendationCard[];
-  becauseYouRead: BecauseYouReadShelf[];
+  becauseYouRead: BecauseYouReadGroup[];
 }
 
 export interface RecommendationsCache {
