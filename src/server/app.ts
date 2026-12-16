@@ -10,6 +10,7 @@ import type { BookMetadataClient } from './metadata/types.js';
 import { createAccountRoutes } from './routes/account.js';
 import { createBookRoutes, createBootstrapRoutes } from './routes/books.js';
 import { createCoverRoutes } from './routes/covers.js';
+import { createExportRoutes } from './routes/export.js';
 import { createNoteRoutes } from './routes/notes.js';
 import { createRecommendationRoutes } from './routes/recommendations.js';
 import { createSeriesRoutes } from './routes/series.js';
@@ -89,6 +90,7 @@ export function createApp(options: CreateAppOptions) {
     }),
   );
   app.route('/api/covers', createCoverRoutes(options.db, { coverStorage }));
+  app.route('/api/export', createExportRoutes(options.db));
   app.route('/api/notes', createNoteRoutes(options.db));
   app.route(
     '/api/recommendations',

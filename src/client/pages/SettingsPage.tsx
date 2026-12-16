@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { LogOut } from 'lucide-react';
+import { Download, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { StatusBanner } from '../components/StatusBanner';
 import { useAuth } from '../context/AuthContext';
 import { useSync } from '../context/SyncContext';
-import { changeAccountPassword } from '../lib/api';
+import { changeAccountPassword, downloadLibraryExport } from '../lib/api';
 
 export function SettingsPage() {
   const { user, updateName, signOut } = useAuth();
@@ -26,8 +26,20 @@ export function SettingsPage() {
   } | null>(null);
   const [savingPassword, setSavingPassword] = useState(false);
 
+  const [exporting, setExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState<{
+    tone: 'success' | 'error' | 'info';
+    text: string;
+  } | null>(null);
+
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOnline && exportStatus?.tone === 'info') {
+      setExportStatus(null);
+    }
+  }, [isOnline, exportStatus?.tone]);
 
   useEffect(() => {
     if (user?.name !== undefined) {
@@ -95,6 +107,35 @@ export function SettingsPage() {
       setPasswordStatus({ type: 'success', text: 'Senha alterada com sucesso.' });
     } finally {
       setSavingPassword(false);
+    }
+  }
+
+  async function handleExportLibrary() {
+    setExportStatus(null);
+    if (!isOnline) {
+      setExportStatus({
+        tone: 'info',
+        text: 'Você está sem conexão. A exportação da Biblioteca em JSON exige conexão com a internet.',
+      });
+      return;
+    }
+
+    setExporting(true);
+    try {
+      const result = await downloadLibraryExport();
+      if (!result.ok) {
+        setExportStatus({
+          tone: result.offline ? 'info' : 'error',
+          text: result.message,
+        });
+        return;
+      }
+      setExportStatus({
+        tone: 'success',
+        text: `Exportação concluída (${result.filename}).`,
+      });
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -249,7 +290,40 @@ export function SettingsPage() {
         </form>
       </section>
 
-      {/* Bloco 3: Sair da conta */}
+      {/* Bloco 3: Exportar Biblioteca (JSON) */}
+      <section className="soft-card rounded-[20px] p-5 sm:p-6">
+        <h2 className="font-display text-[16.5px] font-bold text-[var(--ink)]">
+          Exportar Biblioteca
+        </h2>
+        <p className="text-[13px] text-[var(--muted)] mt-1">
+          Baixe uma cópia completa e estruturada em JSON com todos os seus Livros, Anotações,
+          Prateleiras, Séries e Recomendações dispensadas.
+        </p>
+
+        {!isOnline ? (
+          <StatusBanner
+            tone="info"
+            message="Você está sem conexão. A exportação da Biblioteca em JSON exige conexão com a internet."
+            className="mt-3"
+          />
+        ) : (
+          exportStatus && (
+            <StatusBanner tone={exportStatus.tone} message={exportStatus.text} className="mt-3" />
+          )
+        )}
+
+        <button
+          type="button"
+          onClick={handleExportLibrary}
+          disabled={exporting}
+          className="mt-4 inline-flex items-center gap-2 soft-btn-primary px-4 py-2.5 text-[14px] cursor-pointer disabled:opacity-60"
+        >
+          <Download className="w-4 h-4" strokeWidth={2} />
+          <span>{exporting ? 'Exportando...' : 'Exportar Biblioteca (JSON)'}</span>
+        </button>
+      </section>
+
+      {/* Bloco 4: Sair da conta */}
       <section className="soft-card rounded-[20px] p-5 sm:p-6">
         <h2 className="font-display text-[16.5px] font-bold text-[var(--ink)]">
           Sessão

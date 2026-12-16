@@ -185,3 +185,66 @@ export async function signOutAccount(): Promise<ApiResult> {
 
   return { ok: true, data: undefined };
 }
+
+export type ExportLibraryResult =
+  | { ok: true; filename: string }
+  | { ok: false; offline: boolean; message: string };
+
+const OFFLINE_EXPORT_MESSAGE =
+  'Você está sem conexão. A exportação da Biblioteca em JSON exige conexão com a internet.';
+
+function extractFilenameFromDisposition(header: string | null): string {
+  if (header) {
+    const quotedMatch = header.match(/filename="([^"]+)"/i);
+    if (quotedMatch?.[1]) {
+      return quotedMatch[1];
+    }
+    const bareMatch = header.match(/filename=([^;\s]+)/i);
+    if (bareMatch?.[1]) {
+      return bareMatch[1];
+    }
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  return `biblioteca-pessoal-${today}.json`;
+}
+
+export async function downloadLibraryExport(): Promise<ExportLibraryResult> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { ok: false, offline: true, message: OFFLINE_EXPORT_MESSAGE };
+  }
+
+  let res: Response;
+  try {
+    res = await fetch('/api/export', {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    });
+  } catch {
+    return { ok: false, offline: true, message: OFFLINE_EXPORT_MESSAGE };
+  }
+
+  if (!res.ok) {
+    const message = await parseErrorMessage(
+      res,
+      'Não foi possível exportar sua Biblioteca no momento.',
+    );
+    return { ok: false, offline: false, message };
+  }
+
+  const filename = extractFilenameFromDisposition(res.headers.get('content-disposition'));
+  const blob = await res.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => {
+    URL.revokeObjectURL(objectUrl);
+  }, 1000);
+
+  return { ok: true, filename };
+}
