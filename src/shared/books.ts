@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import type { Note } from './notes.js';
+import type {
+  DismissedRecommendation,
+  RecommendationsCache,
+} from './recommendations.js';
 import {
   detectedKnownVolumeSchema,
   optionalSeriesVolumeSchema,
@@ -437,6 +441,8 @@ export interface BootstrapResponse {
   bookShelves: BookShelf[];
   series: Series[];
   seriesKnownVolumes: SeriesKnownVolume[];
+  recommendationsCache: RecommendationsCache | null;
+  dismissedRecommendations: DismissedRecommendation[];
   syncedAt: string;
 }
 

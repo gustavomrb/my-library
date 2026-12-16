@@ -1,29 +1,394 @@
-import { Compass } from 'lucide-react';
+import { BookOpen, Compass, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { getLocalTodayIsoDate, type Book } from '@shared/books';
+import {
+  MIN_BOOKS_WITH_SIGNAL,
+  countBooksWithRecommendationSignal,
+  hasNewSignalsSinceCache,
+  type RecommendationCard,
+  type RecommendationsCache,
+} from '@shared/recommendations';
+import { RecommendationAlreadyReadModal } from '../components/RecommendationAlreadyReadModal';
+import { RecommendationCardItem } from '../components/RecommendationCardItem';
+import { StatusBanner } from '../components/StatusBanner';
+import { createBook, fetchBootstrap } from '../lib/books-api';
+import {
+  dismissRecommendation,
+  generateRecommendations,
+  updateRecommendationItem,
+} from '../lib/recommendations-api';
 
 export function RecommendationsPage() {
+  const [books, setBooks] = useState<Book[]>([]);
+  const [cache, setCache] = useState<RecommendationsCache | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const [alreadyReadCard, setAlreadyReadCard] = useState<RecommendationCard | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    const res = await fetchBootstrap();
+    if (res.ok) {
+      setBooks(res.data.books);
+      setCache(res.data.recommendationsCache);
+      setErrorMessage(null);
+    } else {
+      setErrorMessage(res.message);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const signalCount = useMemo(() => countBooksWithRecommendationSignal(books), [books]);
+  const hasEnoughSignal = signalCount >= MIN_BOOKS_WITH_SIGNAL;
+  const shouldSuggestRefresh = useMemo(
+    () => hasEnoughSignal && hasNewSignalsSinceCache(cache, books),
+    [hasEnoughSignal, cache, books],
+  );
+
+  async function handleGenerate() {
+    setGenerating(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    const res = await generateRecommendations();
+    if (res.ok) {
+      setCache(res.data.cache);
+      setSuccessMessage('Novas Recomendações prontas para você explorar.');
+    } else {
+      setErrorMessage(res.message);
+    }
+    setGenerating(false);
+  }
+
+  async function handleSaveWishlist(card: RecommendationCard) {
+    setBusyItemId(card.id);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const created = await createBook({
+      title: card.title,
+      authors: card.authors,
+      isbn: card.isbn,
+      language: card.language,
+      publisher: card.publisher,
+      publishedYear: card.publishedYear,
+      totalPages: card.totalPages,
+      synopsis: card.synopsis,
+      genres: card.genres,
+      coverUrl: card.coverUrl,
+      coverSource: card.coverUrl ? 'external' : 'typographic',
+      externalRating: card.externalRating,
+      externalRatingsCount: card.externalRatingsCount,
+      ownershipStatus: 'lista_de_desejos',
+      readingStatus: 'nao_iniciado',
+    });
+
+    if (!created.ok) {
+      setErrorMessage(created.message);
+      setBusyItemId(null);
+      return;
+    }
+
+    setBooks((prev) => [created.data, ...prev]);
+
+    const updated = await updateRecommendationItem(card.id, {
+      status: 'saved_wishlist',
+      savedBookId: created.data.id,
+    });
+    if (updated.ok) {
+      setCache(updated.data.cache);
+      setSuccessMessage(`"${card.title}" foi salvo na sua Lista de desejos.`);
+    } else {
+      setErrorMessage(updated.message);
+    }
+
+    setBusyItemId(null);
+  }
+
+  async function handleConfirmAlreadyRead(values: {
+    ratingHalfStars: number | null;
+    isFavorite: boolean;
+  }) {
+    if (!alreadyReadCard) return;
+    const card = alreadyReadCard;
+    setBusyItemId(card.id);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const created = await createBook({
+      title: card.title,
+      authors: card.authors,
+      isbn: card.isbn,
+      language: card.language,
+      publisher: card.publisher,
+      publishedYear: card.publishedYear,
+      totalPages: card.totalPages,
+      synopsis: card.synopsis,
+      genres: card.genres,
+      coverUrl: card.coverUrl,
+      coverSource: card.coverUrl ? 'external' : 'typographic',
+      externalRating: card.externalRating,
+      externalRatingsCount: card.externalRatingsCount,
+      ownershipStatus: 'nao_possuo',
+      readingStatus: 'lido',
+      progressPercent: 100,
+      currentPage: card.totalPages,
+      finishedAt: getLocalTodayIsoDate(),
+      ratingHalfStars: values.ratingHalfStars,
+      isFavorite: values.isFavorite,
+    });
+
+    if (!created.ok) {
+      setErrorMessage(created.message);
+      setBusyItemId(null);
+      return;
+    }
+
+    setBooks((prev) => [created.data, ...prev]);
+
+    const updated = await updateRecommendationItem(card.id, {
+      status: 'saved_read',
+      savedBookId: created.data.id,
+    });
+    if (updated.ok) {
+      setCache(updated.data.cache);
+      setSuccessMessage(`"${card.title}" foi registrado como Lido na sua Biblioteca.`);
+    } else {
+      setErrorMessage(updated.message);
+    }
+
+    setAlreadyReadCard(null);
+    setBusyItemId(null);
+  }
+
+  async function handleDismiss(card: RecommendationCard) {
+    setBusyItemId(card.id);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    const res = await dismissRecommendation({
+      itemId: card.id,
+      title: card.title,
+      authors: card.authors,
+      isbn: card.isbn,
+    });
+
+    if (res.ok) {
+      setCache(res.data.cache);
+    } else {
+      setErrorMessage(res.message);
+    }
+
+    setBusyItemId(null);
+  }
+
+  const hasCards =
+    cache !== null &&
+    (cache.payload.forYou.length > 0 ||
+      cache.payload.becauseYouRead.some((shelf) => shelf.items.length > 0));
+
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-[25px] md:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
-          Recomendações
-        </h1>
-        <p className="text-[13.5px] text-[var(--muted)] mt-1">
-          Descobertas alinhadas ao seu gosto real, mantendo suas Anotações sempre privadas.
-        </p>
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-[25px] md:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
+            Recomendações
+          </h1>
+          <p className="text-[13.5px] text-[var(--muted)] mt-1">
+            Descobertas fora da sua Biblioteca, mantendo suas Anotações e textos livres 100%
+            privados.
+          </p>
+        </div>
+
+        {!loading && hasEnoughSignal && (
+          <button
+            type="button"
+            disabled={generating}
+            onClick={() => void handleGenerate()}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-white px-4 py-2.5 text-[13.5px] font-semibold hover:bg-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60 self-start sm:self-auto"
+          >
+            <RefreshCw className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
+            {generating
+              ? 'Gerando recomendações...'
+              : cache
+                ? 'Gerar novas recomendações'
+                : 'Gerar recomendações'}
+          </button>
+        )}
       </header>
 
-      <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
-        <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
-          <Compass className="w-5 h-5" strokeWidth={2} />
+      {errorMessage && <StatusBanner tone="error" message={errorMessage} />}
+      {successMessage && <StatusBanner tone="success" message={successMessage} />}
+
+      {shouldSuggestRefresh && (
+        <div
+          role="status"
+          className="rounded-[18px] bg-[var(--soft)] border border-[var(--border)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+        >
+          <p className="text-[13px] text-[var(--ink-2)]">
+            Você registrou novas leituras ou Avaliações desde esta leva. Atualize para refletir seu
+            gosto recente.
+          </p>
+          <button
+            type="button"
+            disabled={generating}
+            onClick={() => void handleGenerate()}
+            className="text-[13px] font-semibold text-[var(--accent)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-60"
+          >
+            Atualizar agora
+          </button>
         </div>
-        <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
-          Recomendações em preparação
-        </h2>
-        <p className="text-[14px] text-[var(--muted)] mt-1 max-w-[46ch]">
-          Assim que você registrar e avaliar seus Livros na Biblioteca, suas Recomendações pessoais
-          aparecerão aqui.
-        </p>
-      </section>
+      )}
+
+      {loading ? (
+        <div className="soft-card rounded-[22px] p-8 text-center text-[14px] text-[var(--muted)]">
+          Carregando Recomendações...
+        </div>
+      ) : !hasEnoughSignal && !hasCards ? (
+        <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
+            <BookOpen className="w-5 h-5" strokeWidth={2} />
+          </div>
+          <h2 className="font-display text-[18px] font-bold text-[var(--ink)]">
+            Falta pouco para calibrar seu gosto
+          </h2>
+          <p className="text-[14px] text-[var(--muted)] mt-1.5 max-w-[48ch] leading-relaxed">
+            Para gerar Recomendações sob medida, registre pelo menos{' '}
+            <strong className="text-[var(--ink-2)]">{MIN_BOOKS_WITH_SIGNAL} Livros com sinal</strong>{' '}
+            na sua Biblioteca (em <strong className="text-[var(--ink-2)]">Lido</strong>,{' '}
+            <strong className="text-[var(--ink-2)]">Lendo</strong>, marcados como{' '}
+            <strong className="text-[var(--ink-2)]">Favorito</strong> ou com{' '}
+            <strong className="text-[var(--ink-2)]">Avaliação</strong>).
+          </p>
+
+          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--soft)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--ink-2)]">
+            {signalCount} de {MIN_BOOKS_WITH_SIGNAL} Livros com sinal
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <Link
+              to="/adicionar"
+              className="rounded-full bg-[var(--accent)] text-white px-4 py-2 text-[13px] font-semibold hover:bg-[var(--accent-dark)] transition-colors"
+            >
+              Adicionar Livro
+            </Link>
+            <Link
+              to="/biblioteca"
+              className="rounded-full bg-[var(--soft)] text-[var(--ink-2)] px-4 py-2 text-[13px] font-semibold hover:bg-[var(--soft-hover)] transition-colors"
+            >
+              Ir para Biblioteca
+            </Link>
+          </div>
+        </section>
+      ) : !hasCards ? (
+        <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
+            <Compass className="w-5 h-5" strokeWidth={2} />
+          </div>
+          <h2 className="font-display text-[18px] font-bold text-[var(--ink)]">
+            Pronto para descobrir novas leituras
+          </h2>
+          <p className="text-[14px] text-[var(--muted)] mt-1.5 max-w-[48ch] leading-relaxed">
+            Você já tem {signalCount} Livros com sinal na Biblioteca. Gere sua primeira leva de
+            Recomendações validadas contra bases reais de livros.
+          </p>
+          <p className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] text-[var(--muted)]">
+            <ShieldCheck className="w-4 h-4 text-[var(--acervo-fg)]" />
+            Suas Anotações, impressões pessoais e nomes de Prateleiras nunca saem da sua conta.
+          </p>
+          <button
+            type="button"
+            disabled={generating}
+            onClick={() => void handleGenerate()}
+            className="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--accent)] text-white px-5 py-2.5 text-[13.5px] font-semibold hover:bg-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
+            {generating ? 'Gerando recomendações...' : 'Gerar recomendações'}
+          </button>
+        </section>
+      ) : (
+        <div className="space-y-8">
+          {cache.payload.forYou.length > 0 && (
+            <section aria-labelledby="section-for-you" className="space-y-3.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <h2
+                  id="section-for-you"
+                  className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]"
+                >
+                  Para você
+                </h2>
+                <span className="text-[12.5px] text-[var(--muted)]">
+                  {cache.payload.forYou.length}{' '}
+                  {cache.payload.forYou.length === 1 ? 'Recomendação' : 'Recomendações'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {cache.payload.forYou.map((card) => (
+                  <RecommendationCardItem
+                    key={card.id}
+                    card={card}
+                    busy={busyItemId === card.id}
+                    onSaveWishlist={(item) => void handleSaveWishlist(item)}
+                    onOpenAlreadyRead={(item) => setAlreadyReadCard(item)}
+                    onDismiss={(item) => void handleDismiss(item)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {cache.payload.becauseYouRead.map((shelf) => (
+            <section
+              key={shelf.anchorBookId}
+              aria-labelledby={`shelf-${shelf.anchorBookId}`}
+              className="space-y-3.5"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <h2
+                  id={`shelf-${shelf.anchorBookId}`}
+                  className="font-display text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]"
+                >
+                  Porque você leu {shelf.anchorBookTitle}
+                </h2>
+                <span className="text-[12.5px] text-[var(--muted)]">
+                  {shelf.items.length}{' '}
+                  {shelf.items.length === 1 ? 'Recomendação' : 'Recomendações'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {shelf.items.map((card) => (
+                  <RecommendationCardItem
+                    key={card.id}
+                    card={card}
+                    busy={busyItemId === card.id}
+                    onSaveWishlist={(item) => void handleSaveWishlist(item)}
+                    onOpenAlreadyRead={(item) => setAlreadyReadCard(item)}
+                    onDismiss={(item) => void handleDismiss(item)}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {alreadyReadCard && (
+        <RecommendationAlreadyReadModal
+          card={alreadyReadCard}
+          busy={busyItemId === alreadyReadCard.id}
+          onClose={() => setAlreadyReadCard(null)}
+          onConfirm={handleConfirmAlreadyRead}
+        />
+      )}
     </div>
   );
 }

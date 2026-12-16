@@ -59,6 +59,9 @@ function createFakeLlmProvider(
       calls.push(input);
       return handler(input);
     },
+    async generateRecommendations() {
+      return { forYou: [], becauseYouRead: [] };
+    },
   };
   return { provider, calls };
 }

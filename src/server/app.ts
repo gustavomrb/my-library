@@ -11,6 +11,7 @@ import { createAccountRoutes } from './routes/account.js';
 import { createBookRoutes, createBootstrapRoutes } from './routes/books.js';
 import { createCoverRoutes } from './routes/covers.js';
 import { createNoteRoutes } from './routes/notes.js';
+import { createRecommendationRoutes } from './routes/recommendations.js';
 import { createSeriesRoutes } from './routes/series.js';
 import { createShelfRoutes } from './routes/shelves.js';
 
@@ -89,6 +90,13 @@ export function createApp(options: CreateAppOptions) {
   );
   app.route('/api/covers', createCoverRoutes(options.db, { coverStorage }));
   app.route('/api/notes', createNoteRoutes(options.db));
+  app.route(
+    '/api/recommendations',
+    createRecommendationRoutes(options.db, {
+      llmProvider,
+      metadataClient: bookMetadataClient,
+    }),
+  );
   app.route(
     '/api/series',
     createSeriesRoutes(options.db, {

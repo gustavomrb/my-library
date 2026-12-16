@@ -30,7 +30,9 @@ import type { AppDatabase } from '../db/client.js';
 import {
   bookShelves,
   books,
+  dismissedRecommendations,
   notes,
+  recommendationsCache,
   series,
   seriesKnownVolumes,
   shelves,
@@ -54,6 +56,10 @@ import {
 import { createHttpBookMetadataClient } from '../metadata/http-client.js';
 import type { BookMetadataClient } from '../metadata/types.js';
 import { createBookNoteHandler, serializeNote } from './notes.js';
+import {
+  serializeDismissedRecommendation,
+  serializeRecommendationsCache,
+} from './recommendations.js';
 import {
   serializeBookShelf,
   serializeShelf,
@@ -195,15 +201,32 @@ export function createBootstrapRoutes(db: AppDatabase) {
   const routes = new Hono<{ Variables: AppVariables }>();
 
   routes.get('/', async (c) => {
-    const [bookRows, noteRows, shelfRows, bookShelfRows, seriesRows, knownVolumeRows] =
-      await Promise.all([
-        db.select().from(books).orderBy(desc(books.createdAt)),
-        db.select().from(notes).orderBy(desc(notes.createdAt), desc(notes.id)),
-        db.select().from(shelves).orderBy(asc(shelves.normalizedName)),
-        db.select().from(bookShelves).orderBy(desc(bookShelves.addedAt)),
-        db.select().from(series).orderBy(asc(series.normalizedName)),
-        db.select().from(seriesKnownVolumes).orderBy(asc(seriesKnownVolumes.title)),
-      ]);
+    const [
+      bookRows,
+      noteRows,
+      shelfRows,
+      bookShelfRows,
+      seriesRows,
+      knownVolumeRows,
+      cacheRows,
+      dismissedRows,
+    ] = await Promise.all([
+      db.select().from(books).orderBy(desc(books.createdAt)),
+      db.select().from(notes).orderBy(desc(notes.createdAt), desc(notes.id)),
+      db.select().from(shelves).orderBy(asc(shelves.normalizedName)),
+      db.select().from(bookShelves).orderBy(desc(bookShelves.addedAt)),
+      db.select().from(series).orderBy(asc(series.normalizedName)),
+      db.select().from(seriesKnownVolumes).orderBy(asc(seriesKnownVolumes.title)),
+      db
+        .select()
+        .from(recommendationsCache)
+        .orderBy(desc(recommendationsCache.generatedAt))
+        .limit(1),
+      db
+        .select()
+        .from(dismissedRecommendations)
+        .orderBy(desc(dismissedRecommendations.dismissedAt)),
+    ]);
     const payload: BootstrapResponse = {
       books: bookRows.map(serializeBook),
       notes: noteRows.map(serializeNote),
@@ -213,6 +236,8 @@ export function createBootstrapRoutes(db: AppDatabase) {
       seriesKnownVolumes: knownVolumeRows
         .map(serializeSeriesKnownVolume)
         .sort(compareSeriesVolumes),
+      recommendationsCache: cacheRows[0] ? serializeRecommendationsCache(cacheRows[0]) : null,
+      dismissedRecommendations: dismissedRows.map(serializeDismissedRecommendation),
       syncedAt: new Date().toISOString(),
     };
     return c.json(payload);
