@@ -79,13 +79,15 @@ export function formatExternalRating(rating: number): string {
   return rating.toFixed(1).replace('.', ',');
 }
 
+export const PORTUGUESE_LANGUAGE_LABEL = 'Português';
+
 const LANGUAGE_MAP: Record<string, string> = {
-  pt: 'Português',
-  'pt-br': 'Português',
-  'pt-pt': 'Português',
-  por: 'Português',
-  portuguese: 'Português',
-  portugues: 'Português',
+  pt: PORTUGUESE_LANGUAGE_LABEL,
+  'pt-br': PORTUGUESE_LANGUAGE_LABEL,
+  'pt-pt': PORTUGUESE_LANGUAGE_LABEL,
+  por: PORTUGUESE_LANGUAGE_LABEL,
+  portuguese: PORTUGUESE_LANGUAGE_LABEL,
+  portugues: PORTUGUESE_LANGUAGE_LABEL,
   en: 'Inglês',
   'en-us': 'Inglês',
   'en-gb': 'Inglês',

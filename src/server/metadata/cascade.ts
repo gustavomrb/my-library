@@ -4,6 +4,7 @@ import {
   normalizeExternalGenres,
   normalizeIsbn,
   normalizeLanguageLabel,
+  PORTUGUESE_LANGUAGE_LABEL,
   type ExternalBookMetadata,
   type MetadataProvider,
   type SearchLangFilter,
@@ -274,7 +275,19 @@ const MAX_SEARCH_RESULTS = 10;
 
 function matchesSearchLanguage(book: ExternalBookMetadata, lang: SearchLangFilter): boolean {
   if (lang === 'all') return true;
-  return book.language === 'Português';
+  return book.language === PORTUGUESE_LANGUAGE_LABEL;
+}
+
+function prepareSearchResults(
+  items: RawExternalBook[],
+  lang: SearchLangFilter,
+): ExternalBookMetadata[] {
+  return deduplicateResults(
+    items
+      .filter((item) => item.title.trim().length > 0)
+      .map((item) => normalizeRawExternalBook(item))
+      .filter((item) => matchesSearchLanguage(item, lang)),
+  ).slice(0, MAX_SEARCH_RESULTS);
 }
 
 export async function searchBooksMetadata(
@@ -306,12 +319,7 @@ export async function searchBooksMetadata(
   // 1. Google Books (primária)
   const gbItems = await tracker.run(() => client.searchGoogleBooks(trimmedQuery, lang));
   if (gbItems) {
-    const normalized = deduplicateResults(
-      gbItems
-        .filter((item) => item.title.trim().length > 0)
-        .map((item) => normalizeRawExternalBook(item))
-        .filter((item) => matchesSearchLanguage(item, lang)),
-    ).slice(0, MAX_SEARCH_RESULTS);
+    const normalized = prepareSearchResults(gbItems, lang);
     if (normalized.length > 0) {
       results = normalized;
       providersUsed.push('google_books');
@@ -322,12 +330,7 @@ export async function searchBooksMetadata(
   if (results.length === 0) {
     const olItems = await tracker.run(() => client.searchOpenLibrary(trimmedQuery, lang));
     if (olItems) {
-      const normalized = deduplicateResults(
-        olItems
-          .filter((item) => item.title.trim().length > 0)
-          .map((item) => normalizeRawExternalBook(item))
-          .filter((item) => matchesSearchLanguage(item, lang)),
-      ).slice(0, MAX_SEARCH_RESULTS);
+      const normalized = prepareSearchResults(olItems, lang);
       if (normalized.length > 0) {
         results = normalized;
         providersUsed.push('open_library');

@@ -1,4 +1,8 @@
-import { normalizeIsbn, type SearchLangFilter } from '../../shared/metadata.js';
+import {
+  normalizeIsbn,
+  PORTUGUESE_LANGUAGE_LABEL,
+  type SearchLangFilter,
+} from '../../shared/metadata.js';
 import type { BookMetadataClient, RawExternalBook } from './types.js';
 
 interface GoogleBooksIndustryIdentifier {
@@ -258,7 +262,7 @@ export function createHttpBookMetadataClient(
         title: data.title,
         authors: data.authors ?? [],
         isbn: normalizeIsbn(data.isbn ?? isbn),
-        language: 'Português',
+        language: PORTUGUESE_LANGUAGE_LABEL,
         publisher: data.publisher ?? null,
         publishedYear: typeof data.year === 'number' ? data.year : null,
         totalPages:
