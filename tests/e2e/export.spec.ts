@@ -91,7 +91,7 @@ test('exporta JSON completo da Biblioteca em /configuracoes quando online e exib
   ).toBe(200);
 
   await page.goto('/configuracoes');
-  await expect(page.getByRole('heading', { name: 'Exportar Biblioteca' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Exportar Biblioteca (JSON)' })).toBeVisible();
 
   // 1. Download online
   const [download] = await Promise.all([

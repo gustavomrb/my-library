@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { asc, desc, eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import {
   bookIdSchema,
@@ -28,25 +28,17 @@ import type { AppVariables } from '../app.js';
 import { deleteUploadedCoverBlob, type CoverStorage } from '../covers/types.js';
 import type { AppDatabase } from '../db/client.js';
 import {
-  bookShelves,
   books,
-  dismissedRecommendations,
-  notes,
   recommendationsCache,
-  series,
-  seriesKnownVolumes,
-  shelves,
   type BookRow,
 } from '../db/schema/index.js';
+import { loadLibraryDomainSnapshot } from '../library-snapshot.js';
 import {
   cleanupOrphanSeries,
   formatNumericVolume,
   resolveBookSeriesLink,
-  serializeSeries,
-  serializeSeriesKnownVolume,
   upsertKnownVolumesForSeries,
 } from '../series/repository.js';
-import { compareSeriesVolumes } from '../../shared/series.js';
 import {
   MetadataProvidersUnavailableError,
   lookupBookMetadataByIsbn,
@@ -55,17 +47,9 @@ import {
 } from '../metadata/cascade.js';
 import { createHttpBookMetadataClient } from '../metadata/http-client.js';
 import type { BookMetadataClient } from '../metadata/types.js';
-import { createBookNoteHandler, serializeNote } from './notes.js';
-import {
-  serializeDismissedRecommendation,
-  serializeRecommendationsCache,
-} from './recommendations.js';
-import {
-  serializeBookShelf,
-  serializeShelf,
-  syncBookShelvesForBook,
-  verifyShelvesExist,
-} from './shelves.js';
+import { createBookNoteHandler } from './notes.js';
+import { serializeRecommendationsCache } from './recommendations.js';
+import { syncBookShelvesForBook, verifyShelvesExist } from './shelves.js';
 
 export function serializeBook(row: BookRow): Book {
   return {
@@ -201,44 +185,18 @@ export function createBootstrapRoutes(db: AppDatabase) {
   const routes = new Hono<{ Variables: AppVariables }>();
 
   routes.get('/', async (c) => {
-    const [
-      bookRows,
-      noteRows,
-      shelfRows,
-      bookShelfRows,
-      seriesRows,
-      knownVolumeRows,
-      cacheRows,
-      dismissedRows,
-    ] = await Promise.all([
-      db.select().from(books).orderBy(desc(books.createdAt)),
-      db.select().from(notes).orderBy(desc(notes.createdAt), desc(notes.id)),
-      db.select().from(shelves).orderBy(asc(shelves.normalizedName)),
-      db.select().from(bookShelves).orderBy(desc(bookShelves.addedAt)),
-      db.select().from(series).orderBy(asc(series.normalizedName)),
-      db.select().from(seriesKnownVolumes).orderBy(asc(seriesKnownVolumes.title)),
+    const [snapshot, cacheRows] = await Promise.all([
+      loadLibraryDomainSnapshot(db),
       db
         .select()
         .from(recommendationsCache)
         .orderBy(desc(recommendationsCache.generatedAt))
         .limit(1),
-      db
-        .select()
-        .from(dismissedRecommendations)
-        .orderBy(desc(dismissedRecommendations.dismissedAt)),
     ]);
     const currentUser = c.get('user');
     const payload: BootstrapResponse = {
-      books: bookRows.map(serializeBook),
-      notes: noteRows.map(serializeNote),
-      shelves: shelfRows.map(serializeShelf),
-      bookShelves: bookShelfRows.map(serializeBookShelf),
-      series: seriesRows.map(serializeSeries),
-      seriesKnownVolumes: knownVolumeRows
-        .map(serializeSeriesKnownVolume)
-        .sort(compareSeriesVolumes),
+      ...snapshot,
       recommendationsCache: cacheRows[0] ? serializeRecommendationsCache(cacheRows[0]) : null,
-      dismissedRecommendations: dismissedRows.map(serializeDismissedRecommendation),
       profile: {
         id: currentUser.id,
         name: currentUser.name,

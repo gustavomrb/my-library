@@ -187,10 +187,10 @@ export async function signOutAccount(): Promise<ApiResult> {
 }
 
 export type ExportLibraryResult =
-  | { ok: true; filename: string }
+  | { ok: true; blob: Blob; filename: string }
   | { ok: false; offline: boolean; message: string };
 
-const OFFLINE_EXPORT_MESSAGE =
+export const OFFLINE_EXPORT_MESSAGE =
   'Você está sem conexão. A exportação da Biblioteca em JSON exige conexão com a internet.';
 
 function extractFilenameFromDisposition(header: string | null): string {
@@ -208,43 +208,30 @@ function extractFilenameFromDisposition(header: string | null): string {
   return `biblioteca-pessoal-${today}.json`;
 }
 
-export async function downloadLibraryExport(): Promise<ExportLibraryResult> {
+export async function fetchLibraryExport(): Promise<ExportLibraryResult> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return { ok: false, offline: true, message: OFFLINE_EXPORT_MESSAGE };
   }
 
-  let res: Response;
   try {
-    res = await fetch('/api/export', {
+    const res = await fetch('/api/export', {
       method: 'GET',
       credentials: 'include',
       cache: 'no-store',
     });
+
+    if (!res.ok) {
+      const message = await parseErrorMessage(
+        res,
+        'Não foi possível exportar sua Biblioteca no momento.',
+      );
+      return { ok: false, offline: false, message };
+    }
+
+    const filename = extractFilenameFromDisposition(res.headers.get('content-disposition'));
+    const blob = await res.blob();
+    return { ok: true, blob, filename };
   } catch {
     return { ok: false, offline: true, message: OFFLINE_EXPORT_MESSAGE };
   }
-
-  if (!res.ok) {
-    const message = await parseErrorMessage(
-      res,
-      'Não foi possível exportar sua Biblioteca no momento.',
-    );
-    return { ok: false, offline: false, message };
-  }
-
-  const filename = extractFilenameFromDisposition(res.headers.get('content-disposition'));
-  const blob = await res.blob();
-  const objectUrl = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = objectUrl;
-  anchor.download = filename;
-  anchor.style.display = 'none';
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => {
-    URL.revokeObjectURL(objectUrl);
-  }, 1000);
-
-  return { ok: true, filename };
 }

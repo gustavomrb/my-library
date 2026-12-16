@@ -4,7 +4,25 @@ import { useNavigate } from 'react-router-dom';
 import { StatusBanner } from '../components/StatusBanner';
 import { useAuth } from '../context/AuthContext';
 import { useSync } from '../context/SyncContext';
-import { changeAccountPassword, downloadLibraryExport } from '../lib/api';
+import {
+  changeAccountPassword,
+  fetchLibraryExport,
+  OFFLINE_EXPORT_MESSAGE,
+} from '../lib/api';
+
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => {
+    URL.revokeObjectURL(objectUrl);
+  }, 1000);
+}
 
 export function SettingsPage() {
   const { user, updateName, signOut } = useAuth();
@@ -115,14 +133,14 @@ export function SettingsPage() {
     if (!isOnline) {
       setExportStatus({
         tone: 'info',
-        text: 'Você está sem conexão. A exportação da Biblioteca em JSON exige conexão com a internet.',
+        text: OFFLINE_EXPORT_MESSAGE,
       });
       return;
     }
 
     setExporting(true);
     try {
-      const result = await downloadLibraryExport();
+      const result = await fetchLibraryExport();
       if (!result.ok) {
         setExportStatus({
           tone: result.offline ? 'info' : 'error',
@@ -130,6 +148,7 @@ export function SettingsPage() {
         });
         return;
       }
+      triggerBlobDownload(result.blob, result.filename);
       setExportStatus({
         tone: 'success',
         text: `Exportação concluída (${result.filename}).`,
@@ -293,7 +312,7 @@ export function SettingsPage() {
       {/* Bloco 3: Exportar Biblioteca (JSON) */}
       <section className="soft-card rounded-[20px] p-5 sm:p-6">
         <h2 className="font-display text-[16.5px] font-bold text-[var(--ink)]">
-          Exportar Biblioteca
+          Exportar Biblioteca (JSON)
         </h2>
         <p className="text-[13px] text-[var(--muted)] mt-1">
           Baixe uma cópia completa e estruturada em JSON com todos os seus Livros, Anotações,
@@ -301,11 +320,7 @@ export function SettingsPage() {
         </p>
 
         {!isOnline ? (
-          <StatusBanner
-            tone="info"
-            message="Você está sem conexão. A exportação da Biblioteca em JSON exige conexão com a internet."
-            className="mt-3"
-          />
+          <StatusBanner tone="info" message={OFFLINE_EXPORT_MESSAGE} className="mt-3" />
         ) : (
           exportStatus && (
             <StatusBanner tone={exportStatus.tone} message={exportStatus.text} className="mt-3" />
