@@ -270,6 +270,13 @@ export async function lookupBookMetadataByIsbn(
   };
 }
 
+const MAX_SEARCH_RESULTS = 10;
+
+function matchesSearchLanguage(book: ExternalBookMetadata, lang: SearchLangFilter): boolean {
+  if (lang === 'all') return true;
+  return book.language === 'Português';
+}
+
 export async function searchBooksMetadata(
   client: BookMetadataClient,
   query: string,
@@ -302,8 +309,9 @@ export async function searchBooksMetadata(
     const normalized = deduplicateResults(
       gbItems
         .filter((item) => item.title.trim().length > 0)
-        .map((item) => normalizeRawExternalBook(item)),
-    );
+        .map((item) => normalizeRawExternalBook(item))
+        .filter((item) => matchesSearchLanguage(item, lang)),
+    ).slice(0, MAX_SEARCH_RESULTS);
     if (normalized.length > 0) {
       results = normalized;
       providersUsed.push('google_books');
@@ -317,8 +325,9 @@ export async function searchBooksMetadata(
       const normalized = deduplicateResults(
         olItems
           .filter((item) => item.title.trim().length > 0)
-          .map((item) => normalizeRawExternalBook(item)),
-      );
+          .map((item) => normalizeRawExternalBook(item))
+          .filter((item) => matchesSearchLanguage(item, lang)),
+      ).slice(0, MAX_SEARCH_RESULTS);
       if (normalized.length > 0) {
         results = normalized;
         providersUsed.push('open_library');

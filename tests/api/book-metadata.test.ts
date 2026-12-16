@@ -242,6 +242,113 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(failBody.error).toContain('cadastrar manualmente');
   });
 
+  it('filtra estritamente resultados em Português quando lang=pt, inclusive acionando fallback se Google Books só trouxer outros idiomas', async () => {
+    const makeRaw = (
+      overrides: Partial<RawExternalBook> & Pick<RawExternalBook, 'externalId' | 'title'>,
+    ): RawExternalBook => ({
+      provider: 'google_books',
+      authors: ['Autor Teste'],
+      isbn: null,
+      language: 'pt-BR',
+      publisher: null,
+      publishedYear: 2020,
+      totalPages: 200,
+      synopsis: null,
+      rawCategories: [],
+      coverUrl: null,
+      externalRating: null,
+      externalRatingsCount: null,
+      ...overrides,
+    });
+
+    const mixedGoogleItems: RawExternalBook[] = [
+      makeRaw({ externalId: 'gb-nl', title: 'Harry Potter en de Gevangene', language: 'nl' }),
+      makeRaw({ externalId: 'gb-en', title: 'Harry Potter and the Deathly Hallows', language: 'en' }),
+      makeRaw({ externalId: 'gb-pt1', title: 'Harry Potter e a Pedra Filosofal', language: 'pt-BR' }),
+      makeRaw({ externalId: 'gb-null', title: 'Harry Potter Sem Idioma', language: null }),
+      makeRaw({ externalId: 'gb-pt2', title: 'Harry Potter e a Câmara Secreta', language: 'pt' }),
+      ...Array.from({ length: 10 }, (_, idx) =>
+        makeRaw({
+          externalId: `gb-pt-extra-${idx}`,
+          title: `Edição PT Extra ${idx + 1}`,
+          language: 'pt-BR',
+        }),
+      ),
+    ];
+
+    const onlyForeignGoogleItems: RawExternalBook[] = [
+      makeRaw({ externalId: 'gb-only-en', title: 'Atomic Habits', language: 'en' }),
+      makeRaw({ externalId: 'gb-only-ta', title: 'Atomic Habits (Tamil)', language: 'ta' }),
+    ];
+
+    const mixedOpenLibraryItems: RawExternalBook[] = [
+      makeRaw({
+        provider: 'open_library',
+        externalId: '/works/OL-EN',
+        title: 'Atomic Habits',
+        language: 'eng',
+      }),
+      makeRaw({
+        provider: 'open_library',
+        externalId: '/works/OL-PT',
+        title: 'Hábitos Atômicos',
+        language: 'por',
+      }),
+    ];
+
+    const client = createFakeClient({
+      searchGoogleBooks: vi.fn(async (query) => {
+        if (query === 'Harry Potter') return mixedGoogleItems;
+        if (query === 'Atomic Habits') return onlyForeignGoogleItems;
+        return [];
+      }),
+      searchOpenLibrary: vi.fn(async (query) => {
+        if (query === 'Atomic Habits') return mixedOpenLibraryItems;
+        return [];
+      }),
+    });
+
+    const { app, cookie } = await setupAuthenticated(client);
+
+    // 1. Google Books devolve idiomas misturados com lang=pt -> só passa Português, limitado a 10
+    const mixedRes = await app.request('/api/books/search?q=Harry%20Potter&lang=pt', {
+      headers: { cookie },
+    });
+    expect(mixedRes.status).toBe(200);
+    const mixedBody = (await mixedRes.json()) as BookSearchResponse;
+    expect(mixedBody.providersUsed).toEqual(['google_books']);
+    expect(mixedBody.results).toHaveLength(10);
+    expect(mixedBody.results.every((book) => book.language === 'Português')).toBe(true);
+    expect(mixedBody.results.map((book) => book.title).slice(0, 2)).toEqual([
+      'Harry Potter e a Pedra Filosofal',
+      'Harry Potter e a Câmara Secreta',
+    ]);
+
+    // 2. Google Books só devolve livros estrangeiros -> faz fallback para Open Library e filtra para Português
+    const fallbackRes = await app.request('/api/books/search?q=Atomic%20Habits&lang=pt', {
+      headers: { cookie },
+    });
+    expect(fallbackRes.status).toBe(200);
+    const fallbackBody = (await fallbackRes.json()) as BookSearchResponse;
+    expect(client.searchOpenLibrary).toHaveBeenCalledWith('Atomic Habits', 'pt');
+    expect(fallbackBody.providersUsed).toEqual(['open_library']);
+    expect(fallbackBody.results).toHaveLength(1);
+    expect(fallbackBody.results[0]?.title).toBe('Hábitos Atômicos');
+    expect(fallbackBody.results[0]?.language).toBe('Português');
+
+    // 3. Com lang=all, resultados de outros idiomas continuam sendo retornados
+    const allRes = await app.request('/api/books/search?q=Atomic%20Habits&lang=all', {
+      headers: { cookie },
+    });
+    expect(allRes.status).toBe(200);
+    const allBody = (await allRes.json()) as BookSearchResponse;
+    expect(allBody.providersUsed).toEqual(['google_books']);
+    expect(allBody.results.map((book) => book.title)).toEqual([
+      'Atomic Habits',
+      'Atomic Habits (Tamil)',
+    ]);
+  });
+
   it('GET /api/books/isbn/:isbn executa cascata Google Books -> BrasilAPI (apenas 97885/97865) -> Open Library e mescla lacunas', async () => {
     const brasilApiRecord: RawExternalBook = {
       provider: 'brasilapi',
@@ -633,10 +740,12 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(gbPt).toHaveLength(1);
     expect(gbPt[0]?.isbn).toBe('9788532508126');
     expect(requestedUrls[0]).toContain('langRestrict=pt');
+    expect(requestedUrls[0]).toContain('maxResults=40');
     expect(requestedUrls[0]).toContain('key=test-api-key');
 
     await httpClient.searchGoogleBooks('Clarice', 'all');
     expect(requestedUrls[1]).not.toContain('langRestrict=');
+    expect(requestedUrls[1]).toContain('maxResults=10');
 
     const cblHit = await httpClient.lookupBrasilApiByIsbn('9788532508126');
     expect(cblHit?.title).toBe('A Hora da Estrela');
@@ -652,6 +761,11 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(olResults[0]?.coverUrl).toBe('https://covers.openlibrary.org/b/id/123456-L.jpg');
     expect(olResults[1]?.coverUrl).toBeNull();
     expect(requestedUrls[4]).toContain('lang=pt');
+    expect(new URL(requestedUrls[4]!).searchParams.get('q')).toBe('Pachinko language:por');
+
+    await httpClient.searchOpenLibrary('Pachinko', 'all');
+    expect(requestedUrls[5]).not.toContain('lang=');
+    expect(new URL(requestedUrls[5]!).searchParams.get('q')).toBe('Pachinko');
 
     // Detecção de duplicata: casa por ISBN ou título+Autor, sem falso positivo em homônimos de Autores distintos
     const librarySample: Book[] = [

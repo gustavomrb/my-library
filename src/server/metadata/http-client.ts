@@ -209,7 +209,7 @@ export function createHttpBookMetadataClient(
     async searchGoogleBooks(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]> {
       const params = new URLSearchParams({
         q: query,
-        maxResults: '10',
+        maxResults: lang === 'pt' ? '40' : '10',
         printType: 'books',
       });
       if (lang === 'pt') {
@@ -273,7 +273,7 @@ export function createHttpBookMetadataClient(
 
     async searchOpenLibrary(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]> {
       const params = new URLSearchParams({
-        q: query,
+        q: lang === 'pt' ? `${query} language:por` : query,
         limit: '10',
         fields: OPEN_LIBRARY_FIELDS,
       });
