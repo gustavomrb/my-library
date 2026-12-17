@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '@server/app.js';
 import { seedUser } from '@server/cli/seed-user.js';
+import { readServerEnv } from '@server/env.js';
 import { createHttpBookMetadataClient } from '@server/metadata/http-client.js';
-import type { BookMetadataClient, RawExternalBook } from '@server/metadata/types.js';
+import {
+  HardcoverUnavailableError,
+  type BookMetadataClient,
+  type RawExternalBook,
+} from '@server/metadata/types.js';
 import type { Book } from '@shared/books.js';
 import {
   findExistingLibraryBook,
@@ -20,6 +25,8 @@ const TEST_ENV = {
 
 function createFakeClient(overrides: Partial<BookMetadataClient> = {}): BookMetadataClient {
   return {
+    searchHardcover: vi.fn(async () => []),
+    lookupHardcoverByIsbn: vi.fn(async () => null),
     searchGoogleBooks: vi.fn(async () => []),
     lookupGoogleBooksByIsbn: vi.fn(async () => null),
     lookupBrasilApiByIsbn: vi.fn(async () => null),
@@ -185,6 +192,12 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     };
 
     const client = createFakeClient({
+      searchHardcover: vi.fn(async (query) => {
+        if (query === 'falha total') {
+          throw new HardcoverUnavailableError('request_failed', 'Hardcover timeout');
+        }
+        return [];
+      }),
       searchGoogleBooks: vi.fn(async (query) => {
         if (query === 'mar ceruleo') {
           throw new Error('Google Books 429');
@@ -297,6 +310,12 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     ];
 
     const client = createFakeClient({
+      searchHardcover: vi.fn(async (query) => {
+        if (query === 'falha total') {
+          throw new HardcoverUnavailableError('request_failed', 'Hardcover timeout');
+        }
+        return [];
+      }),
       searchGoogleBooks: vi.fn(async (query) => {
         if (query === 'Harry Potter') return mixedGoogleItems;
         if (query === 'Atomic Habits') return onlyForeignGoogleItems;
@@ -442,7 +461,7 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     });
 
     const client = createFakeClient({
-      lookupGoogleBooksByIsbn: vi.fn(async (isbn: string) => {
+      lookupGoogleBooksByIsbn: vi.fn(async (isbn: string): Promise<RawExternalBook | null> => {
         if (isbn === '9786580309313') return googlePartial65;
         return null;
       }),
@@ -482,14 +501,14 @@ describe('API de busca externa de metadados e enriquecimento', () => {
       externalRatingSource: 'open_library',
     });
 
-    // 2. ISBN brasileiro 97865: Google Books parcial -> BrasilAPI completa sinopse/páginas/editora/gênero
+    // 2. ISBN brasileiro 97865: BrasilAPI (CBL) fornece sinopse/páginas/editora/gênero e Google Books completa capa/média
     const br65Res = await app.request('/api/books/isbn/9786580309313', {
       headers: { cookie },
     });
     expect(br65Res.status).toBe(200);
     const br65Body = (await br65Res.json()) as BookIsbnResponse;
     expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9786580309313');
-    expect(br65Body.providersUsed).toEqual(['google_books', 'brasilapi']);
+    expect(br65Body.providersUsed).toEqual(['brasilapi', 'google_books']);
     expect(br65Body.result).toMatchObject({
       title: 'Torto Arado',
       publisher: 'Todavia',
@@ -906,5 +925,552 @@ describe('API de busca externa de metadados e enriquecimento', () => {
         librarySample,
       )?.id,
     ).toBe('00000000-0000-4000-8000-000000000001');
+  });
+
+  it('readServerEnv lê HARDCOVER_API_TOKEN apenas no servidor (trim e undefined quando vazio)', () => {
+    const base = {
+      DATABASE_URL: 'postgresql://localhost/test',
+      ALLOWED_EMAIL: 'leitora@exemplo.com',
+      BETTER_AUTH_SECRET: 'segredo-com-mais-de-32-caracteres-para-teste',
+    };
+
+    const withToken = readServerEnv({ ...base, HARDCOVER_API_TOKEN: '  hc-token-123  ' });
+    expect(withToken.hardcoverApiToken).toBe('hc-token-123');
+
+    const withoutToken = readServerEnv({ ...base, HARDCOVER_API_TOKEN: '   ' });
+    expect(withoutToken.hardcoverApiToken).toBeUndefined();
+  });
+
+  it('adaptador HTTP da Hardcover envia Authorization, seleciona edição PT-BR vs padrão preservando Média externa da obra e trata ISBN, token ausente, 429 e erros HTTP/GraphQL', async () => {
+    const calls: Array<{ url: string; method?: string; headers: Headers; body: string }> = [];
+
+    const fakeFetch: typeof fetch = vi.fn(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const headers = new Headers(init?.headers);
+      const body = typeof init?.body === 'string' ? init.body : '';
+      calls.push({ url, method: init?.method, headers, body });
+
+      const parsed = JSON.parse(body) as { query?: string; variables?: Record<string, unknown> };
+
+      if (parsed.query?.includes('search(')) {
+        const q = String(parsed.variables?.query ?? '');
+        if (q === 'rate-limit') {
+          return new Response('Too Many Requests', { status: 429 });
+        }
+        if (q === 'http-500') {
+          return new Response('Internal Server Error', { status: 500 });
+        }
+        if (q === 'graphql-error') {
+          return new Response(JSON.stringify({ errors: [{ message: 'Invalid query' }] }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (q === 'empty') {
+          return new Response(JSON.stringify({ data: { search: { ids: [] } } }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              search: {
+                ids: ['200', '100'],
+              },
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      if (parsed.query?.includes('books(')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              books: [
+                {
+                  id: 100,
+                  title: 'Dune',
+                  description: 'Desert planet Arrakis epic.',
+                  release_date: '1965-08-01',
+                  pages: 412,
+                  rating: 4.55,
+                  ratings_count: 18420,
+                  cached_image: { url: 'https://assets.hardcover.app/dune-work.jpg' },
+                  cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                  cached_tags: { Genre: [{ tag: 'Science Fiction' }, { tag: 'Classics' }] },
+                  default_physical_edition_id: 1001,
+                  default_cover_edition_id: 1001,
+                  editions: [
+                    {
+                      id: 1001,
+                      title: 'Dune (English)',
+                      isbn_13: '9780441172719',
+                      isbn_10: null,
+                      pages: 896,
+                      release_date: '1990-09-01',
+                      cached_image: { url: 'https://assets.hardcover.app/dune-en.jpg' },
+                      publisher: { name: 'Ace' },
+                      language: { code2: 'en', code3: 'eng', language: 'English' },
+                    },
+                    {
+                      id: 1002,
+                      title: 'Duna',
+                      isbn_13: '9788576573135',
+                      isbn_10: null,
+                      pages: 680,
+                      release_date: '2017-03-10',
+                      cached_image: { url: 'https://assets.hardcover.app/duna-pt.jpg' },
+                      publisher: { name: 'Aleph' },
+                      language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                    },
+                  ],
+                },
+                {
+                  id: 200,
+                  title: 'Project Hail Mary',
+                  description: 'Ryland Grace wakes up alone.',
+                  release_date: '2021-05-04',
+                  pages: 496,
+                  rating: 4.72,
+                  ratings_count: 25100,
+                  cached_image: { url: 'https://assets.hardcover.app/phm-en.jpg' },
+                  cached_contributors: [{ author: { name: 'Andy Weir' } }],
+                  cached_tags: { Genre: [{ tag: 'Science Fiction' }] },
+                  default_physical_edition_id: 2001,
+                  default_cover_edition_id: 2001,
+                  editions: [
+                    {
+                      id: 2001,
+                      title: 'Project Hail Mary',
+                      isbn_13: '9780593135204',
+                      isbn_10: null,
+                      pages: 496,
+                      release_date: '2021-05-04',
+                      cached_image: { url: 'https://assets.hardcover.app/phm-en.jpg' },
+                      publisher: { name: 'Ballantine Books' },
+                      language: { code2: 'en', code3: 'eng', language: 'English' },
+                    },
+                  ],
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      if (parsed.query?.includes('editions(')) {
+        const isbn = String(parsed.variables?.isbn ?? '');
+        if (isbn === '9788576573135') {
+          return new Response(
+            JSON.stringify({
+              data: {
+                editions: [
+                  {
+                    id: 1002,
+                    title: 'Duna',
+                    isbn_13: '9788576573135',
+                    isbn_10: null,
+                    pages: 680,
+                    release_date: '2017-03-10',
+                    cached_image: { url: 'https://assets.hardcover.app/duna-pt.jpg' },
+                    publisher: { name: 'Aleph' },
+                    language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                    book: {
+                      id: 100,
+                      title: 'Dune',
+                      description: null,
+                      release_date: '1965-08-01',
+                      pages: 412,
+                      rating: 4.55,
+                      ratings_count: 18420,
+                      cached_image: { url: 'https://assets.hardcover.app/dune-work.jpg' },
+                      cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                      cached_tags: { Genre: [{ tag: 'Science Fiction' }] },
+                    },
+                  },
+                ],
+              },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        return new Response(JSON.stringify({ data: { editions: [] } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+
+      return new Response('{}', { status: 404 });
+    });
+
+    // 1. Sem token: lança HardcoverUnavailableError('missing_token') sem chamar fetch
+    const noTokenClient = createHttpBookMetadataClient({ fetchImpl: fakeFetch });
+    await expect(noTokenClient.searchHardcover('Duna', 'pt')).rejects.toMatchObject({
+      name: 'HardcoverUnavailableError',
+      reason: 'missing_token',
+    });
+    await expect(noTokenClient.lookupHardcoverByIsbn('9788576573135')).rejects.toMatchObject({
+      name: 'HardcoverUnavailableError',
+      reason: 'missing_token',
+    });
+    expect(calls).toHaveLength(0);
+
+    // 2. Com token (normalizando prefixo Bearer duplicado)
+    const client = createHttpBookMetadataClient({
+      hardcoverApiToken: 'Bearer meu-token-secreto',
+      fetchImpl: fakeFetch,
+    });
+
+    // lang='pt': prioriza edição PT-BR de Duna mantendo Média externa da obra; obra sem edição PT mantém idioma en (filtrável)
+    const ptResults = await client.searchHardcover('Duna', 'pt');
+    expect(calls[0]?.url).toBe('https://api.hardcover.app/v1/graphql');
+    expect(calls[0]?.method).toBe('POST');
+    expect(calls[0]?.headers.get('authorization')).toBe('Bearer meu-token-secreto');
+
+    // Ordem da busca preservada (200 antes de 100), com edição PT-BR escolhida para 100
+    expect(ptResults.map((b) => b.externalId)).toEqual(['200', '100']);
+    const dunaPt = ptResults.find((b) => b.externalId === '100');
+    expect(dunaPt).toMatchObject({
+      provider: 'hardcover',
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      isbn: '9788576573135',
+      language: 'pt',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 680,
+      coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+      externalRating: 4.55,
+      externalRatingsCount: 18420,
+      rawCategories: ['Science Fiction', 'Classics'],
+    });
+
+    // lang='all': usa edição padrão (English) mantendo Média externa da obra
+    const allResults = await client.searchHardcover('Dune', 'all');
+    const duneDefault = allResults.find((b) => b.externalId === '100');
+    expect(duneDefault).toMatchObject({
+      provider: 'hardcover',
+      title: 'Dune (English)',
+      isbn: '9780441172719',
+      language: 'en',
+      publisher: 'Ace',
+      totalPages: 896,
+      externalRating: 4.55,
+      externalRatingsCount: 18420,
+    });
+
+    // Busca vazia retorna [] sem segunda query
+    const emptyResults = await client.searchHardcover('empty', 'pt');
+    expect(emptyResults).toEqual([]);
+
+    // Lookup por ISBN retorna edição PT + Média externa da obra
+    const isbnHit = await client.lookupHardcoverByIsbn('9788576573135');
+    expect(isbnHit).toMatchObject({
+      provider: 'hardcover',
+      externalId: '100',
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      isbn: '9788576573135',
+      language: 'pt',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 680,
+      synopsis: null,
+      coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+      externalRating: 4.55,
+      externalRatingsCount: 18420,
+    });
+
+    const isbnMiss = await client.lookupHardcoverByIsbn('9780000000000');
+    expect(isbnMiss).toBeNull();
+
+    // Erros: 429, HTTP 500 e GraphQL errors
+    await expect(client.searchHardcover('rate-limit', 'pt')).rejects.toBeInstanceOf(
+      HardcoverUnavailableError,
+    );
+    await expect(client.searchHardcover('rate-limit', 'pt')).rejects.toMatchObject({
+      reason: 'rate_limited',
+    });
+    await expect(client.searchHardcover('http-500', 'pt')).rejects.toMatchObject({
+      reason: 'request_failed',
+    });
+    await expect(client.searchHardcover('graphql-error', 'pt')).rejects.toMatchObject({
+      reason: 'request_failed',
+    });
+  });
+
+  it('GET /api/books/search consulta Hardcover primeiro sem chamar Google Books por item, e emite warning ao degradar por token ausente, 429 ou erro', async () => {
+    const hardcoverDuna: RawExternalBook = {
+      provider: 'hardcover',
+      externalId: '100',
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      isbn: '9788576573135',
+      language: 'pt',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 680,
+      synopsis: null, // Mesmo sem sinopse PT, busca por texto NÃO dispara Google Books extra
+      rawCategories: ['Science Fiction', 'Classics'],
+      coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+      externalRating: 4.55,
+      externalRatingsCount: 18420,
+    };
+
+    const googleFallback: RawExternalBook = {
+      provider: 'google_books',
+      externalId: 'gb-fallback',
+      title: 'Torto Arado',
+      authors: ['Itamar Vieira Junior'],
+      isbn: '9786580309313',
+      language: 'pt',
+      publisher: 'Todavia',
+      publishedYear: 2019,
+      totalPages: 264,
+      synopsis: 'No sertão baiano...',
+      rawCategories: ['Ficção brasileira'],
+      coverUrl: 'https://books.googleusercontent.com/torto.jpg',
+      externalRating: 4.8,
+      externalRatingsCount: 120,
+    };
+
+    const searchGoogleBooks = vi.fn(async () => [googleFallback]);
+    const searchOpenLibrary = vi.fn(async () => []);
+
+    const client = createFakeClient({
+      searchHardcover: vi.fn(async (query) => {
+        if (query === 'Duna') return [hardcoverDuna];
+        if (query === 'sem-token') {
+          throw new HardcoverUnavailableError('missing_token', 'Token ausente');
+        }
+        if (query === 'limite-429') {
+          throw new HardcoverUnavailableError('rate_limited', 'HTTP 429');
+        }
+        if (query === 'erro-hc') {
+          throw new HardcoverUnavailableError('request_failed', 'HTTP 502');
+        }
+        return [];
+      }),
+      searchGoogleBooks,
+      searchOpenLibrary,
+    });
+
+    const { app, cookie } = await setupAuthenticated(client);
+
+    // 1. Hardcover retorna resultado -> NÃO chama Google Books nem Open Library, sem warning
+    const hcRes = await app.request('/api/books/search?q=Duna', { headers: { cookie } });
+    expect(hcRes.status).toBe(200);
+    const hcBody = (await hcRes.json()) as BookSearchResponse;
+    expect(hcBody.providersUsed).toEqual(['hardcover']);
+    expect(hcBody.warning).toBeUndefined();
+    expect(hcBody.results).toHaveLength(1);
+    expect(hcBody.results[0]).toMatchObject({
+      provider: 'hardcover',
+      title: 'Duna',
+      externalRating: 4.55,
+      externalRatingsCount: 18420,
+      externalRatingSource: 'hardcover',
+    });
+    expect(searchGoogleBooks).not.toHaveBeenCalled();
+    expect(searchOpenLibrary).not.toHaveBeenCalled();
+
+    // 2. Hardcover retorna 0 resultados -> fallback para Google Books SEM warning
+    const emptyHcRes = await app.request('/api/books/search?q=Torto%20Arado', {
+      headers: { cookie },
+    });
+    expect(emptyHcRes.status).toBe(200);
+    const emptyHcBody = (await emptyHcRes.json()) as BookSearchResponse;
+    expect(emptyHcBody.providersUsed).toEqual(['google_books']);
+    expect(emptyHcBody.warning).toBeUndefined();
+    expect(emptyHcBody.results[0]?.title).toBe('Torto Arado');
+
+    // 3. Token ausente -> fallback + warning
+    const noTokenRes = await app.request('/api/books/search?q=sem-token', {
+      headers: { cookie },
+    });
+    expect(noTokenRes.status).toBe(200);
+    const noTokenBody = (await noTokenRes.json()) as BookSearchResponse;
+    expect(noTokenBody.providersUsed).toEqual(['google_books']);
+    expect(noTokenBody.warning).toContain('Hardcover');
+
+    // 4. Rate limit 429 -> fallback + warning
+    const rateLimitRes = await app.request('/api/books/search?q=limite-429', {
+      headers: { cookie },
+    });
+    expect(rateLimitRes.status).toBe(200);
+    const rateLimitBody = (await rateLimitRes.json()) as BookSearchResponse;
+    expect(rateLimitBody.providersUsed).toEqual(['google_books']);
+    expect(rateLimitBody.warning).toContain('Hardcover');
+
+    // 5. Erro HTTP/GraphQL -> fallback + warning
+    const errRes = await app.request('/api/books/search?q=erro-hc', { headers: { cookie } });
+    expect(errRes.status).toBe(200);
+    const errBody = (await errRes.json()) as BookSearchResponse;
+    expect(errBody.providersUsed).toEqual(['google_books']);
+    expect(errBody.warning).toContain('Hardcover');
+  });
+
+  it('GET /api/books/isbn/:isbn consulta Hardcover primeiro, complementa campos faltantes com BrasilAPI (97885/97865) -> Google Books -> Open Library, preserva primeira Média externa pareada com fonte e emite warning em falha da Hardcover', async () => {
+    const hcPartialBr: RawExternalBook = {
+      provider: 'hardcover',
+      externalId: '100',
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      isbn: '9788576573135',
+      language: 'pt',
+      publisher: null,
+      publishedYear: 2017,
+      totalPages: null,
+      synopsis: null,
+      rawCategories: ['Science Fiction'],
+      coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+      externalRating: 4.55,
+      externalRatingsCount: 1, // Sem limite mínimo de votos
+    };
+
+    const brasilApiComplement: RawExternalBook = {
+      provider: 'brasilapi',
+      externalId: 'cbl-9788576573135',
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      isbn: '9788576573135',
+      language: 'Português',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 680,
+      synopsis: 'Sinopse em português vinda da CBL.',
+      rawCategories: ['Ficção científica'],
+      coverUrl: null,
+      externalRating: null,
+      externalRatingsCount: null,
+    };
+
+    const hcNoRatingForeign: RawExternalBook = {
+      provider: 'hardcover',
+      externalId: '300',
+      title: 'Foreign Novel',
+      authors: ['Author X'],
+      isbn: '9780141036144',
+      language: 'en',
+      publisher: 'Penguin',
+      publishedYear: 2008,
+      totalPages: 320,
+      synopsis: 'Synopsis.',
+      rawCategories: ['Classics'],
+      coverUrl: 'https://assets.hardcover.app/foreign.jpg',
+      externalRating: null,
+      externalRatingsCount: null,
+    };
+
+    const googleRatingFallback: RawExternalBook = {
+      provider: 'google_books',
+      externalId: 'gb-foreign',
+      title: 'Foreign Novel',
+      authors: ['Author X'],
+      isbn: '9780141036144',
+      language: 'en',
+      publisher: 'Penguin',
+      publishedYear: 2008,
+      totalPages: 320,
+      synopsis: 'Synopsis.',
+      rawCategories: ['Classics'],
+      coverUrl: null,
+      externalRating: 4.1,
+      externalRatingsCount: 2,
+    };
+
+    const lookupBrasilApiByIsbn = vi.fn(async (isbn: string) => {
+      if (isbn === '9788576573135') return brasilApiComplement;
+      return null;
+    });
+
+    const client = createFakeClient({
+      lookupHardcoverByIsbn: vi.fn(async (isbn: string) => {
+        if (isbn === '9788576573135') return hcPartialBr;
+        if (isbn === '9780141036144') return hcNoRatingForeign;
+        if (isbn === '9786555321456') {
+          throw new HardcoverUnavailableError('rate_limited', 'HTTP 429');
+        }
+        return null;
+      }),
+      lookupBrasilApiByIsbn,
+      lookupGoogleBooksByIsbn: vi.fn(async (isbn: string): Promise<RawExternalBook | null> => {
+        if (isbn === '9780141036144') return googleRatingFallback;
+        if (isbn === '9786555321456') {
+          return {
+            provider: 'google_books',
+            externalId: 'gb-65',
+            title: 'A Casa no Mar Cerúleo',
+            authors: ['TJ Klune'],
+            isbn: '9786555321456',
+            language: 'pt',
+            publisher: 'Morro Branco',
+            publishedYear: 2021,
+            totalPages: 396,
+            synopsis: 'Sinopse PT.',
+            rawCategories: ['Fantasy'],
+            coverUrl: 'https://books.googleusercontent.com/ceruleo.jpg',
+            externalRating: 4.7,
+            externalRatingsCount: 50,
+          };
+        }
+        return null;
+      }),
+    });
+
+    const { app, cookie } = await setupAuthenticated(client);
+
+    // 1. ISBN brasileiro: Hardcover primária + BrasilAPI complementa sinopse PT, editora e páginas
+    const brRes = await app.request('/api/books/isbn/9788576573135', { headers: { cookie } });
+    expect(brRes.status).toBe(200);
+    const brBody = (await brRes.json()) as BookIsbnResponse;
+    expect(brBody.warning).toBeUndefined();
+    expect(brBody.providersUsed).toEqual(['hardcover', 'brasilapi']);
+    expect(brBody.result).toMatchObject({
+      provider: 'hardcover',
+      title: 'Duna',
+      publisher: 'Aleph',
+      totalPages: 680,
+      synopsis: 'Sinopse em português vinda da CBL.',
+      coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+      externalRating: 4.55,
+      externalRatingsCount: 1,
+      externalRatingSource: 'hardcover',
+    });
+
+    // 2. ISBN estrangeiro com Hardcover sem Média externa: pula BrasilAPI, pega Média externa do Google Books pareada com fonte
+    lookupBrasilApiByIsbn.mockClear();
+    const foreignRes = await app.request('/api/books/isbn/9780141036144', { headers: { cookie } });
+    expect(foreignRes.status).toBe(200);
+    const foreignBody = (await foreignRes.json()) as BookIsbnResponse;
+    expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
+    expect(foreignBody.providersUsed).toEqual(['hardcover', 'google_books']);
+    expect(foreignBody.result).toMatchObject({
+      externalRating: 4.1,
+      externalRatingsCount: 2,
+      externalRatingSource: 'google_books',
+    });
+
+    // 3. Hardcover com 429 no lookup por ISBN (e via /api/books/search?q=ISBN) -> fallback + warning
+    const degradedIsbnRes = await app.request('/api/books/isbn/9786555321456', {
+      headers: { cookie },
+    });
+    expect(degradedIsbnRes.status).toBe(200);
+    const degradedIsbnBody = (await degradedIsbnRes.json()) as BookIsbnResponse;
+    expect(degradedIsbnBody.warning).toContain('Hardcover');
+    expect(degradedIsbnBody.result?.title).toBe('A Casa no Mar Cerúleo');
+    expect(degradedIsbnBody.result?.externalRatingSource).toBe('google_books');
+
+    const degradedSearchIsbnRes = await app.request('/api/books/search?q=9786555321456', {
+      headers: { cookie },
+    });
+    expect(degradedSearchIsbnRes.status).toBe(200);
+    const degradedSearchIsbnBody = (await degradedSearchIsbnRes.json()) as BookSearchResponse;
+    expect(degradedSearchIsbnBody.warning).toContain('Hardcover');
+    expect(degradedSearchIsbnBody.results[0]?.title).toBe('A Casa no Mar Cerúleo');
   });
 });

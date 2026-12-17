@@ -53,12 +53,14 @@ export interface BookSearchResponse {
   lang: SearchLangFilter;
   results: ExternalBookMetadata[];
   providersUsed: MetadataProvider[];
+  warning?: string;
 }
 
 export interface BookIsbnResponse {
   isbn: string;
   result: ExternalBookMetadata | null;
   providersUsed: MetadataProvider[];
+  warning?: string;
 }
 
 export function normalizeIsbn(raw: string | null | undefined): string | null {

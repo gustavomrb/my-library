@@ -18,6 +18,8 @@ function createFakeMetadataClient(
   overrides: Partial<BookMetadataClient> = {},
 ): BookMetadataClient {
   return {
+    searchHardcover: vi.fn(async () => []),
+    lookupHardcoverByIsbn: vi.fn(async () => null),
     searchGoogleBooks: vi.fn(async () => []),
     lookupGoogleBooksByIsbn: vi.fn(async () => null),
     lookupBrasilApiByIsbn: vi.fn(async () => null),

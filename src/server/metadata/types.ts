@@ -1,5 +1,17 @@
 import type { MetadataProvider, SearchLangFilter } from '../../shared/metadata.js';
 
+export type HardcoverUnavailableReason = 'missing_token' | 'rate_limited' | 'request_failed';
+
+export class HardcoverUnavailableError extends Error {
+  readonly reason: HardcoverUnavailableReason;
+
+  constructor(reason: HardcoverUnavailableReason, message: string) {
+    super(message);
+    this.name = 'HardcoverUnavailableError';
+    this.reason = reason;
+  }
+}
+
 export interface RawExternalBook {
   provider: MetadataProvider;
   externalId: string;
@@ -18,6 +30,8 @@ export interface RawExternalBook {
 }
 
 export interface BookMetadataClient {
+  searchHardcover(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]>;
+  lookupHardcoverByIsbn(isbn: string): Promise<RawExternalBook | null>;
   searchGoogleBooks(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]>;
   lookupGoogleBooksByIsbn(isbn: string): Promise<RawExternalBook | null>;
   lookupBrasilApiByIsbn(isbn: string): Promise<RawExternalBook | null>;
