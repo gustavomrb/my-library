@@ -85,8 +85,11 @@ export function externalBookToFormState(
     readingStatus: 'nao_iniciado',
     formats: [],
     genres: [...candidate.genres],
-    seriesName: '',
-    seriesVolume: '',
+    seriesName: candidate.series?.seriesName ?? '',
+    seriesVolume:
+      candidate.series && candidate.series.volumeNumber !== null
+        ? formatSeriesVolume(candidate.series.volumeNumber)
+        : '',
     isbn: candidate.isbn ?? '',
     language: candidate.language ?? '',
     publisher: candidate.publisher ?? '',

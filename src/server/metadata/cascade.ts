@@ -6,15 +6,22 @@ import {
   normalizeLanguageLabel,
   PORTUGUESE_LANGUAGE_LABEL,
   type ExternalBookMetadata,
+  type ExternalBookSeriesMetadata,
   type MetadataProvider,
   type SearchLangFilter,
 } from '../../shared/metadata.js';
 import type { BookCoversResponse, ExternalCoverOption } from '../../shared/covers.js';
+import {
+  compareSeriesVolumes,
+  normalizeSeriesName,
+  type DetectedKnownVolume,
+} from '../../shared/series.js';
 import { normalizeSearchText } from '../../shared/text.js';
 import {
   HardcoverUnavailableError,
   type BookMetadataClient,
   type RawExternalBook,
+  type RawHardcoverSeriesDetection,
 } from './types.js';
 
 export function formatHardcoverWarning(error: unknown): string {
@@ -127,6 +134,59 @@ function sanitizePages(raw: number | null | undefined): number | null {
   return raw;
 }
 
+function sanitizeVolumeNumber(raw: number | null | undefined): number | null {
+  if (raw === null || raw === undefined || !Number.isFinite(raw)) return null;
+  if (raw < 0 || raw > 9999.99) return null;
+  return Math.round(raw * 100) / 100;
+}
+
+export function normalizeRawSeriesMetadata(
+  rawSeries: RawHardcoverSeriesDetection | null | undefined,
+  fallbackAuthors: readonly string[],
+  provider: MetadataProvider,
+): ExternalBookSeriesMetadata | null {
+  const seriesName = rawSeries?.seriesName?.trim() || null;
+  if (!rawSeries || !seriesName || normalizeSeriesName(seriesName).length === 0) {
+    return null;
+  }
+
+  const knownVolumes: DetectedKnownVolume[] = [];
+  const seenKeys = new Set<string>();
+
+  for (const item of rawSeries.knownVolumes) {
+    const title = item.title.trim();
+    if (!title) continue;
+    const volumeNumber = sanitizeVolumeNumber(item.volumeNumber);
+    const key = `${normalizeSearchText(title)}::${volumeNumber ?? ''}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+
+    const authors = sanitizeAuthors(item.authors);
+    const normalizedRating = sanitizeRating(item.externalRating);
+    const normalizedRatingsCount =
+      normalizedRating !== null ? sanitizeRatingsCount(item.externalRatingsCount) : null;
+
+    knownVolumes.push({
+      title,
+      authors: authors.length > 0 ? authors : [...fallbackAuthors],
+      volumeNumber,
+      isbn: normalizeIsbn(item.isbn),
+      coverUrl: sanitizeCoverUrl(item.coverUrl),
+      externalRating: normalizedRating,
+      externalRatingsCount: normalizedRatingsCount,
+      externalRatingSource: normalizedRating !== null ? provider : null,
+    });
+  }
+
+  knownVolumes.sort(compareSeriesVolumes);
+
+  return {
+    seriesName,
+    volumeNumber: sanitizeVolumeNumber(rawSeries.volumeNumber),
+    knownVolumes: knownVolumes.slice(0, 50),
+  };
+}
+
 export function normalizeRawExternalBook(
   raw: RawExternalBook,
   providersUsed: MetadataProvider[] = [raw.provider],
@@ -135,13 +195,14 @@ export function normalizeRawExternalBook(
   const normalizedRatingsCount =
     normalizedRating !== null ? sanitizeRatingsCount(raw.externalRatingsCount) : null;
   const normalizedRatingSource = normalizedRating !== null ? raw.provider : null;
+  const authors = sanitizeAuthors(raw.authors);
 
   return {
     provider: raw.provider,
     providersUsed,
     externalId: raw.externalId,
     title: raw.title.trim(),
-    authors: sanitizeAuthors(raw.authors),
+    authors,
     isbn: normalizeIsbn(raw.isbn),
     language: normalizeLanguageLabel(raw.language),
     publisher: raw.publisher?.trim() || null,
@@ -153,6 +214,7 @@ export function normalizeRawExternalBook(
     externalRating: normalizedRating,
     externalRatingsCount: normalizedRatingsCount,
     externalRatingSource: normalizedRatingSource,
+    series: normalizeRawSeriesMetadata(raw.series, authors, raw.provider),
   };
 }
 
@@ -189,6 +251,7 @@ function mergeExternalBooks(
     externalRating,
     externalRatingsCount,
     externalRatingSource,
+    series: primary.series ?? secondary.series ?? null,
   };
 }
 

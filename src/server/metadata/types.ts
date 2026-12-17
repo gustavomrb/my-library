@@ -27,6 +27,7 @@ export interface RawExternalBook {
   coverUrl: string | null;
   externalRating: number | null;
   externalRatingsCount: number | null;
+  series?: RawHardcoverSeriesDetection | null;
 }
 
 export interface SeriesDetectionQuery {

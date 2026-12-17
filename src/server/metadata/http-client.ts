@@ -23,85 +23,7 @@ const HARDCOVER_SEARCH_QUERY = `
   }
 `;
 
-const HARDCOVER_BOOKS_BY_IDS_QUERY = `
-  query HardcoverBooksByIds($ids: [Int!]!) {
-    books(where: { id: { _in: $ids } }) {
-      id
-      title
-      description
-      release_date
-      pages
-      rating
-      ratings_count
-      cached_image
-      cached_contributors
-      cached_tags
-      default_physical_edition_id
-      default_cover_edition_id
-      editions {
-        id
-        title
-        isbn_13
-        isbn_10
-        pages
-        release_date
-        cached_image
-        publisher {
-          name
-        }
-        language {
-          code2
-          code3
-          language
-        }
-      }
-    }
-  }
-`;
-
-const HARDCOVER_EDITION_BY_ISBN_QUERY = `
-  query HardcoverEditionByIsbn($isbn: String!) {
-    editions(
-      where: { _or: [{ isbn_13: { _eq: $isbn } }, { isbn_10: { _eq: $isbn } }] }
-      limit: 5
-    ) {
-      id
-      title
-      isbn_13
-      isbn_10
-      pages
-      release_date
-      cached_image
-      publisher {
-        name
-      }
-      language {
-        code2
-        code3
-        language
-      }
-      book {
-        id
-        title
-        description
-        release_date
-        pages
-        rating
-        ratings_count
-        cached_image
-        cached_contributors
-        cached_tags
-      }
-    }
-  }
-`;
-
-const HARDCOVER_SERIES_BY_BOOK_IDS_QUERY = `
-  query HardcoverSeriesByBookIds($ids: [Int!]!) {
-    books(where: { id: { _in: $ids } }) {
-      id
-      title
-      cached_contributors
+const HARDCOVER_BOOK_SERIES_SELECTION = `
       book_series {
         position
         series {
@@ -139,6 +61,126 @@ const HARDCOVER_SERIES_BY_BOOK_IDS_QUERY = `
           }
         }
       }
+`;
+
+const HARDCOVER_COVERS_BY_IDS_QUERY = `
+  query HardcoverCoversByIds($ids: [Int!]!) {
+    books(where: { id: { _in: $ids } }) {
+      id
+      title
+      description
+      release_date
+      pages
+      rating
+      ratings_count
+      cached_image
+      cached_contributors
+      cached_tags
+      default_physical_edition_id
+      default_cover_edition_id
+      editions {
+        id
+        title
+        isbn_13
+        isbn_10
+        pages
+        release_date
+        cached_image
+        publisher {
+          name
+        }
+        language {
+          code2
+          code3
+          language
+        }
+      }
+    }
+  }
+`;
+
+const HARDCOVER_BOOKS_BY_IDS_QUERY = `
+  query HardcoverBooksByIds($ids: [Int!]!) {
+    books(where: { id: { _in: $ids } }) {
+      id
+      title
+      description
+      release_date
+      pages
+      rating
+      ratings_count
+      cached_image
+      cached_contributors
+      cached_tags
+      default_physical_edition_id
+      default_cover_edition_id
+      editions {
+        id
+        title
+        isbn_13
+        isbn_10
+        pages
+        release_date
+        cached_image
+        publisher {
+          name
+        }
+        language {
+          code2
+          code3
+          language
+        }
+      }
+      ${HARDCOVER_BOOK_SERIES_SELECTION}
+    }
+  }
+`;
+
+const HARDCOVER_EDITION_BY_ISBN_QUERY = `
+  query HardcoverEditionByIsbn($isbn: String!) {
+    editions(
+      where: { _or: [{ isbn_13: { _eq: $isbn } }, { isbn_10: { _eq: $isbn } }] }
+      limit: 5
+    ) {
+      id
+      title
+      isbn_13
+      isbn_10
+      pages
+      release_date
+      cached_image
+      publisher {
+        name
+      }
+      language {
+        code2
+        code3
+        language
+      }
+      book {
+        id
+        title
+        description
+        release_date
+        pages
+        rating
+        ratings_count
+        cached_image
+        cached_contributors
+        cached_tags
+        ${HARDCOVER_BOOK_SERIES_SELECTION}
+      }
+    }
+  }
+`;
+
+const HARDCOVER_SERIES_BY_BOOK_IDS_QUERY = `
+  query HardcoverSeriesByBookIds($ids: [Int!]!) {
+    books(where: { id: { _in: $ids } }) {
+      id
+      title
+      cached_contributors
+      ${HARDCOVER_BOOK_SERIES_SELECTION}
     }
   }
 `;
@@ -178,7 +220,7 @@ interface HardcoverBook {
 }
 
 interface HardcoverEditionWithBook extends HardcoverEdition {
-  book?: HardcoverBook | null;
+  book?: HardcoverBookWithSeries | null;
 }
 
 interface HardcoverSeriesVolumeEntry {
@@ -352,6 +394,7 @@ function mapHardcoverBook(
   edition: HardcoverEdition | null,
   fallbackIsbn?: string,
   externalIdOverride?: string,
+  series?: RawHardcoverSeriesDetection | null,
 ): RawExternalBook | null {
   const title = edition?.title?.trim() || book.title?.trim() || '';
   if (!title) return null;
@@ -392,6 +435,7 @@ function mapHardcoverBook(
       extractHardcoverImageUrl(book.cached_image),
     externalRating: typeof book.rating === 'number' ? book.rating : null,
     externalRatingsCount: typeof book.ratings_count === 'number' ? book.ratings_count : null,
+    ...(series !== undefined ? { series } : {}),
   };
 }
 
@@ -763,12 +807,12 @@ export function createHttpBookMetadataClient(
         return [];
       }
 
-      const booksData = await queryHardcover<{ books?: HardcoverBook[] }>(
+      const booksData = await queryHardcover<{ books?: HardcoverBookWithSeries[] }>(
         HARDCOVER_BOOKS_BY_IDS_QUERY,
         { ids: orderedIds },
       );
 
-      const bookById = new Map<number, HardcoverBook>();
+      const bookById = new Map<number, HardcoverBookWithSeries>();
       for (const book of booksData.books ?? []) {
         const numericId = Number(book.id);
         if (Number.isInteger(numericId) && numericId > 0) {
@@ -781,7 +825,8 @@ export function createHttpBookMetadataClient(
         const book = bookById.get(id);
         if (!book) continue;
         const edition = selectHardcoverEditionForLang(book, lang);
-        const mapped = mapHardcoverBook(book, edition);
+        const series = mapHardcoverSeriesDetection(book, lang);
+        const mapped = mapHardcoverBook(book, edition, undefined, undefined, series);
         if (mapped) {
           results.push(mapped);
         }
@@ -808,7 +853,7 @@ export function createHttpBookMetadataClient(
       }
 
       const booksData = await queryHardcover<{ books?: HardcoverBook[] }>(
-        HARDCOVER_BOOKS_BY_IDS_QUERY,
+        HARDCOVER_COVERS_BY_IDS_QUERY,
         { ids: orderedIds },
       );
 
@@ -884,7 +929,10 @@ export function createHttpBookMetadataClient(
       const bestEdition = pickBestHardcoverEdition(editions) as HardcoverEditionWithBook | null;
       if (!bestEdition) return null;
 
-      return mapHardcoverBook(bestEdition.book ?? {}, bestEdition, isbn);
+      const book = bestEdition.book ?? {};
+      const seriesLang: SearchLangFilter = isPortugueseHardcoverEdition(bestEdition) ? 'pt' : 'all';
+      const series = mapHardcoverSeriesDetection(book, seriesLang);
+      return mapHardcoverBook(book, bestEdition, isbn, undefined, series);
     },
 
     async detectHardcoverSeries(
