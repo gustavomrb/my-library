@@ -2390,4 +2390,133 @@ describe('API de busca externa de metadados e enriquecimento', () => {
       externalRatingSource: 'hardcover',
     });
   });
+
+  it('reconhece idioma Portuguese (BR) (pb/pob) e prioriza edições brasileiras sobre Portugal na busca e capas da Hardcover', async () => {
+    const fetchMock = vi.fn(async (_input: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { query?: string };
+      if (body.query?.includes('HardcoverSearchBooks')) {
+        return new Response(JSON.stringify({ data: { search: { ids: ['328491', '999001'] } } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+
+      return new Response(
+        JSON.stringify({
+          data: {
+            books: [
+              {
+                id: 328491,
+                title: "Harry Potter and the Philosopher's Stone",
+                description: 'A young wizard discovers his magical heritage.',
+                rating: 4.6,
+                ratings_count: 50000,
+                cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                cached_tags: ['Fantasy'],
+                editions: [
+                  {
+                    id: 32736763,
+                    title: 'Harry Potter e a Pedra Filosofal',
+                    isbn_13: '9789722365543',
+                    isbn_10: '9722365541',
+                    pages: 256,
+                    release_date: '2020-01-01',
+                    cached_image: { url: 'https://assets.hardcover.app/hp-pt-presenca.jpg' },
+                    publisher: { name: 'Editorial Presença' },
+                    country: { code2: 'pt', code3: 'prt', name: 'Portugal' },
+                    language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                  },
+                  {
+                    id: 33422936,
+                    title: 'Harry Potter e a Pedra Filosofal',
+                    isbn_13: '9786555325379',
+                    isbn_10: '6555325372',
+                    pages: 264,
+                    release_date: '2020-04-01',
+                    cached_image: { url: 'https://assets.hardcover.app/hp-br-rocco.jpg' },
+                    publisher: { name: 'Rocco' },
+                    country: null,
+                    language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                  },
+                ],
+                book_series: [],
+              },
+              {
+                id: 999001,
+                title: 'Fourth Wing',
+                description: 'Dragons and war college.',
+                rating: 4.5,
+                ratings_count: 30000,
+                cached_contributors: [{ author: { name: 'Rebecca Yarros' } }],
+                cached_tags: ['Fantasy'],
+                editions: [
+                  {
+                    id: 888001,
+                    title: 'Quarta Asa',
+                    isbn_13: '9789897777777',
+                    pages: 540,
+                    release_date: '2023-10-01',
+                    cached_image: { url: 'https://assets.hardcover.app/quarta-asa-pt.jpg' },
+                    publisher: { name: 'Editorial Presença' },
+                    country: { code2: 'pt', code3: 'prt', name: 'Portugal' },
+                    language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                  },
+                  {
+                    id: 888002,
+                    title: 'Quarta Asa',
+                    isbn_13: '9786559813742',
+                    pages: 544,
+                    release_date: '2024-05-01',
+                    cached_image: { url: 'https://assets.hardcover.app/quarta-asa-br.jpg' },
+                    publisher: { name: 'Planeta Minotauro' },
+                    country: { code2: 'br', code3: 'bra', name: 'Brazil' },
+                    language: { code2: 'pb', code3: 'pob', language: 'Portuguese (BR)' },
+                  },
+                ],
+                book_series: [],
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    const httpClient = createHttpBookMetadataClient({
+      hardcoverApiToken: 'hc-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const { app, cookie } = await setupAuthenticated(httpClient);
+
+    // 1. Busca por texto com filtro Português mantém edição pb/pob e escolhe Brasil em ambos os livros
+    const searchRes = await app.request('/api/books/search?q=Harry+Potter&lang=pt', {
+      headers: { cookie },
+    });
+    expect(searchRes.status).toBe(200);
+    const searchBody = (await searchRes.json()) as BookSearchResponse;
+    expect(searchBody.results).toHaveLength(2);
+    expect(searchBody.results[0]).toMatchObject({
+      title: 'Harry Potter e a Pedra Filosofal',
+      publisher: 'Rocco',
+      isbn: '9786555325379',
+      language: 'Português',
+      coverUrl: 'https://assets.hardcover.app/hp-br-rocco.jpg',
+    });
+    expect(searchBody.results[1]).toMatchObject({
+      title: 'Quarta Asa',
+      publisher: 'Planeta Minotauro',
+      isbn: '9786559813742',
+      language: 'Português',
+      coverUrl: 'https://assets.hardcover.app/quarta-asa-br.jpg',
+    });
+
+    // 2. Capas da Hardcover ordenam edições brasileiras antes das de Portugal
+    const covers = await httpClient.searchHardcoverCovers('Harry Potter');
+    const hpCovers = covers.filter((item) => item.title === 'Harry Potter e a Pedra Filosofal');
+    expect(hpCovers.map((item) => item.coverUrl)).toEqual([
+      'https://assets.hardcover.app/hp-br-rocco.jpg',
+      'https://assets.hardcover.app/hp-pt-presenca.jpg',
+    ]);
+  });
 });

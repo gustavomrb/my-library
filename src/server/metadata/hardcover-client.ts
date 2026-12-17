@@ -30,6 +30,11 @@ const HARDCOVER_EDITION_FIELDS = `
         publisher {
           name
         }
+        country {
+          code2
+          code3
+          name
+        }
         language {
           code2
           code3
@@ -135,6 +140,12 @@ interface HardcoverLanguage {
   language?: string | null;
 }
 
+interface HardcoverCountry {
+  code2?: string | null;
+  code3?: string | null;
+  name?: string | null;
+}
+
 interface HardcoverEdition {
   id?: number | string | null;
   title?: string | null;
@@ -144,6 +155,7 @@ interface HardcoverEdition {
   release_date?: string | null;
   cached_image?: unknown;
   publisher?: { name?: string | null } | null;
+  country?: HardcoverCountry | null;
   language?: HardcoverLanguage | null;
 }
 
@@ -278,7 +290,17 @@ function extractHardcoverTags(cachedTags: unknown): string[] {
   return tags;
 }
 
+function isBrazilianPortugueseLanguage(edition: HardcoverEdition): boolean {
+  const code2 = edition.language?.code2?.trim().toLowerCase();
+  if (code2 === 'pb' || code2 === 'pt-br') return true;
+  const code3 = edition.language?.code3?.trim().toLowerCase();
+  if (code3 === 'pob') return true;
+  const label = normalizeSearchText(edition.language?.language ?? '');
+  return label.includes('portug') && (label.includes('br') || label.includes('brasil') || label.includes('brazil'));
+}
+
 function isPortugueseHardcoverEdition(edition: HardcoverEdition): boolean {
+  if (isBrazilianPortugueseLanguage(edition)) return true;
   const code2 = edition.language?.code2?.trim().toLowerCase();
   if (code2 === 'pt') return true;
   const code3 = edition.language?.code3?.trim().toLowerCase();
@@ -287,7 +309,56 @@ function isPortugueseHardcoverEdition(edition: HardcoverEdition): boolean {
   return label.startsWith('portug');
 }
 
-function scoreHardcoverEdition(edition: HardcoverEdition, book?: HardcoverBook): number {
+function isBrazilianHardcoverEdition(edition: HardcoverEdition): boolean {
+  const countryCode2 = edition.country?.code2?.trim().toLowerCase();
+  const countryCode3 = edition.country?.code3?.trim().toLowerCase();
+  const countryName = normalizeSearchText(edition.country?.name ?? '');
+  if (
+    countryCode2 === 'br' ||
+    countryCode3 === 'bra' ||
+    countryName === 'brazil' ||
+    countryName === 'brasil'
+  ) {
+    return true;
+  }
+
+  const isbn13 = normalizeIsbn(edition.isbn_13);
+  if (isbn13 && (isbn13.startsWith('97885') || isbn13.startsWith('97865'))) {
+    return true;
+  }
+  const isbn10 = normalizeIsbn(edition.isbn_10);
+  if (isbn10 && isbn10.length === 10 && (isbn10.startsWith('85') || isbn10.startsWith('65'))) {
+    return true;
+  }
+
+  return false;
+}
+
+function isPortugalHardcoverEdition(edition: HardcoverEdition): boolean {
+  const countryCode2 = edition.country?.code2?.trim().toLowerCase();
+  const countryCode3 = edition.country?.code3?.trim().toLowerCase();
+  const countryName = normalizeSearchText(edition.country?.name ?? '');
+  if (countryCode2 === 'pt' || countryCode3 === 'prt' || countryName === 'portugal') {
+    return true;
+  }
+
+  const isbn13 = normalizeIsbn(edition.isbn_13);
+  if (isbn13 && (isbn13.startsWith('978972') || isbn13.startsWith('978989'))) {
+    return true;
+  }
+  const isbn10 = normalizeIsbn(edition.isbn_10);
+  if (isbn10 && isbn10.length === 10 && (isbn10.startsWith('972') || isbn10.startsWith('989'))) {
+    return true;
+  }
+
+  return false;
+}
+
+function scoreHardcoverEdition(
+  edition: HardcoverEdition,
+  book?: HardcoverBook,
+  options?: { preferBrazil?: boolean },
+): number {
   let score = 0;
   if (extractHardcoverImageUrl(edition.cached_image)) score += 4;
   if (normalizeIsbn(edition.isbn_13 ?? edition.isbn_10)) score += 3;
@@ -303,19 +374,27 @@ function scoreHardcoverEdition(edition: HardcoverEdition, book?: HardcoverBook):
   ) {
     score += 2;
   }
+
+  if (options?.preferBrazil) {
+    if (isBrazilianPortugueseLanguage(edition)) score += 12;
+    if (isBrazilianHardcoverEdition(edition)) score += 10;
+    else if (isPortugalHardcoverEdition(edition)) score -= 10;
+  }
+
   return score;
 }
 
 function pickBestHardcoverEdition(
   editions: readonly HardcoverEdition[],
   book?: HardcoverBook,
+  options?: { preferBrazil?: boolean },
 ): HardcoverEdition | null {
   if (editions.length === 0) return null;
   let best = editions[0]!;
-  let bestScore = scoreHardcoverEdition(best, book);
+  let bestScore = scoreHardcoverEdition(best, book, options);
   for (let i = 1; i < editions.length; i += 1) {
     const candidate = editions[i]!;
-    const score = scoreHardcoverEdition(candidate, book);
+    const score = scoreHardcoverEdition(candidate, book, options);
     if (score > bestScore) {
       best = candidate;
       bestScore = score;
@@ -334,7 +413,7 @@ function selectHardcoverEditionForLang(
   if (lang === 'pt') {
     const ptEditions = editions.filter(isPortugueseHardcoverEdition);
     if (ptEditions.length > 0) {
-      return pickBestHardcoverEdition(ptEditions, book);
+      return pickBestHardcoverEdition(ptEditions, book, { preferBrazil: true });
     }
   }
 
@@ -627,7 +706,11 @@ export function createHardcoverMetadataClient(
         if (editionsWithCover.length > 0) {
           const sortedPt = editionsWithCover
             .filter(isPortugueseHardcoverEdition)
-            .sort((a, b) => scoreHardcoverEdition(b, book) - scoreHardcoverEdition(a, book));
+            .sort(
+              (a, b) =>
+                scoreHardcoverEdition(b, book, { preferBrazil: true }) -
+                scoreHardcoverEdition(a, book, { preferBrazil: true }),
+            );
           const sortedOther = editionsWithCover
             .filter((edition) => !isPortugueseHardcoverEdition(edition))
             .sort((a, b) => scoreHardcoverEdition(b, book) - scoreHardcoverEdition(a, book));
