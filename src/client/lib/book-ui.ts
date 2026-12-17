@@ -8,6 +8,11 @@ import {
 } from 'lucide-react';
 import type { Book, BookFormat, OwnershipStatus } from '@shared/books';
 import { hasBookEvaluation } from '@shared/library-query';
+import {
+  formatExternalRating,
+  formatMetadataProviderLabel,
+  type MetadataProvider,
+} from '@shared/metadata';
 
 export function shouldShowExternalRating(
   book: Pick<Book, 'ratingHalfStars' | 'impressionText' | 'readingStatus' | 'externalRating'>,
@@ -17,6 +22,21 @@ export function shouldShowExternalRating(
     book.readingStatus !== 'lendo' &&
     book.externalRating !== null
   );
+}
+
+export function getCompactExternalRatingBadgeLabels(
+  rating: number,
+  source: MetadataProvider | null | undefined,
+): { formatted: string; ariaLabel: string; title: string } {
+  const formatted = formatExternalRating(rating);
+  const sourceLabel = formatMetadataProviderLabel(source);
+  return {
+    formatted,
+    ariaLabel: sourceLabel
+      ? `Média externa ${formatted} · ${sourceLabel}`
+      : `Média externa ${formatted}`,
+    title: sourceLabel ? `Média externa · ${sourceLabel}` : 'Média externa nas bases',
+  };
 }
 
 export const OWNERSHIP_PILL_STYLE: Record<OwnershipStatus, string> = {

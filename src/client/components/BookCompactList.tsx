@@ -7,11 +7,11 @@ import {
   formatHalfStars,
   type Book,
 } from '@shared/books';
-import { formatExternalRating, formatMetadataProviderLabel } from '@shared/metadata';
 import {
   FORMAT_ICONS,
   OWNERSHIP_ICONS,
   OWNERSHIP_ICON_STYLE,
+  getCompactExternalRatingBadgeLabels,
   shouldShowExternalRating,
 } from '../lib/book-ui';
 import { BookCover } from './BookCover';
@@ -103,25 +103,19 @@ export function BookCompactList({
                   )}
 
                   {showExternalRating && book.externalRating !== null && (() => {
-                    const sourceLabel = formatMetadataProviderLabel(book.externalRatingSource);
-                    const formatted = formatExternalRating(book.externalRating);
+                    const badge = getCompactExternalRatingBadgeLabels(
+                      book.externalRating,
+                      book.externalRatingSource,
+                    );
                     return (
                       <span
                         data-badge="external-rating"
-                        aria-label={
-                          sourceLabel
-                            ? `Média externa ${formatted} · ${sourceLabel}`
-                            : `Média externa ${formatted}`
-                        }
-                        title={
-                          sourceLabel
-                            ? `Média externa · ${sourceLabel}`
-                            : 'Média externa nas bases'
-                        }
+                        aria-label={badge.ariaLabel}
+                        title={badge.title}
                         className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--bg)] text-[var(--muted)] border border-[var(--border)] text-[10.5px] font-semibold"
                       >
                         <Star className="w-2.5 h-2.5" strokeWidth={2} />
-                        <span>{formatted}</span>
+                        <span>{badge.formatted}</span>
                       </span>
                     );
                   })()}

@@ -4,7 +4,10 @@ import {
   METADATA_PROVIDERS,
   METADATA_PROVIDER_LABELS,
   formatMetadataProviderLabel,
+  normalizeExternalRatingFields,
   optionalExternalRatingSourceSchema,
+  resolvePatchedExternalRatingFields,
+  type ExternalRatingFields,
   type MetadataProvider,
 } from './metadata-providers.js';
 import type { DetectedKnownVolume } from './series.js';
@@ -14,7 +17,10 @@ export {
   METADATA_PROVIDERS,
   METADATA_PROVIDER_LABELS,
   formatMetadataProviderLabel,
+  normalizeExternalRatingFields,
   optionalExternalRatingSourceSchema,
+  resolvePatchedExternalRatingFields,
+  type ExternalRatingFields,
   type MetadataProvider,
 };
 

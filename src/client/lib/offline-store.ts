@@ -11,6 +11,10 @@ import {
   type DeleteBookResponse,
   type UpdateBookInput,
 } from '@shared/books';
+import {
+  normalizeExternalRatingFields,
+  resolvePatchedExternalRatingFields,
+} from '@shared/metadata';
 import type {
   CreateNoteInput,
   DeleteNoteResponse,
@@ -667,15 +671,7 @@ export async function createBookOfflineFirst(input: CreateBookInput): Promise<Ap
     seriesVolume,
     coverUrl,
     coverSource,
-    externalRating: input.externalRating ?? null,
-    externalRatingsCount:
-      input.externalRating !== undefined && input.externalRating !== null
-        ? (input.externalRatingsCount ?? null)
-        : null,
-    externalRatingSource:
-      input.externalRating !== undefined && input.externalRating !== null
-        ? (input.externalRatingSource ?? null)
-        : null,
+    ...normalizeExternalRatingFields(input),
     ownershipStatus,
     readingStatus,
     currentPage,
@@ -709,15 +705,7 @@ export async function createBookOfflineFirst(input: CreateBookInput): Promise<Ap
             volumeNumber: vol.volumeNumber ?? null,
             isbn: vol.isbn ?? null,
             coverUrl: vol.coverUrl ?? null,
-            externalRating: vol.externalRating ?? null,
-            externalRatingsCount:
-              vol.externalRating !== undefined && vol.externalRating !== null
-                ? (vol.externalRatingsCount ?? null)
-                : null,
-            externalRatingSource:
-              vol.externalRating !== undefined && vol.externalRating !== null
-                ? (vol.externalRatingSource ?? null)
-                : null,
+            ...normalizeExternalRatingFields(vol),
             dismissed: false,
             createdAt: nowIso,
             updatedAt: nowIso,
@@ -830,20 +818,12 @@ export async function updateBookOfflineFirst(
     }
   }
   if (input.coverSource !== undefined) nextBook.coverSource = input.coverSource;
-  if (input.externalRating !== undefined) {
-    nextBook.externalRating = input.externalRating;
-    if (input.externalRating === null) {
-      nextBook.externalRatingsCount = null;
-      nextBook.externalRatingSource = null;
-    }
-  }
-  if (input.externalRatingsCount !== undefined) {
-    nextBook.externalRatingsCount =
-      nextBook.externalRating !== null ? input.externalRatingsCount : null;
-  }
-  if (input.externalRatingSource !== undefined) {
-    nextBook.externalRatingSource =
-      nextBook.externalRating !== null ? input.externalRatingSource : null;
+  if (
+    input.externalRating !== undefined ||
+    input.externalRatingsCount !== undefined ||
+    input.externalRatingSource !== undefined
+  ) {
+    Object.assign(nextBook, resolvePatchedExternalRatingFields(nextBook, input));
   }
   if (input.startedAt !== undefined) nextBook.startedAt = input.startedAt;
   if (input.finishedAt !== undefined) nextBook.finishedAt = input.finishedAt;

@@ -31,3 +31,57 @@ export const optionalExternalRatingSourceSchema = z
     z.null(),
   ])
   .optional();
+
+export interface ExternalRatingFields<TRating extends number | string = number> {
+  externalRating: TRating | null;
+  externalRatingsCount: number | null;
+  externalRatingSource: MetadataProvider | null;
+}
+
+export function normalizeExternalRatingFields<TRating extends number | string = number>(input: {
+  externalRating?: TRating | null;
+  externalRatingsCount?: number | null;
+  externalRatingSource?: MetadataProvider | null;
+}): ExternalRatingFields<TRating> {
+  const externalRating = input.externalRating ?? null;
+  if (externalRating === null) {
+    return {
+      externalRating: null,
+      externalRatingsCount: null,
+      externalRatingSource: null,
+    };
+  }
+  return {
+    externalRating,
+    externalRatingsCount: input.externalRatingsCount ?? null,
+    externalRatingSource: input.externalRatingSource ?? null,
+  };
+}
+
+export function resolvePatchedExternalRatingFields(
+  existing: ExternalRatingFields<number>,
+  patch: {
+    externalRating?: number | null;
+    externalRatingsCount?: number | null;
+    externalRatingSource?: MetadataProvider | null;
+  },
+): ExternalRatingFields<number> {
+  const nextRating =
+    patch.externalRating !== undefined ? patch.externalRating : existing.externalRating;
+  const nextRatingsCount =
+    patch.externalRatingsCount !== undefined
+      ? patch.externalRatingsCount
+      : existing.externalRatingsCount;
+  const nextRatingSource =
+    patch.externalRatingSource !== undefined
+      ? patch.externalRatingSource
+      : patch.externalRating !== undefined
+        ? null
+        : existing.externalRatingSource;
+
+  return normalizeExternalRatingFields({
+    externalRating: nextRating,
+    externalRatingsCount: nextRatingsCount,
+    externalRatingSource: nextRatingSource,
+  });
+}

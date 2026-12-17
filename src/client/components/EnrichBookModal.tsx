@@ -113,7 +113,7 @@ function buildEnrichmentOptions(
     const sourceLabel = formatMetadataProviderLabel(externalRatingSource);
     const detailsParts = [
       formatExternalRating(externalRating),
-      externalRatingsCount ? `${externalRatingsCount.toLocaleString('pt-BR')} avaliações` : null,
+      externalRatingsCount ? `${externalRatingsCount.toLocaleString('pt-BR')} votos` : null,
       sourceLabel,
     ].filter(Boolean);
     options.push({

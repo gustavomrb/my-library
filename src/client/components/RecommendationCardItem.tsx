@@ -54,7 +54,7 @@ export function RecommendationCardItem({
               const sourceLabel = formatMetadataProviderLabel(card.externalRatingSource);
               const formatted = formatExternalRating(card.externalRating);
               const baseTitle = card.externalRatingsCount
-                ? `Média externa baseada em ${card.externalRatingsCount.toLocaleString('pt-BR')} avaliações`
+                ? `Média externa baseada em ${card.externalRatingsCount.toLocaleString('pt-BR')} votos`
                 : 'Média externa';
               const titleText = sourceLabel ? `${baseTitle} · ${sourceLabel}` : baseTitle;
               return (

@@ -1,5 +1,6 @@
 import { and, asc, eq, ne } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
+import { normalizeExternalRatingFields } from '../../shared/metadata-providers.js';
 import {
   compareSeriesVolumes,
   detectSeriesSchema,
@@ -156,22 +157,16 @@ export function createSeriesRoutes(db: AppDatabase, options: CreateSeriesRoutesO
           const duplicate = findMatchingKnownVolume(targetKnown, sourceVol);
 
           if (duplicate) {
-            const keepDuplicateRating = duplicate.externalRating !== null;
+            const mergedRating = normalizeExternalRatingFields(
+              duplicate.externalRating !== null ? duplicate : sourceVol,
+            );
             await tx
               .update(seriesKnownVolumes)
               .set({
                 dismissed: duplicate.dismissed || sourceVol.dismissed,
                 isbn: duplicate.isbn ?? sourceVol.isbn,
                 coverUrl: duplicate.coverUrl ?? sourceVol.coverUrl,
-                externalRating: keepDuplicateRating
-                  ? duplicate.externalRating
-                  : sourceVol.externalRating,
-                externalRatingsCount: keepDuplicateRating
-                  ? duplicate.externalRatingsCount
-                  : sourceVol.externalRatingsCount,
-                externalRatingSource: keepDuplicateRating
-                  ? duplicate.externalRatingSource
-                  : sourceVol.externalRatingSource,
+                ...mergedRating,
                 updatedAt: incomingUpdatedAt,
               })
               .where(eq(seriesKnownVolumes.id, duplicate.id));

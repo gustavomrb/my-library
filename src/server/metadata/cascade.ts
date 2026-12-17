@@ -2,6 +2,7 @@ import {
   isBrazilianIsbn,
   looksLikeIsbnQuery,
   normalizeExternalGenres,
+  normalizeExternalRatingFields,
   normalizeIsbn,
   normalizeLanguageLabel,
   PORTUGUESE_LANGUAGE_LABEL,
@@ -20,20 +21,40 @@ import { normalizeSearchText } from '../../shared/text.js';
 import {
   HardcoverUnavailableError,
   type BookMetadataClient,
+  type HardcoverUnavailableReason,
   type RawExternalBook,
   type RawHardcoverSeriesDetection,
 } from './types.js';
 
-export function formatHardcoverWarning(error: unknown): string {
-  if (error instanceof HardcoverUnavailableError) {
-    if (error.reason === 'missing_token') {
-      return 'Hardcover não configurado no servidor (HARDCOVER_API_TOKEN ausente). Exibindo resultados das fontes alternativas.';
-    }
-    if (error.reason === 'rate_limited') {
-      return 'Limite de consultas da Hardcover atingido temporariamente. Exibindo resultados das fontes alternativas.';
-    }
-  }
-  return 'A Hardcover está indisponível no momento. Exibindo resultados das fontes alternativas.';
+const HARDCOVER_WARNING_MESSAGES: Record<
+  'metadata' | 'series',
+  Record<HardcoverUnavailableReason, string>
+> = {
+  metadata: {
+    missing_token:
+      'Hardcover não configurado no servidor (HARDCOVER_API_TOKEN ausente). Exibindo resultados das fontes alternativas.',
+    rate_limited:
+      'Limite de consultas da Hardcover atingido temporariamente. Exibindo resultados das fontes alternativas.',
+    request_failed:
+      'A Hardcover está indisponível no momento. Exibindo resultados das fontes alternativas.',
+  },
+  series: {
+    missing_token:
+      'Hardcover não configurado no servidor (HARDCOVER_API_TOKEN ausente). Não foi possível consultar Séries automaticamente.',
+    rate_limited:
+      'Limite de consultas da Hardcover atingido temporariamente. Tente novamente em instantes.',
+    request_failed:
+      'A Hardcover está indisponível no momento. Não foi possível consultar Séries automaticamente.',
+  },
+};
+
+export function formatHardcoverWarning(
+  error: unknown,
+  context: 'metadata' | 'series' = 'metadata',
+): string {
+  const reason: HardcoverUnavailableReason =
+    error instanceof HardcoverUnavailableError ? error.reason : 'request_failed';
+  return HARDCOVER_WARNING_MESSAGES[context][reason];
 }
 
 export class MetadataProvidersUnavailableError extends Error {
@@ -162,9 +183,11 @@ export function normalizeRawSeriesMetadata(
     seenKeys.add(key);
 
     const authors = sanitizeAuthors(item.authors);
-    const normalizedRating = sanitizeRating(item.externalRating);
-    const normalizedRatingsCount =
-      normalizedRating !== null ? sanitizeRatingsCount(item.externalRatingsCount) : null;
+    const ratingFields = normalizeExternalRatingFields({
+      externalRating: sanitizeRating(item.externalRating),
+      externalRatingsCount: sanitizeRatingsCount(item.externalRatingsCount),
+      externalRatingSource: provider,
+    });
 
     knownVolumes.push({
       title,
@@ -172,9 +195,7 @@ export function normalizeRawSeriesMetadata(
       volumeNumber,
       isbn: normalizeIsbn(item.isbn),
       coverUrl: sanitizeCoverUrl(item.coverUrl),
-      externalRating: normalizedRating,
-      externalRatingsCount: normalizedRatingsCount,
-      externalRatingSource: normalizedRating !== null ? provider : null,
+      ...ratingFields,
     });
   }
 
@@ -191,10 +212,11 @@ export function normalizeRawExternalBook(
   raw: RawExternalBook,
   providersUsed: MetadataProvider[] = [raw.provider],
 ): ExternalBookMetadata {
-  const normalizedRating = sanitizeRating(raw.externalRating);
-  const normalizedRatingsCount =
-    normalizedRating !== null ? sanitizeRatingsCount(raw.externalRatingsCount) : null;
-  const normalizedRatingSource = normalizedRating !== null ? raw.provider : null;
+  const ratingFields = normalizeExternalRatingFields({
+    externalRating: sanitizeRating(raw.externalRating),
+    externalRatingsCount: sanitizeRatingsCount(raw.externalRatingsCount),
+    externalRatingSource: raw.provider,
+  });
   const authors = sanitizeAuthors(raw.authors);
 
   return {
@@ -211,28 +233,160 @@ export function normalizeRawExternalBook(
     synopsis: sanitizeSynopsis(raw.synopsis),
     genres: normalizeExternalGenres(raw.rawCategories),
     coverUrl: sanitizeCoverUrl(raw.coverUrl),
-    externalRating: normalizedRating,
-    externalRatingsCount: normalizedRatingsCount,
-    externalRatingSource: normalizedRatingSource,
+    ...ratingFields,
     series: normalizeRawSeriesMetadata(raw.series, authors, raw.provider),
   };
+}
+
+const PT_SYNOPSIS_STOPWORDS = new Set([
+  'de',
+  'da',
+  'do',
+  'das',
+  'dos',
+  'que',
+  'com',
+  'para',
+  'uma',
+  'um',
+  'por',
+  'mais',
+  'como',
+  'mas',
+  'nao',
+  'seu',
+  'sua',
+  'seus',
+  'suas',
+  'entre',
+  'sobre',
+  'pelo',
+  'pela',
+  'historia',
+  'livro',
+  'vida',
+  'mundo',
+  'quando',
+  'onde',
+  'quem',
+  'tambem',
+  'apos',
+  'ate',
+  'em',
+  'no',
+  'na',
+  'nos',
+  'nas',
+  'ao',
+  'aos',
+  'foi',
+  'sao',
+  'esta',
+  'este',
+  'essa',
+  'esse',
+  'num',
+  'numa',
+  'ser',
+  'tem',
+  'muito',
+  'ainda',
+  'depois',
+  'antes',
+  'sem',
+]);
+
+const EN_SYNOPSIS_STOPWORDS = new Set([
+  'the',
+  'and',
+  'of',
+  'to',
+  'in',
+  'is',
+  'that',
+  'for',
+  'with',
+  'from',
+  'this',
+  'his',
+  'her',
+  'their',
+  'which',
+  'who',
+  'into',
+  'about',
+  'when',
+  'where',
+  'what',
+  'they',
+  'them',
+  'have',
+  'has',
+  'was',
+  'were',
+  'will',
+  'would',
+  'book',
+  'story',
+  'world',
+  'life',
+  'not',
+  'but',
+  'are',
+  'been',
+  'an',
+  'by',
+  'on',
+  'at',
+  'as',
+  'it',
+  'its',
+  'he',
+  'she',
+  'you',
+  'your',
+  'our',
+  'out',
+  'one',
+  'all',
+]);
+
+function looksLikePortugueseSynopsis(synopsis: string | null): boolean {
+  if (!synopsis) return false;
+  const words = normalizeSearchText(synopsis)
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+  let ptHits = 0;
+  let enHits = 0;
+  for (const word of words) {
+    if (PT_SYNOPSIS_STOPWORDS.has(word)) ptHits += 1;
+    if (EN_SYNOPSIS_STOPWORDS.has(word)) enHits += 1;
+  }
+  if (ptHits > enHits) return true;
+  if (enHits > ptHits) return false;
+  return /[ãõçêôáéíóúà]/i.test(synopsis);
 }
 
 function mergeExternalBooks(
   primary: ExternalBookMetadata,
   secondary: ExternalBookMetadata,
+  preferPortugueseSynopsis = false,
 ): ExternalBookMetadata {
   const providersUsed = Array.from(new Set([...primary.providersUsed, ...secondary.providersUsed]));
   const genres = normalizeExternalGenres([...primary.genres, ...secondary.genres]);
 
-  const usePrimaryRating = primary.externalRating !== null;
-  const externalRating = usePrimaryRating ? primary.externalRating : secondary.externalRating;
-  const externalRatingsCount = usePrimaryRating
-    ? primary.externalRatingsCount
-    : secondary.externalRatingsCount;
-  const externalRatingSource = usePrimaryRating
-    ? primary.externalRatingSource
-    : secondary.externalRatingSource;
+  const ratingFields = normalizeExternalRatingFields(
+    primary.externalRating !== null ? primary : secondary,
+  );
+
+  const shouldReplaceWithPortugueseSynopsis =
+    preferPortugueseSynopsis &&
+    secondary.synopsis !== null &&
+    !looksLikePortugueseSynopsis(primary.synopsis) &&
+    (secondary.provider === 'brasilapi' || looksLikePortugueseSynopsis(secondary.synopsis));
+  const synopsis = shouldReplaceWithPortugueseSynopsis
+    ? secondary.synopsis
+    : (primary.synopsis ?? secondary.synopsis);
 
   return {
     provider: primary.provider,
@@ -245,20 +399,22 @@ function mergeExternalBooks(
     publisher: primary.publisher ?? secondary.publisher,
     publishedYear: primary.publishedYear ?? secondary.publishedYear,
     totalPages: primary.totalPages ?? secondary.totalPages,
-    synopsis: primary.synopsis ?? secondary.synopsis,
+    synopsis,
     genres,
     coverUrl: primary.coverUrl ?? secondary.coverUrl,
-    externalRating,
-    externalRatingsCount,
-    externalRatingSource,
+    ...ratingFields,
     series: primary.series ?? secondary.series ?? null,
   };
 }
 
-function needsEnrichment(book: ExternalBookMetadata): boolean {
+function needsEnrichment(
+  book: ExternalBookMetadata,
+  preferPortugueseSynopsis = false,
+): boolean {
   return (
     !book.coverUrl ||
     !book.synopsis ||
+    (preferPortugueseSynopsis && !looksLikePortugueseSynopsis(book.synopsis)) ||
     book.totalPages === null ||
     !book.publisher ||
     book.publishedYear === null ||
@@ -321,6 +477,7 @@ export async function lookupBookMetadataByIsbn(
   }
 
   const tracker = createCascadeTracker();
+  const preferPortugueseSynopsis = isBrazilianIsbn(isbn);
   let merged: ExternalBookMetadata | null = null;
   let warning: string | undefined;
 
@@ -336,29 +493,35 @@ export async function lookupBookMetadataByIsbn(
   }
 
   // 2. BrasilAPI (?providers=cbl) — acionada apenas para ISBNs brasileiros 97885 / 97865
-  if (isBrazilianIsbn(isbn) && (!merged || needsEnrichment(merged))) {
+  if (preferPortugueseSynopsis && (!merged || needsEnrichment(merged, preferPortugueseSynopsis))) {
     const brRaw = await tracker.run(() => client.lookupBrasilApiByIsbn(isbn));
     if (brRaw && brRaw.title.trim()) {
       const normalizedBr = normalizeRawExternalBook(brRaw);
-      merged = merged ? mergeExternalBooks(merged, normalizedBr) : normalizedBr;
+      merged = merged
+        ? mergeExternalBooks(merged, normalizedBr, preferPortugueseSynopsis)
+        : normalizedBr;
     }
   }
 
   // 3. Google Books (complementação de campos faltantes e fallback)
-  if (!merged || needsEnrichment(merged)) {
+  if (!merged || needsEnrichment(merged, preferPortugueseSynopsis)) {
     const gbRaw = await tracker.run(() => client.lookupGoogleBooksByIsbn(isbn));
     if (gbRaw && gbRaw.title.trim()) {
       const normalizedGb = normalizeRawExternalBook(gbRaw);
-      merged = merged ? mergeExternalBooks(merged, normalizedGb) : normalizedGb;
+      merged = merged
+        ? mergeExternalBooks(merged, normalizedGb, preferPortugueseSynopsis)
+        : normalizedGb;
     }
   }
 
   // 4. Open Library (fallback final de metadados, capas e média externa)
-  if (!merged || needsEnrichment(merged)) {
+  if (!merged || needsEnrichment(merged, preferPortugueseSynopsis)) {
     const olRaw = await tracker.run(() => client.lookupOpenLibraryByIsbn(isbn));
     if (olRaw && olRaw.title.trim()) {
       const normalizedOl = normalizeRawExternalBook(olRaw);
-      merged = merged ? mergeExternalBooks(merged, normalizedOl) : normalizedOl;
+      merged = merged
+        ? mergeExternalBooks(merged, normalizedOl, preferPortugueseSynopsis)
+        : normalizedOl;
     }
   }
 

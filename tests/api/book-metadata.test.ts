@@ -737,6 +737,19 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(updatedHc.externalRatingsCount).toBe(510);
     expect(updatedHc.externalRatingSource).toBe('open_library');
 
+    // 4b. PATCH que altera externalRating sem informar externalRatingSource limpa a fonte anterior (evita fonte obsoleta)
+    const patchPartialRatingRes = await app.request(`/api/books/${hcBook.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        externalRating: 4.9,
+      }),
+    });
+    expect(patchPartialRatingRes.status).toBe(200);
+    const { book: partialRatingHc } = (await patchPartialRatingRes.json()) as { book: Book };
+    expect(partialRatingHc.externalRating).toBe(4.9);
+    expect(partialRatingHc.externalRatingSource).toBeNull();
+
     const patchClearRes = await app.request(`/api/books/${hcBook.id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json', cookie },
@@ -2263,6 +2276,118 @@ describe('API de busca externa de metadados e enriquecimento', () => {
           externalRatingsCount: 9120,
         },
       ],
+    });
+  });
+
+  it('complementa sinopse em inglês da Hardcover em ISBN brasileiro via BrasilAPI e Google Books preservando a Média externa da Hardcover', async () => {
+    const hardcoverEnglishForBr: RawExternalBook = {
+      provider: 'hardcover',
+      externalId: 'hc-100',
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      isbn: '9788576573135',
+      language: 'pt',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 680,
+      synopsis:
+        'Set on the desert planet Arrakis, Dune is the story of the boy Paul Atreides, heir to a noble family tasked with ruling an inhospitable world.',
+      rawCategories: ['Science Fiction'],
+      coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+      externalRating: 4.55,
+      externalRatingsCount: 18420,
+    };
+
+    const brasilApiPtSynopsis: RawExternalBook = {
+      provider: 'brasilapi',
+      externalId: 'cbl-9788576573135',
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      isbn: '9788576573135',
+      language: 'Português',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 680,
+      synopsis:
+        'Ambientado no planeta desértico Arrakis, Duna conta a história de Paul Atreides, herdeiro de uma família nobre encarregada de governar um mundo inóspito.',
+      rawCategories: ['Ficção científica'],
+      coverUrl: null,
+      externalRating: null,
+      externalRatingsCount: null,
+    };
+
+    const hardcoverEnglishForBr2: RawExternalBook = {
+      ...hardcoverEnglishForBr,
+      externalId: 'hc-200',
+      isbn: '9788535914849',
+      title: 'O Problema dos Três Corpos',
+    };
+
+    const googleBooksPtSynopsis: RawExternalBook = {
+      provider: 'google_books',
+      externalId: 'gb-200',
+      title: 'O Problema dos Três Corpos',
+      authors: ['Cixin Liu'],
+      isbn: '9788535914849',
+      language: 'pt',
+      publisher: 'Suma',
+      publishedYear: 2016,
+      totalPages: 320,
+      synopsis:
+        'Em meio à Revolução Cultural chinesa, um projeto militar secreto envia sinais ao espaço para estabelecer contato com civilizações extraterrestres.',
+      rawCategories: ['Ficção científica'],
+      coverUrl: 'https://books.googleusercontent.com/tres-corpos.jpg',
+      externalRating: 4.1,
+      externalRatingsCount: 250,
+    };
+
+    const lookupBrasilApiByIsbn = vi.fn(async (isbn: string) => {
+      if (isbn === '9788576573135') return brasilApiPtSynopsis;
+      return null;
+    });
+    const lookupGoogleBooksByIsbn = vi.fn(async (isbn: string) => {
+      if (isbn === '9788535914849') return googleBooksPtSynopsis;
+      return null;
+    });
+
+    const client = createFakeClient({
+      lookupHardcoverByIsbn: vi.fn(async (isbn: string) => {
+        if (isbn === '9788576573135') return hardcoverEnglishForBr;
+        if (isbn === '9788535914849') return hardcoverEnglishForBr2;
+        return null;
+      }),
+      lookupBrasilApiByIsbn,
+      lookupGoogleBooksByIsbn,
+    });
+
+    const { app, cookie } = await setupAuthenticated(client);
+
+    // Caso 1: Hardcover retorna ISBN 97885* com sinopse em inglês -> BrasilAPI substitui pela sinopse em português
+    const res1 = await app.request('/api/books/isbn/9788576573135', { headers: { cookie } });
+    expect(res1.status).toBe(200);
+    const body1 = (await res1.json()) as BookIsbnResponse;
+    expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9788576573135');
+    expect(lookupGoogleBooksByIsbn).not.toHaveBeenCalled();
+    expect(body1.providersUsed).toEqual(['hardcover', 'brasilapi']);
+    expect(body1.result).toMatchObject({
+      synopsis: brasilApiPtSynopsis.synopsis,
+      externalRating: 4.55,
+      externalRatingsCount: 18420,
+      externalRatingSource: 'hardcover',
+    });
+
+    // Caso 2: BrasilAPI não encontra -> Google Books substitui pela sinopse em português e preserva Média externa da Hardcover
+    const res2 = await app.request('/api/books/isbn/9788535914849', { headers: { cookie } });
+    expect(res2.status).toBe(200);
+    const body2 = (await res2.json()) as BookIsbnResponse;
+    expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9788535914849');
+    expect(lookupGoogleBooksByIsbn).toHaveBeenCalledWith('9788535914849');
+    expect(body2.providersUsed).toEqual(['hardcover', 'google_books']);
+    expect(body2.result).toMatchObject({
+      synopsis: googleBooksPtSynopsis.synopsis,
+      externalRating: 4.55,
+      externalRatingsCount: 18420,
+      externalRatingSource: 'hardcover',
     });
   });
 });

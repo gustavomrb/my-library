@@ -2,15 +2,13 @@ import { Camera, Check, Image as ImageIcon, Loader2, Search, Type, X } from 'luc
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { CoverSource } from '@shared/books';
 import type { ExternalCoverOption } from '@shared/covers';
-import { METADATA_PROVIDER_LABELS, type MetadataProvider } from '@shared/metadata';
+import { METADATA_PROVIDER_LABELS } from '@shared/metadata';
 import { useSync } from '../context/SyncContext';
 import { compressCoverImage, type CompressedCoverResult } from '../lib/cover-compression';
 import { searchExternalCovers } from '../lib/covers-api';
 import { BookCover } from './BookCover';
 import { ModalFrame } from './ShelfModals';
 import { StatusBanner } from './StatusBanner';
-
-const PROVIDER_LABELS: Record<MetadataProvider, string> = METADATA_PROVIDER_LABELS;
 
 export interface ChangeCoverModalProps {
   bookTitle: string;
@@ -351,7 +349,7 @@ export function ChangeCoverModal({
                     <button
                       type="button"
                       disabled={isBusy}
-                      aria-label={`Escolher capa de ${option.title} (${PROVIDER_LABELS[option.provider]})`}
+                      aria-label={`Escolher capa de ${option.title} (${METADATA_PROVIDER_LABELS[option.provider]})`}
                       onClick={() => void handleSelectExternal(option.coverUrl)}
                       className={[
                         'group w-full text-left rounded-xl p-1.5 transition-all cursor-pointer disabled:opacity-60',
@@ -378,7 +376,7 @@ export function ChangeCoverModal({
                         {option.title}
                       </p>
                       <p className="text-[10.5px] text-[var(--muted)] line-clamp-1">
-                        {PROVIDER_LABELS[option.provider]}
+                        {METADATA_PROVIDER_LABELS[option.provider]}
                         {option.publishedYear ? ` · ${option.publishedYear}` : ''}
                       </p>
                     </button>

@@ -19,7 +19,9 @@ import {
 } from '../../shared/books.js';
 import {
   bookSearchQuerySchema,
+  normalizeExternalRatingFields,
   normalizeIsbn,
+  resolvePatchedExternalRatingFields,
   type BookIsbnResponse,
   type BookSearchResponse,
 } from '../../shared/metadata.js';
@@ -68,9 +70,11 @@ export function serializeBook(row: BookRow): Book {
     seriesVolume: row.seriesVolume !== null ? Number(row.seriesVolume) : null,
     coverUrl: row.coverUrl,
     coverSource: row.coverSource,
-    externalRating: row.externalRating !== null ? Number(row.externalRating) : null,
-    externalRatingsCount: row.externalRatingsCount,
-    externalRatingSource: row.externalRating !== null ? row.externalRatingSource : null,
+    ...normalizeExternalRatingFields({
+      externalRating: row.externalRating !== null ? Number(row.externalRating) : null,
+      externalRatingsCount: row.externalRatingsCount,
+      externalRatingSource: row.externalRatingSource,
+    }),
     ownershipStatus: row.ownershipStatus,
     readingStatus: row.readingStatus,
     currentPage: row.currentPage,
@@ -394,18 +398,14 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
           synopsis: data.synopsis ?? null,
           coverUrl,
           coverSource,
-          externalRating:
-            data.externalRating !== undefined && data.externalRating !== null
-              ? data.externalRating.toFixed(2)
-              : null,
-          externalRatingsCount:
-            data.externalRating !== undefined && data.externalRating !== null
-              ? (data.externalRatingsCount ?? null)
-              : null,
-          externalRatingSource:
-            data.externalRating !== undefined && data.externalRating !== null
-              ? (data.externalRatingSource ?? null)
-              : null,
+          ...normalizeExternalRatingFields({
+            externalRating:
+              data.externalRating !== undefined && data.externalRating !== null
+                ? data.externalRating.toFixed(2)
+                : null,
+            externalRatingsCount: data.externalRatingsCount,
+            externalRatingSource: data.externalRatingSource,
+          }),
           currentPage: initialCurrentPage,
           progressPercent: initialProgressPercent,
           startedAt: initialStartedAt,
@@ -524,27 +524,23 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
       }
     }
     if (data.coverSource !== undefined) updates.coverSource = data.coverSource;
-    const effectiveExternalRating =
-      data.externalRating !== undefined
-        ? data.externalRating
-        : existing.externalRating !== null
-          ? Number(existing.externalRating)
-          : null;
-    if (data.externalRating !== undefined) {
+    if (
+      data.externalRating !== undefined ||
+      data.externalRatingsCount !== undefined ||
+      data.externalRatingSource !== undefined
+    ) {
+      const resolvedRating = resolvePatchedExternalRatingFields(
+        {
+          externalRating: existing.externalRating !== null ? Number(existing.externalRating) : null,
+          externalRatingsCount: existing.externalRatingsCount,
+          externalRatingSource: existing.externalRatingSource,
+        },
+        data,
+      );
       updates.externalRating =
-        data.externalRating !== null ? data.externalRating.toFixed(2) : null;
-      if (data.externalRating === null) {
-        updates.externalRatingsCount = null;
-        updates.externalRatingSource = null;
-      }
-    }
-    if (data.externalRatingsCount !== undefined) {
-      updates.externalRatingsCount =
-        effectiveExternalRating !== null ? data.externalRatingsCount : null;
-    }
-    if (data.externalRatingSource !== undefined) {
-      updates.externalRatingSource =
-        effectiveExternalRating !== null ? data.externalRatingSource : null;
+        resolvedRating.externalRating !== null ? resolvedRating.externalRating.toFixed(2) : null;
+      updates.externalRatingsCount = resolvedRating.externalRatingsCount;
+      updates.externalRatingSource = resolvedRating.externalRatingSource;
     }
     if (data.startedAt !== undefined) updates.startedAt = data.startedAt;
     if (data.finishedAt !== undefined) updates.finishedAt = data.finishedAt;

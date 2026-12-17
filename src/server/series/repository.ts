@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
+import { normalizeExternalRatingFields } from '../../shared/metadata-providers.js';
 import type {
   DetectedKnownVolume,
   Series,
@@ -37,9 +38,11 @@ export function serializeSeriesKnownVolume(row: SeriesKnownVolumeRow): SeriesKno
     volumeNumber: row.volumeNumber !== null ? Number(row.volumeNumber) : null,
     isbn: row.isbn,
     coverUrl: row.coverUrl,
-    externalRating: row.externalRating !== null ? Number(row.externalRating) : null,
-    externalRatingsCount: row.externalRatingsCount,
-    externalRatingSource: row.externalRating !== null ? row.externalRatingSource : null,
+    ...normalizeExternalRatingFields({
+      externalRating: row.externalRating !== null ? Number(row.externalRating) : null,
+      externalRatingsCount: row.externalRatingsCount,
+      externalRatingSource: row.externalRatingSource,
+    }),
     dismissed: row.dismissed,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -188,18 +191,15 @@ export async function upsertKnownVolumesForSeries(
       // Preserva o estado dismissed para nunca ressuscitar um volume dispensado.
       const nextIsbn = incoming.isbn ?? match.isbn;
       const nextCoverUrl = incoming.coverUrl ?? match.coverUrl;
-      const hasIncomingRating = incoming.externalRating !== null;
-      const nextRating = hasIncomingRating
-        ? incoming.externalRating!.toFixed(2)
-        : match.externalRating;
-      const nextRatingsCount = hasIncomingRating
-        ? (incoming.externalRatingsCount ?? null)
-        : match.externalRatingsCount;
-      const nextRatingSource = hasIncomingRating
-        ? (incoming.externalRatingSource ?? null)
-        : match.externalRating !== null
-          ? match.externalRatingSource
-          : null;
+      const nextRatingFields = normalizeExternalRatingFields(
+        incoming.externalRating !== null
+          ? {
+              externalRating: incoming.externalRating.toFixed(2),
+              externalRatingsCount: incoming.externalRatingsCount,
+              externalRatingSource: incoming.externalRatingSource,
+            }
+          : match,
+      );
       const nextVolume =
         incoming.volumeNumber !== null
           ? formatNumericVolume(incoming.volumeNumber)
@@ -209,9 +209,9 @@ export async function upsertKnownVolumesForSeries(
       const changed =
         nextIsbn !== match.isbn ||
         nextCoverUrl !== match.coverUrl ||
-        nextRating !== match.externalRating ||
-        nextRatingsCount !== match.externalRatingsCount ||
-        nextRatingSource !== match.externalRatingSource ||
+        nextRatingFields.externalRating !== match.externalRating ||
+        nextRatingFields.externalRatingsCount !== match.externalRatingsCount ||
+        nextRatingFields.externalRatingSource !== match.externalRatingSource ||
         nextVolume !== match.volumeNumber;
 
       if (changed) {
@@ -222,9 +222,7 @@ export async function upsertKnownVolumesForSeries(
             volumeNumber: nextVolume,
             isbn: nextIsbn,
             coverUrl: nextCoverUrl,
-            externalRating: nextRating,
-            externalRatingsCount: nextRatingsCount,
-            externalRatingSource: nextRatingSource,
+            ...nextRatingFields,
             updatedAt: now,
           })
           .where(eq(seriesKnownVolumes.id, match.id));
@@ -243,12 +241,12 @@ export async function upsertKnownVolumesForSeries(
         volumeNumber: formatNumericVolume(incoming.volumeNumber),
         isbn: incoming.isbn ?? null,
         coverUrl: incoming.coverUrl ?? null,
-        externalRating:
-          incoming.externalRating !== null ? incoming.externalRating.toFixed(2) : null,
-        externalRatingsCount:
-          incoming.externalRating !== null ? (incoming.externalRatingsCount ?? null) : null,
-        externalRatingSource:
-          incoming.externalRating !== null ? (incoming.externalRatingSource ?? null) : null,
+        ...normalizeExternalRatingFields({
+          externalRating:
+            incoming.externalRating !== null ? incoming.externalRating.toFixed(2) : null,
+          externalRatingsCount: incoming.externalRatingsCount,
+          externalRatingSource: incoming.externalRatingSource,
+        }),
         dismissed: false,
         createdAt: now,
         updatedAt: now,
