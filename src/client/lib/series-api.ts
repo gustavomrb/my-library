@@ -21,7 +21,7 @@ export async function detectSeries(
   if (!isAppOnline()) {
     return {
       ok: false,
-      message: 'A identificação automática de Série via IA precisa de conexão com a internet.',
+      message: 'A identificação automática de Série precisa de conexão com a internet.',
     };
   }
   return requestJson<DetectSeriesResponse>(
@@ -54,7 +54,7 @@ export async function refreshSeriesKnownVolumes(
     return {
       ok: false,
       message:
-        'Atualizar volumes conhecidos da Série via IA precisa de conexão com a internet. Os volumes já salvos continuam visíveis.',
+        'Atualizar volumes conhecidos da Série precisa de conexão com a internet. Os volumes já salvos continuam visíveis.',
     };
   }
   const result = await requestJson<RefreshSeriesResponse>(

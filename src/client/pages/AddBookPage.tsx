@@ -148,6 +148,7 @@ export function AddBookPage() {
 
   const [seriesDetecting, setSeriesDetecting] = useState(false);
   const [seriesSuggested, setSeriesSuggested] = useState(false);
+  const [seriesWarning, setSeriesWarning] = useState<string | null>(null);
   const [detectedSeriesInfo, setDetectedSeriesInfo] = useState<{
     seriesName: string;
     knownVolumes: DetectedKnownVolume[];
@@ -215,7 +216,14 @@ export function AddBookPage() {
         (response) => {
           if (controller.signal.aborted) return;
           setSeriesDetecting(false);
-          if (!response.ok || !response.data.found || !response.data.seriesName) {
+          if (!response.ok) {
+            return;
+          }
+          if (response.data.warning) {
+            setSeriesWarning(response.data.warning);
+            return;
+          }
+          if (!response.data.found || !response.data.seriesName) {
             return;
           }
           if (seriesManuallyEditedRef.current) {
@@ -251,6 +259,7 @@ export function AddBookPage() {
       cancelBackgroundSeriesDetection();
       seriesManuallyEditedRef.current = false;
       setSeriesSuggested(false);
+      setSeriesWarning(null);
       setDetectedSeriesInfo(null);
       setPrefilledExternalRating({ rating: null, count: null, source: null });
       setConfirmSession((prev) => ({
@@ -946,6 +955,7 @@ export function AddBookPage() {
           className="soft-card rounded-[22px] p-5 sm:p-7 space-y-6"
         >
           {scannedDuplicate && <ScannedDuplicateAlert book={scannedDuplicate} />}
+          {seriesWarning && <StatusBanner tone="info" message={seriesWarning} />}
 
           <div className="flex items-start gap-4 pb-5 border-b border-[var(--border)]">
             <div className="w-[68px] sm:w-[78px] shrink-0">

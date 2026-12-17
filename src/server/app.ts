@@ -106,7 +106,6 @@ export function createApp(options: CreateAppOptions) {
   app.route(
     '/api/series',
     createSeriesRoutes(options.db, {
-      llmProvider,
       metadataClient: bookMetadataClient,
     }),
   );

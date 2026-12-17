@@ -1,23 +1,5 @@
 import type { AbandonmentReason, ReadingStatus } from '../../shared/books.js';
 
-export interface SeriesDetectionInput {
-  readonly title: string;
-  readonly authors: readonly string[];
-  readonly language: string | null;
-}
-
-export interface LlmDetectedKnownVolume {
-  title: string;
-  authors: string[];
-  volumeNumber: number | null;
-}
-
-export interface LlmSeriesDetectionResult {
-  seriesName: string | null;
-  volumeNumber: number | null;
-  knownVolumes: LlmDetectedKnownVolume[];
-}
-
 export interface StructuredBookSignal {
   readonly title: string;
   readonly authors: readonly string[];
@@ -71,7 +53,6 @@ export interface LlmRecommendationsResult {
 }
 
 export interface LlmProvider {
-  detectSeries(input: SeriesDetectionInput): Promise<LlmSeriesDetectionResult>;
   generateRecommendations(
     input: RecommendationGenerationInput,
   ): Promise<LlmRecommendationsResult>;

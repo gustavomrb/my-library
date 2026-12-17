@@ -37,6 +37,9 @@ function createStubMetadataClient(
     async lookupHardcoverByIsbn() {
       return null;
     },
+    async detectHardcoverSeries() {
+      return null;
+    },
     async searchGoogleBooks(query) {
       const normalized = normalizeSearchText(query);
       for (const [needle, items] of Object.entries(resultsByQuery)) {
@@ -66,9 +69,6 @@ function createFakeLlmProvider(
 ) {
   const calls: RecommendationGenerationInput[] = [];
   const provider: LlmProvider = {
-    async detectSeries() {
-      return { seriesName: null, volumeNumber: null, knownVolumes: [] };
-    },
     async generateRecommendations(input) {
       calls.push(input);
       return handler(input);
@@ -782,6 +782,7 @@ describe('API do Motor de Recomendações com privacidade estrita e pós-valida�
       }),
       searchHardcoverCovers: vi.fn(async () => []),
       lookupHardcoverByIsbn: vi.fn(async () => null),
+      detectHardcoverSeries: vi.fn(async () => null),
       searchGoogleBooks,
       lookupGoogleBooksByIsbn: vi.fn(async () => null),
       lookupBrasilApiByIsbn: vi.fn(async () => null),

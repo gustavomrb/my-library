@@ -153,3 +153,61 @@ test('detecção em segundo plano em /adicionar, busca por Série, ordenação d
   await expect(page.getByRole('link', { name: /Crônicas de Duna/ })).toBeVisible();
   await expect(page.getByRole('link', { name: /Mar Cerúleo/ })).toHaveCount(0);
 });
+
+test('atualização de volumes conhecidos via Hardcover e banner discreto de aviso em falha/429 da Hardcover', async ({
+  page,
+}) => {
+  await signIn(page);
+
+  // 1. Cadastra manualmente "A Casa no Mar Cerúleo" já vinculado a uma Série sem volumes conhecidos
+  //    e usa "Atualizar volumes conhecidos" para buscar na Hardcover
+  await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
+  await page.getByLabel(/^Título/).fill('A Casa no Mar Cerúleo');
+  await page.getByLabel('Autor', { exact: true }).fill('TJ Klune');
+  await page.getByLabel('Nome da Série').fill('Mar Cerúleo');
+  await page.getByLabel('Volume').fill('1');
+  await page.getByRole('button', { name: 'Salvar Livro' }).click();
+  await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
+
+  await page.getByRole('link', { name: /Mar Cerúleo · Vol\. 1/ }).click();
+  await expect(page).toHaveURL(/\/biblioteca\/series\/[0-9a-f-]+$/);
+
+  await page.getByRole('button', { name: 'Mais opções da Série' }).click();
+  await page.getByRole('menuitem', { name: 'Atualizar volumes conhecidos' }).click();
+  await expect(page.getByText(/Volumes conhecidos atualizados/)).toBeVisible();
+  await expect(
+    page.getByRole('article', {
+      name: 'Volume fora da Biblioteca: Em Algum Lugar Além do Mar',
+    }),
+  ).toBeVisible();
+
+  // 2. Quando a Hardcover retorna 429, "Identificar série" e "Atualizar volumes conhecidos"
+  //    exibem banner discreto não bloqueante (role="status") sem erro fatal
+  await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
+  await page.getByLabel(/^Título/).fill('Livro serie-rate-limit');
+  await page.getByLabel('Autor', { exact: true }).fill('Autora Teste');
+  await page.getByRole('button', { name: 'Salvar Livro' }).click();
+  await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
+
+  await page.getByRole('button', { name: 'Mais opções' }).click();
+  await page.getByRole('menuitem', { name: 'Identificar série' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /Hardcover/ })).toBeVisible();
+
+  // Vincula manualmente a uma Série e aciona "Atualizar volumes conhecidos" com 429
+  await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
+  await page.getByLabel(/^Título/).fill('Outro serie-rate-limit');
+  await page.getByLabel('Autor', { exact: true }).fill('Autora Teste');
+  await page.getByLabel('Nome da Série').fill('Série Limite');
+  await page.getByLabel('Volume').fill('1');
+  await page.getByRole('button', { name: 'Salvar Livro' }).click();
+  await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
+
+  await page.getByRole('link', { name: /Série Limite · Vol\. 1/ }).click();
+  await expect(page).toHaveURL(/\/biblioteca\/series\/[0-9a-f-]+$/);
+  await page.getByRole('button', { name: 'Mais opções da Série' }).click();
+  await page.getByRole('menuitem', { name: 'Atualizar volumes conhecidos' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /Hardcover/ })).toBeVisible();
+});
