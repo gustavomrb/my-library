@@ -47,6 +47,7 @@ export function ChangeCoverModal({
   const [hasSearched, setHasSearched] = useState(false);
   const [options, setOptions] = useState<ExternalCoverOption[]>([]);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchWarning, setSearchWarning] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [compressing, setCompressing] = useState(false);
   const [applyingAction, setApplyingAction] = useState<'external' | 'upload' | 'typographic' | null>(
@@ -68,6 +69,7 @@ export function ChangeCoverModal({
     const requestId = ++requestIdRef.current;
     setSearching(true);
     setSearchError(null);
+    setSearchWarning(null);
     setHasSearched(true);
 
     const response = await searchExternalCovers(trimmed);
@@ -76,11 +78,13 @@ export function ChangeCoverModal({
     setSearching(false);
     if (!response.ok) {
       setOptions([]);
+      setSearchWarning(null);
       setSearchError(response.message);
       return;
     }
 
     setOptions(response.data.results);
+    setSearchWarning(response.data.warning ?? null);
   }, []);
 
   useEffect(() => {
@@ -296,7 +300,7 @@ export function ChangeCoverModal({
               Buscar capa nas bases externas
             </h3>
             <p className="text-[12px] text-[var(--muted)]">
-              Resultados combinados do Google Books e da Open Library.
+              Resultados combinados da Hardcover, Google Books e Open Library.
             </p>
           </div>
 
@@ -323,6 +327,7 @@ export function ChangeCoverModal({
           </form>
 
           {searchError && <StatusBanner tone="error" message={searchError} />}
+          {searchWarning && <StatusBanner tone="info" message={searchWarning} />}
 
           {searching ? (
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 pt-1">

@@ -253,3 +253,53 @@ test('troca de capa na confirmação de /adicionar e na Ficha do Livro (busca ex
   blobs = await getBlobState(request);
   expect(blobs.urls).toHaveLength(1);
 });
+
+test('seletor de capas exibe edições da Hardcover (PT primeiro) e mostra banner discreto de aviso em fallback', async ({
+  page,
+}) => {
+  await signIn(page);
+
+  await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Cadastrar manualmente' }).click();
+  await page.getByLabel(/^Título/).fill('Duna');
+  await page.getByLabel('Autor', { exact: true }).fill('Frank Herbert');
+
+  await page.getByRole('button', { name: 'Trocar capa' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Trocar capa' });
+  await expect(dialog).toBeVisible();
+
+  // 1. Capas de edições da Hardcover aparecem com edição PT primeiro e deduplicadas
+  const coverGrid = dialog.getByRole('list', { name: 'Opções de capa externa' });
+  await expect(coverGrid.locator('li')).toHaveCount(2);
+  await expect(coverGrid.locator('li').first()).toContainText('Duna');
+  await expect(coverGrid.locator('li').first()).toContainText('Hardcover');
+  await expect(
+    coverGrid.getByRole('button', { name: 'Escolher capa de Duna (Hardcover)' }),
+  ).toBeVisible();
+  await expect(
+    coverGrid.getByRole('button', { name: 'Escolher capa de Dune (English Edition) (Hardcover)' }),
+  ).toBeVisible();
+  await expect(dialog.getByRole('status')).toHaveCount(0);
+
+  // 2. Fallback por token ausente (Quarto de Despejo): exibe banner discreto não bloqueante e mantém opções do Google Books
+  await dialog.getByLabel('Buscar capa externa').fill('Quarto de Despejo');
+  await dialog.getByRole('button', { name: 'Buscar', exact: true }).click();
+
+  const warningBanner = dialog.getByRole('status');
+  await expect(warningBanner).toBeVisible();
+  await expect(warningBanner).toContainText('HARDCOVER_API_TOKEN');
+  await expect(
+    coverGrid.getByRole('button', { name: 'Escolher capa de Quarto de Despejo (Google Books)' }),
+  ).toBeVisible();
+
+  // 3. Fallback por rate-limit 429 (Mar Cerúleo): exibe aviso e permite selecionar capa da Open Library
+  await dialog.getByLabel('Buscar capa externa').fill('A Casa no Mar Cerúleo');
+  await dialog.getByRole('button', { name: 'Buscar', exact: true }).click();
+
+  await expect(warningBanner).toBeVisible();
+  await expect(warningBanner).toContainText('Limite de consultas da Hardcover');
+  await coverGrid
+    .getByRole('button', { name: 'Escolher capa de A Casa no Mar Cerúleo (Open Library)' })
+    .click();
+  await expect(dialog).toBeHidden();
+});

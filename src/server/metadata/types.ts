@@ -31,6 +31,7 @@ export interface RawExternalBook {
 
 export interface BookMetadataClient {
   searchHardcover(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]>;
+  searchHardcoverCovers(query: string): Promise<RawExternalBook[]>;
   lookupHardcoverByIsbn(isbn: string): Promise<RawExternalBook | null>;
   searchGoogleBooks(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]>;
   lookupGoogleBooksByIsbn(isbn: string): Promise<RawExternalBook | null>;

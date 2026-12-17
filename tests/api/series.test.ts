@@ -30,6 +30,9 @@ function createStubMetadataClient(
     async searchHardcover() {
       return [];
     },
+    async searchHardcoverCovers() {
+      return [];
+    },
     async lookupHardcoverByIsbn() {
       return null;
     },
