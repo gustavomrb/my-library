@@ -26,6 +26,7 @@ const TEST_ENV = {
 function createFakeClient(overrides: Partial<BookMetadataClient> = {}): BookMetadataClient {
   return {
     searchHardcover: vi.fn(async () => []),
+    searchHardcoverCovers: vi.fn(async () => []),
     lookupHardcoverByIsbn: vi.fn(async () => null),
     searchGoogleBooks: vi.fn(async () => []),
     lookupGoogleBooksByIsbn: vi.fn(async () => null),
@@ -1199,6 +1200,157 @@ describe('API de busca externa de metadados e enriquecimento', () => {
       reason: 'request_failed',
     });
     await expect(client.searchHardcover('graphql-error', 'pt')).rejects.toMatchObject({
+      reason: 'request_failed',
+    });
+  });
+
+  it('adaptador HTTP da Hardcover busca capas de múltiplas edições priorizando PT-BR, com fallback para capa da obra e tratamento de token ausente/429/erro', async () => {
+    const calls: Array<{ url: string; headers: Headers; body: string }> = [];
+
+    const fakeFetch: typeof fetch = vi.fn(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const headers = new Headers(init?.headers);
+      const body = typeof init?.body === 'string' ? init.body : '';
+      calls.push({ url, headers, body });
+
+      const parsed = JSON.parse(body) as { query?: string; variables?: Record<string, unknown> };
+
+      if (parsed.query?.includes('search(')) {
+        const q = String(parsed.variables?.query ?? '');
+        if (q === 'rate-limit') {
+          return new Response('Too Many Requests', { status: 429 });
+        }
+        if (q === 'http-500') {
+          return new Response('Internal Server Error', { status: 500 });
+        }
+        if (q === 'empty') {
+          return new Response(JSON.stringify({ data: { search: { ids: [] } } }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            data: {
+              search: {
+                ids: ['100', '200'],
+              },
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      if (parsed.query?.includes('books(')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              books: [
+                {
+                  id: 100,
+                  title: 'Dune',
+                  release_date: '1965-08-01',
+                  cached_image: { url: 'https://assets.hardcover.app/dune-work.jpg' },
+                  cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                  default_cover_edition_id: 1001,
+                  editions: [
+                    {
+                      id: 1001,
+                      title: 'Dune (English)',
+                      isbn_13: '9780441172719',
+                      release_date: '1990-09-01',
+                      cached_image: { url: 'https://assets.hardcover.app/dune-en.jpg' },
+                      language: { code2: 'en', code3: 'eng', language: 'English' },
+                    },
+                    {
+                      id: 1002,
+                      title: 'Duna (Aleph)',
+                      isbn_13: '9788576573135',
+                      release_date: '2017-03-10',
+                      cached_image: { url: 'https://assets.hardcover.app/duna-pt-1.jpg' },
+                      publisher: { name: 'Aleph' },
+                      language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                    },
+                    {
+                      id: 1003,
+                      title: 'Duna (Edição Especial)',
+                      isbn_13: '9788576574002',
+                      release_date: '2021-10-01',
+                      cached_image: { url: 'https://assets.hardcover.app/duna-pt-2.jpg' },
+                      publisher: { name: 'Aleph' },
+                      language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                    },
+                    {
+                      id: 1004,
+                      title: 'Duna (Sem Capa)',
+                      release_date: '2010-01-01',
+                      cached_image: null,
+                      language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                    },
+                  ],
+                },
+                {
+                  id: 200,
+                  title: 'Dune Messiah',
+                  release_date: '1969-10-15',
+                  cached_image: { url: 'https://assets.hardcover.app/messiah-work.jpg' },
+                  cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                  editions: [
+                    {
+                      id: 2001,
+                      title: 'Messias de Duna (Sem Capa)',
+                      release_date: '2017-08-01',
+                      cached_image: null,
+                      language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                    },
+                  ],
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response('{}', { status: 404 });
+    });
+
+    const noTokenClient = createHttpBookMetadataClient({ fetchImpl: fakeFetch });
+    await expect(noTokenClient.searchHardcoverCovers('Duna')).rejects.toMatchObject({
+      name: 'HardcoverUnavailableError',
+      reason: 'missing_token',
+    });
+    expect(calls).toHaveLength(0);
+
+    const client = createHttpBookMetadataClient({
+      hardcoverApiToken: 'token-capas',
+      fetchImpl: fakeFetch,
+    });
+
+    const covers = await client.searchHardcoverCovers('Duna');
+    expect(calls[0]?.headers.get('authorization')).toBe('Bearer token-capas');
+
+    // Edições em português vêm primeiro, depois edições em outros idiomas e fallback de capa da obra
+    expect(covers.map((item) => item.coverUrl)).toEqual([
+      'https://assets.hardcover.app/duna-pt-1.jpg',
+      'https://assets.hardcover.app/duna-pt-2.jpg',
+      'https://assets.hardcover.app/dune-en.jpg',
+      'https://assets.hardcover.app/messiah-work.jpg',
+    ]);
+    expect(new Set(covers.map((item) => item.externalId)).size).toBe(4);
+    expect(covers[0]).toMatchObject({
+      provider: 'hardcover',
+      title: 'Duna (Aleph)',
+      authors: ['Frank Herbert'],
+      language: 'pt',
+      publishedYear: 2017,
+    });
+
+    expect(await client.searchHardcoverCovers('empty')).toEqual([]);
+    await expect(client.searchHardcoverCovers('rate-limit')).rejects.toMatchObject({
+      reason: 'rate_limited',
+    });
+    await expect(client.searchHardcoverCovers('http-500')).rejects.toMatchObject({
       reason: 'request_failed',
     });
   });

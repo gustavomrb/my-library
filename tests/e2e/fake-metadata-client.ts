@@ -346,6 +346,30 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       return [];
     },
 
+    async searchHardcoverCovers(query: string): Promise<RawExternalBook[]> {
+      const norm = normalizeSearchText(query);
+
+      if (norm.includes('erro-provedores')) {
+        throw new HardcoverUnavailableError('request_failed', 'Falha simulada na Hardcover');
+      }
+      if (norm.includes('mar ceruleo')) {
+        throw new HardcoverUnavailableError(
+          'rate_limited',
+          'Limite 429 simulado na Hardcover (dispara fallback com aviso)',
+        );
+      }
+      if (norm.includes('quarto de despejo') || norm.includes('carolina maria')) {
+        throw new HardcoverUnavailableError(
+          'missing_token',
+          'Token ausente simulado na Hardcover (dispara fallback Google Books com aviso)',
+        );
+      }
+      if (norm.includes('duna') || norm.includes('dune')) {
+        return [DUNA_PT, DUNE_EN];
+      }
+      return [];
+    },
+
     async lookupHardcoverByIsbn(isbn: string): Promise<RawExternalBook | null> {
       if (isbn === '9788576573135') return DUNA_PT;
       if (isbn === '9786555321456') {

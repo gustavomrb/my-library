@@ -421,13 +421,20 @@ export async function searchBookCovers(
 ): Promise<BookCoversResponse> {
   const trimmedQuery = query.trim();
   const tracker = createCascadeTracker();
+  let warning: string | undefined;
 
-  const [gbItems, olItems] = await Promise.all([
+  const [hcItems, gbItems, olItems] = await Promise.all([
+    tracker.run(
+      () => client.searchHardcoverCovers(trimmedQuery),
+      (error) => {
+        warning = formatHardcoverWarning(error);
+      },
+    ),
     tracker.run(() => client.searchGoogleBooks(trimmedQuery, 'all')),
     tracker.run(() => client.searchOpenLibrary(trimmedQuery, 'all')),
   ]);
 
-  if (gbItems === null && olItems === null && tracker.allFailed()) {
+  if (hcItems === null && gbItems === null && olItems === null && tracker.allFailed()) {
     throw new MetadataProvidersUnavailableError(
       'Não foi possível buscar capas externas no momento.',
     );
@@ -436,6 +443,9 @@ export async function searchBookCovers(
   const providersUsed: MetadataProvider[] = [];
   const rawCombined: RawExternalBook[] = [];
 
+  if (hcItems && hcItems.length > 0) {
+    rawCombined.push(...hcItems);
+  }
   if (gbItems && gbItems.length > 0) {
     rawCombined.push(...gbItems);
   }
@@ -472,5 +482,6 @@ export async function searchBookCovers(
     query: trimmedQuery,
     results,
     providersUsed,
+    ...(warning ? { warning } : {}),
   };
 }

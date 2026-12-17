@@ -47,4 +47,5 @@ export interface BookCoversResponse {
   query: string;
   results: ExternalCoverOption[];
   providersUsed: MetadataProvider[];
+  warning?: string;
 }
