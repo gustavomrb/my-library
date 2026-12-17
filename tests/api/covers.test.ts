@@ -3,7 +3,11 @@ import { createApp } from '@server/app.js';
 import { seedUser } from '@server/cli/seed-user.js';
 import { InMemoryCoverStorage } from '@server/covers/memory-storage.js';
 import type { CoverStorage } from '@server/covers/types.js';
-import type { BookMetadataClient, RawExternalBook } from '@server/metadata/types.js';
+import {
+  HardcoverUnavailableError,
+  type BookMetadataClient,
+  type RawExternalBook,
+} from '@server/metadata/types.js';
 import type { Book, BookResponse } from '@shared/books.js';
 import { MAX_COVER_UPLOAD_BYTES, type BookCoversResponse } from '@shared/covers.js';
 import { createTestDatabase, type TestDatabaseHandle } from './helpers/test-db.js';
@@ -19,6 +23,7 @@ function createFakeMetadataClient(
 ): BookMetadataClient {
   return {
     searchHardcover: vi.fn(async () => []),
+    searchHardcoverCovers: vi.fn(async () => []),
     lookupHardcoverByIsbn: vi.fn(async () => null),
     detectHardcoverSeries: vi.fn(async () => null),
     searchGoogleBooks: vi.fn(async () => []),
@@ -222,6 +227,9 @@ describe('API de capas (busca externa, upload e remoção)', () => {
     expect(partialBody.providersUsed).toEqual(['open_library']);
 
     const failingClient = createFakeMetadataClient({
+      searchHardcoverCovers: vi.fn(async () => {
+        throw new HardcoverUnavailableError('request_failed', 'Hardcover down');
+      }),
       searchGoogleBooks: vi.fn(async () => {
         throw new Error('Google down');
       }),
@@ -237,6 +245,165 @@ describe('API de capas (busca externa, upload e remoção)', () => {
       headers: { cookie: failingCookie },
     });
     expect(failingRes.status).toBe(502);
+  });
+
+  it('GET /api/books/covers inclui capas de edições da Hardcover (PT primeiro) combinadas com Google Books e Open Library, sanitizando e deduplicando URLs', async () => {
+    const hcPtCover: RawExternalBook = {
+      provider: 'hardcover',
+      externalId: '100-ed-1002',
+      title: 'Duna (Aleph)',
+      authors: ['Frank Herbert'],
+      isbn: '9788576573135',
+      language: 'pt',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 680,
+      synopsis: null,
+      rawCategories: [],
+      coverUrl: 'http://assets.hardcover.app/duna-pt.jpg',
+      externalRating: 4.55,
+      externalRatingsCount: 18420,
+    };
+    const hcEnCover: RawExternalBook = {
+      provider: 'hardcover',
+      externalId: '100-ed-1001',
+      title: 'Dune',
+      authors: ['Frank Herbert'],
+      isbn: '9780441172719',
+      language: 'en',
+      publisher: 'Ace',
+      publishedYear: 1990,
+      totalPages: 896,
+      synopsis: null,
+      rawCategories: [],
+      coverUrl: 'https://assets.hardcover.app/dune-en.jpg',
+      externalRating: 4.55,
+      externalRatingsCount: 18420,
+    };
+    const hcInvalidUrl: RawExternalBook = {
+      ...hcEnCover,
+      externalId: '100-ed-invalid',
+      coverUrl: 'javascript:alert(1)',
+    };
+    const gbDuplicateOfHc: RawExternalBook = {
+      ...hcPtCover,
+      provider: 'google_books',
+      externalId: 'gb-dup',
+      coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+    };
+    const gbUnique: RawExternalBook = {
+      provider: 'google_books',
+      externalId: 'gb-1',
+      title: 'Duna (Google)',
+      authors: ['Frank Herbert'],
+      isbn: null,
+      language: 'pt',
+      publisher: null,
+      publishedYear: 2018,
+      totalPages: null,
+      synopsis: null,
+      rawCategories: [],
+      coverUrl: 'http://books.google.com/books/content?id=gb-1&edge=curl',
+      externalRating: null,
+      externalRatingsCount: null,
+    };
+    const olUnique: RawExternalBook = {
+      provider: 'open_library',
+      externalId: 'ol-1',
+      title: 'Dune (OL)',
+      authors: ['Frank Herbert'],
+      isbn: null,
+      language: 'eng',
+      publisher: null,
+      publishedYear: 1965,
+      totalPages: null,
+      synopsis: null,
+      rawCategories: [],
+      coverUrl: 'https://covers.openlibrary.org/b/id/555-L.jpg',
+      externalRating: null,
+      externalRatingsCount: null,
+    };
+
+    const metadataClient = createFakeMetadataClient({
+      searchHardcoverCovers: vi.fn(async () => [hcPtCover, hcEnCover, hcInvalidUrl]),
+      searchGoogleBooks: vi.fn(async () => [gbDuplicateOfHc, gbUnique]),
+      searchOpenLibrary: vi.fn(async () => [olUnique]),
+    });
+
+    const { app, cookie } = await setupAuthenticated({ bookMetadataClient: metadataClient });
+    const res = await app.request('/api/books/covers?q=Duna', {
+      headers: { cookie },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as BookCoversResponse;
+    expect(body.warning).toBeUndefined();
+    expect(body.providersUsed).toEqual(['hardcover', 'google_books', 'open_library']);
+    expect(body.results.map((item) => ({ provider: item.provider, coverUrl: item.coverUrl }))).toEqual([
+      { provider: 'hardcover', coverUrl: 'https://assets.hardcover.app/duna-pt.jpg' },
+      { provider: 'hardcover', coverUrl: 'https://assets.hardcover.app/dune-en.jpg' },
+      { provider: 'google_books', coverUrl: 'https://books.google.com/books/content?id=gb-1' },
+      { provider: 'open_library', coverUrl: 'https://covers.openlibrary.org/b/id/555-L.jpg' },
+    ]);
+  });
+
+  it('GET /api/books/covers degrada graciosamente com warning em ausência de token, 429 ou erro da Hardcover', async () => {
+    const gbCover: RawExternalBook = {
+      provider: 'google_books',
+      externalId: 'gb-fallback',
+      title: 'Quarto de Despejo',
+      authors: ['Carolina Maria de Jesus'],
+      isbn: null,
+      language: 'pt',
+      publisher: 'Ática',
+      publishedYear: 2014,
+      totalPages: 200,
+      synopsis: null,
+      rawCategories: [],
+      coverUrl: 'https://books.googleusercontent.com/quarto.jpg',
+      externalRating: null,
+      externalRatingsCount: null,
+    };
+
+    const metadataClient = createFakeMetadataClient({
+      searchHardcoverCovers: vi.fn(async (query) => {
+        if (query === 'sem-token') {
+          throw new HardcoverUnavailableError('missing_token', 'Token ausente');
+        }
+        if (query === 'limite-429') {
+          throw new HardcoverUnavailableError('rate_limited', 'HTTP 429');
+        }
+        throw new HardcoverUnavailableError('request_failed', 'HTTP 500');
+      }),
+      searchGoogleBooks: vi.fn(async () => [gbCover]),
+      searchOpenLibrary: vi.fn(async () => []),
+    });
+
+    const { app, cookie } = await setupAuthenticated({ bookMetadataClient: metadataClient });
+
+    const noTokenRes = await app.request('/api/books/covers?q=sem-token', {
+      headers: { cookie },
+    });
+    expect(noTokenRes.status).toBe(200);
+    const noTokenBody = (await noTokenRes.json()) as BookCoversResponse;
+    expect(noTokenBody.providersUsed).toEqual(['google_books']);
+    expect(noTokenBody.results).toHaveLength(1);
+    expect(noTokenBody.warning).toContain('HARDCOVER_API_TOKEN');
+
+    const rateLimitRes = await app.request('/api/books/covers?q=limite-429', {
+      headers: { cookie },
+    });
+    expect(rateLimitRes.status).toBe(200);
+    const rateLimitBody = (await rateLimitRes.json()) as BookCoversResponse;
+    expect(rateLimitBody.results).toHaveLength(1);
+    expect(rateLimitBody.warning).toContain('Limite de consultas da Hardcover');
+
+    const errorRes = await app.request('/api/books/covers?q=erro-hc', {
+      headers: { cookie },
+    });
+    expect(errorRes.status).toBe(200);
+    const errorBody = (await errorRes.json()) as BookCoversResponse;
+    expect(errorBody.results).toHaveLength(1);
+    expect(errorBody.warning).toContain('Hardcover está indisponível');
   });
 
   it('POST /api/covers/upload valida tamanho máximo de 300 KB, armazena no CoverStorage, atualiza o Livro e apaga o blob anterior na substituição', async () => {

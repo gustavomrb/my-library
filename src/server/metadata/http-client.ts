@@ -351,6 +351,7 @@ function mapHardcoverBook(
   book: HardcoverBook,
   edition: HardcoverEdition | null,
   fallbackIsbn?: string,
+  externalIdOverride?: string,
 ): RawExternalBook | null {
   const title = edition?.title?.trim() || book.title?.trim() || '';
   if (!title) return null;
@@ -371,11 +372,12 @@ function mapHardcoverBook(
   return {
     provider: 'hardcover',
     externalId:
-      book.id !== null && book.id !== undefined
+      externalIdOverride ??
+      (book.id !== null && book.id !== undefined
         ? String(book.id)
         : edition?.id !== null && edition?.id !== undefined
           ? `edition-${edition.id}`
-          : `hc-${title}`,
+          : `hc-${title}`),
     title,
     authors: extractHardcoverAuthors(book.cached_contributors),
     isbn: normalizeIsbn(edition?.isbn_13 ?? edition?.isbn_10 ?? fallbackIsbn ?? null),
@@ -786,6 +788,86 @@ export function createHttpBookMetadataClient(
       }
 
       return results;
+    },
+
+    async searchHardcoverCovers(query: string): Promise<RawExternalBook[]> {
+      const searchData = await queryHardcover<{ search?: { ids?: Array<string | number> } }>(
+        HARDCOVER_SEARCH_QUERY,
+        {
+          query,
+          perPage: 10,
+        },
+      );
+
+      const orderedIds = (searchData.search?.ids ?? [])
+        .map((id) => Number(id))
+        .filter((id) => Number.isInteger(id) && id > 0);
+
+      if (orderedIds.length === 0) {
+        return [];
+      }
+
+      const booksData = await queryHardcover<{ books?: HardcoverBook[] }>(
+        HARDCOVER_BOOKS_BY_IDS_QUERY,
+        { ids: orderedIds },
+      );
+
+      const bookById = new Map<number, HardcoverBook>();
+      for (const book of booksData.books ?? []) {
+        const numericId = Number(book.id);
+        if (Number.isInteger(numericId) && numericId > 0) {
+          bookById.set(numericId, book);
+        }
+      }
+
+      const ptCovers: RawExternalBook[] = [];
+      const otherCovers: RawExternalBook[] = [];
+
+      for (const id of orderedIds) {
+        const book = bookById.get(id);
+        if (!book) continue;
+
+        const editionsWithCover = (book.editions ?? []).filter((edition) =>
+          Boolean(extractHardcoverImageUrl(edition.cached_image)),
+        );
+
+        if (editionsWithCover.length > 0) {
+          const sortedPt = editionsWithCover
+            .filter(isPortugueseHardcoverEdition)
+            .sort((a, b) => scoreHardcoverEdition(b, book) - scoreHardcoverEdition(a, book));
+          const sortedOther = editionsWithCover
+            .filter((edition) => !isPortugueseHardcoverEdition(edition))
+            .sort((a, b) => scoreHardcoverEdition(b, book) - scoreHardcoverEdition(a, book));
+
+          sortedPt.forEach((edition, idx) => {
+            const mapped = mapHardcoverBook(
+              book,
+              edition,
+              undefined,
+              `${id}-ed-${edition.id ?? `pt-${idx}`}`,
+            );
+            if (mapped) ptCovers.push(mapped);
+          });
+
+          sortedOther.forEach((edition, idx) => {
+            const mapped = mapHardcoverBook(
+              book,
+              edition,
+              undefined,
+              `${id}-ed-${edition.id ?? `other-${idx}`}`,
+            );
+            if (mapped) otherCovers.push(mapped);
+          });
+          continue;
+        }
+
+        if (extractHardcoverImageUrl(book.cached_image)) {
+          const mapped = mapHardcoverBook(book, null, undefined, `${id}-work`);
+          if (mapped) otherCovers.push(mapped);
+        }
+      }
+
+      return [...ptCovers, ...otherCovers];
     },
 
     async lookupHardcoverByIsbn(isbn: string): Promise<RawExternalBook | null> {

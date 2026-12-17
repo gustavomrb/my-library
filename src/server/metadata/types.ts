@@ -53,6 +53,7 @@ export interface RawHardcoverSeriesDetection {
 
 export interface BookMetadataClient {
   searchHardcover(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]>;
+  searchHardcoverCovers(query: string): Promise<RawExternalBook[]>;
   lookupHardcoverByIsbn(isbn: string): Promise<RawExternalBook | null>;
   detectHardcoverSeries(input: SeriesDetectionQuery): Promise<RawHardcoverSeriesDetection | null>;
   searchGoogleBooks(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]>;

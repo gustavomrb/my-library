@@ -31,6 +31,9 @@ function createStubMetadataClient(
     async searchHardcover() {
       return [];
     },
+    async searchHardcoverCovers() {
+      return [];
+    },
     async lookupHardcoverByIsbn() {
       return null;
     },
@@ -777,6 +780,7 @@ describe('API do Motor de Recomendações com privacidade estrita e pós-valida�
         }
         return [];
       }),
+      searchHardcoverCovers: vi.fn(async () => []),
       lookupHardcoverByIsbn: vi.fn(async () => null),
       detectHardcoverSeries: vi.fn(async () => null),
       searchGoogleBooks,
