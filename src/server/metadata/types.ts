@@ -29,9 +29,32 @@ export interface RawExternalBook {
   externalRatingsCount: number | null;
 }
 
+export interface SeriesDetectionQuery {
+  readonly title: string;
+  readonly authors: readonly string[];
+  readonly language: string | null;
+}
+
+export interface RawHardcoverSeriesKnownVolume {
+  title: string;
+  authors: string[];
+  volumeNumber: number | null;
+  isbn: string | null;
+  coverUrl: string | null;
+  externalRating: number | null;
+  externalRatingsCount: number | null;
+}
+
+export interface RawHardcoverSeriesDetection {
+  seriesName: string;
+  volumeNumber: number | null;
+  knownVolumes: RawHardcoverSeriesKnownVolume[];
+}
+
 export interface BookMetadataClient {
   searchHardcover(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]>;
   lookupHardcoverByIsbn(isbn: string): Promise<RawExternalBook | null>;
+  detectHardcoverSeries(input: SeriesDetectionQuery): Promise<RawHardcoverSeriesDetection | null>;
   searchGoogleBooks(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]>;
   lookupGoogleBooksByIsbn(isbn: string): Promise<RawExternalBook | null>;
   lookupBrasilApiByIsbn(isbn: string): Promise<RawExternalBook | null>;

@@ -225,6 +225,11 @@ export function SeriesDetailPage() {
     setSeries(result.data.series);
     setKnownVolumes(result.data.knownVolumes);
 
+    if (result.data.warning) {
+      setFeedback({ tone: 'info', message: result.data.warning });
+      return;
+    }
+
     const { addedCount, updatedCount } = result.data;
     const message =
       addedCount > 0

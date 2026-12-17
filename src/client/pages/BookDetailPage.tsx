@@ -575,6 +575,10 @@ export function BookDetailPage() {
     }
 
     if (!result.data.found || !result.data.seriesName) {
+      if (result.data.warning) {
+        setFeedback({ tone: 'info', message: result.data.warning });
+        return;
+      }
       setFeedback({
         tone: 'success',
         message: 'Nenhuma Série identificada para este Livro.',

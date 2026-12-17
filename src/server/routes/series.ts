@@ -14,11 +14,9 @@ import {
 import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
 import { books, series, seriesKnownVolumes } from '../db/schema/index.js';
-import { createGeminiLlmProvider } from '../llm/gemini-provider.js';
-import { detectSeriesWithValidation } from '../llm/series-service.js';
-import { LlmProviderUnavailableError, type LlmProvider } from '../llm/types.js';
 import { createHttpBookMetadataClient } from '../metadata/http-client.js';
 import type { BookMetadataClient } from '../metadata/types.js';
+import { detectSeriesFromHardcover } from '../series/detect-service.js';
 import {
   findMatchingKnownVolume,
   serializeSeries,
@@ -27,7 +25,6 @@ import {
 } from '../series/repository.js';
 
 export interface CreateSeriesRoutesOptions {
-  llmProvider?: LlmProvider;
   metadataClient?: BookMetadataClient;
 }
 
@@ -56,21 +53,7 @@ function parseKnownVolumeIdParam(c: Context<{ Variables: AppVariables }>) {
   return { ok: true as const, id: result.data };
 }
 
-function handleLlmError(c: Context<{ Variables: AppVariables }>, error: unknown) {
-  if (error instanceof LlmProviderUnavailableError) {
-    return c.json({ error: error.message }, 502);
-  }
-  return c.json(
-    {
-      error:
-        'O serviço de identificação de Séries está indisponível no momento. Tente novamente em instantes.',
-    },
-    502,
-  );
-}
-
 export function createSeriesRoutes(db: AppDatabase, options: CreateSeriesRoutesOptions = {}) {
-  const llmProvider = options.llmProvider ?? createGeminiLlmProvider();
   const metadataClient = options.metadataClient ?? createHttpBookMetadataClient();
   const routes = new Hono<{ Variables: AppVariables }>();
 
@@ -90,16 +73,12 @@ export function createSeriesRoutes(db: AppDatabase, options: CreateSeriesRoutesO
       );
     }
 
-    try {
-      const payload = await detectSeriesWithValidation(llmProvider, metadataClient, {
-        title: parsed.data.title,
-        authors: parsed.data.authors,
-        language: parsed.data.language,
-      });
-      return c.json(payload);
-    } catch (error) {
-      return handleLlmError(c, error);
-    }
+    const payload = await detectSeriesFromHardcover(metadataClient, {
+      title: parsed.data.title,
+      authors: parsed.data.authors,
+      language: parsed.data.language,
+    });
+    return c.json(payload);
   });
 
   routes.patch('/:id', async (c) => {
@@ -284,15 +263,27 @@ export function createSeriesRoutes(db: AppDatabase, options: CreateSeriesRoutesO
     );
     const sample = sortedSamples[0]!;
 
-    let detected;
-    try {
-      detected = await detectSeriesWithValidation(llmProvider, metadataClient, {
-        title: sample.title,
-        authors: sample.authors,
-        language: sample.language,
-      });
-    } catch (error) {
-      return handleLlmError(c, error);
+    const detected = await detectSeriesFromHardcover(metadataClient, {
+      title: sample.title,
+      authors: sample.authors,
+      language: sample.language,
+    });
+
+    if (detected.warning) {
+      const existingKnown = await db
+        .select()
+        .from(seriesKnownVolumes)
+        .where(eq(seriesKnownVolumes.seriesId, idParam.id))
+        .orderBy(asc(seriesKnownVolumes.title));
+
+      const payload: RefreshSeriesResponse = {
+        series: serializeSeries(existing),
+        knownVolumes: existingKnown.map(serializeSeriesKnownVolume).sort(compareSeriesVolumes),
+        addedCount: 0,
+        updatedCount: 0,
+        warning: detected.warning,
+      };
+      return c.json(payload);
     }
 
     const now = new Date();

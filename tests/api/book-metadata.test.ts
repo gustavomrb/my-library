@@ -27,6 +27,7 @@ function createFakeClient(overrides: Partial<BookMetadataClient> = {}): BookMeta
   return {
     searchHardcover: vi.fn(async () => []),
     lookupHardcoverByIsbn: vi.fn(async () => null),
+    detectHardcoverSeries: vi.fn(async () => null),
     searchGoogleBooks: vi.fn(async () => []),
     lookupGoogleBooksByIsbn: vi.fn(async () => null),
     lookupBrasilApiByIsbn: vi.fn(async () => null),
@@ -1472,5 +1473,244 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     const degradedSearchIsbnBody = (await degradedSearchIsbnRes.json()) as BookSearchResponse;
     expect(degradedSearchIsbnBody.warning).toContain('Hardcover');
     expect(degradedSearchIsbnBody.results[0]?.title).toBe('A Casa no Mar Cerúleo');
+  });
+
+  it('adaptador HTTP Hardcover consulta book_series (detectHardcoverSeries), prioriza edições PT, preserva Média externa da obra, trata obras sem Série e erros/429/token ausente', async () => {
+    const calls: Array<{ url: string; body: string; headers: Headers }> = [];
+
+    const fakeFetch = vi.fn<typeof fetch>(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const body = typeof init?.body === 'string' ? init.body : '';
+      const headers = new Headers(init?.headers);
+      calls.push({ url, body, headers });
+
+      const parsed = JSON.parse(body) as { query?: string; variables?: Record<string, unknown> };
+
+      if (parsed.query?.includes('search(')) {
+        const q = String(parsed.variables?.query ?? '').toLowerCase();
+        if (q.includes('rate-limit')) {
+          return new Response('Too Many Requests', { status: 429 });
+        }
+        if (q.includes('graphql-error')) {
+          return new Response(
+            JSON.stringify({ errors: [{ message: 'Invalid field book_series' }] }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        if (q.includes('sem serie')) {
+          return new Response(JSON.stringify({ data: { search: { ids: [300] } } }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ data: { search: { ids: [100] } } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+
+      if (parsed.query?.includes('book_series')) {
+        const ids = (parsed.variables?.ids as number[]) ?? [];
+        if (ids.includes(300)) {
+          return new Response(
+            JSON.stringify({
+              data: {
+                books: [
+                  {
+                    id: 300,
+                    title: 'Livro Sem Série',
+                    cached_contributors: [{ author: { name: 'Autora Única' } }],
+                    book_series: [],
+                  },
+                ],
+              },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              books: [
+                {
+                  id: 100,
+                  title: 'Dune',
+                  cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                  book_series: [
+                    {
+                      position: 1,
+                      series: {
+                        id: 50,
+                        name: 'Dune',
+                        book_series: [
+                          {
+                            position: 0.5,
+                            book: {
+                              id: 99,
+                              title: 'Prelude to Dune',
+                              rating: null,
+                              ratings_count: null,
+                              cached_image: { url: 'https://assets.hardcover.app/prelude.jpg' },
+                              cached_contributors: [{ author: { name: 'Brian Herbert' } }],
+                              editions: [],
+                            },
+                          },
+                          {
+                            position: 1,
+                            book: {
+                              id: 100,
+                              title: 'Dune',
+                              rating: 4.55,
+                              ratings_count: 18420,
+                              cached_image: { url: 'https://assets.hardcover.app/dune-work.jpg' },
+                              cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                              default_physical_edition_id: 1001,
+                              editions: [
+                                {
+                                  id: 1001,
+                                  title: 'Dune (English)',
+                                  isbn_13: '9780441172719',
+                                  cached_image: { url: 'https://assets.hardcover.app/dune-en.jpg' },
+                                  language: { code2: 'en', code3: 'eng', language: 'English' },
+                                },
+                                {
+                                  id: 1002,
+                                  title: 'Duna',
+                                  isbn_13: '9788576573135',
+                                  cached_image: { url: 'https://assets.hardcover.app/duna-pt.jpg' },
+                                  language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                                },
+                              ],
+                            },
+                          },
+                          {
+                            position: 2,
+                            book: {
+                              id: 101,
+                              title: 'Dune Messiah',
+                              rating: 4.21,
+                              ratings_count: 9120,
+                              cached_image: { url: 'https://assets.hardcover.app/messiah-work.jpg' },
+                              cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                              editions: [
+                                {
+                                  id: 1012,
+                                  title: 'Messias de Duna',
+                                  isbn_13: '9788576573142',
+                                  cached_image: {
+                                    url: 'https://assets.hardcover.app/messias-pt.jpg',
+                                  },
+                                  language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                                },
+                              ],
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response('{}', { status: 404 });
+    });
+
+    // 1. Sem token: lança missing_token sem chamar fetch
+    const noTokenClient = createHttpBookMetadataClient({ fetchImpl: fakeFetch });
+    await expect(
+      noTokenClient.detectHardcoverSeries({
+        title: 'Duna',
+        authors: ['Frank Herbert'],
+        language: 'Português',
+      }),
+    ).rejects.toMatchObject({
+      name: 'HardcoverUnavailableError',
+      reason: 'missing_token',
+    });
+    expect(calls).toHaveLength(0);
+
+    // 2. Com token: extrai book_series, prioriza edição PT para idioma Português e mantém Média externa da obra
+    const client = createHttpBookMetadataClient({
+      hardcoverApiToken: 'hc-series-token',
+      fetchImpl: fakeFetch,
+    });
+
+    const detected = await client.detectHardcoverSeries({
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      language: 'Português',
+    });
+
+    expect(calls[0]?.headers.get('authorization')).toBe('Bearer hc-series-token');
+    expect(detected).toEqual({
+      seriesName: 'Dune',
+      volumeNumber: 1,
+      knownVolumes: [
+        {
+          title: 'Prelude to Dune',
+          authors: ['Brian Herbert'],
+          volumeNumber: 0.5,
+          isbn: null,
+          coverUrl: 'https://assets.hardcover.app/prelude.jpg',
+          externalRating: null,
+          externalRatingsCount: null,
+        },
+        {
+          title: 'Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 1,
+          isbn: '9788576573135',
+          coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+          externalRating: 4.55,
+          externalRatingsCount: 18420,
+        },
+        {
+          title: 'Messias de Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 2,
+          isbn: '9788576573142',
+          coverUrl: 'https://assets.hardcover.app/messias-pt.jpg',
+          externalRating: 4.21,
+          externalRatingsCount: 9120,
+        },
+      ],
+    });
+
+    // 3. Obra sem book_series retorna null limpo
+    const standalone = await client.detectHardcoverSeries({
+      title: 'Livro Sem Série',
+      authors: ['Autora Única'],
+      language: 'Português',
+    });
+    expect(standalone).toBeNull();
+
+    // 4. 429 e erro GraphQL propagam HardcoverUnavailableError com motivo correto
+    await expect(
+      client.detectHardcoverSeries({
+        title: 'rate-limit',
+        authors: ['Frank Herbert'],
+        language: null,
+      }),
+    ).rejects.toMatchObject({
+      name: 'HardcoverUnavailableError',
+      reason: 'rate_limited',
+    });
+
+    await expect(
+      client.detectHardcoverSeries({
+        title: 'graphql-error',
+        authors: ['Frank Herbert'],
+        language: null,
+      }),
+    ).rejects.toMatchObject({
+      name: 'HardcoverUnavailableError',
+      reason: 'request_failed',
+    });
   });
 });

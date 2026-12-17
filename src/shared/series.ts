@@ -116,6 +116,7 @@ export interface DetectSeriesResponse {
   seriesName: string | null;
   volumeNumber: number | null;
   knownVolumes: DetectedKnownVolume[];
+  warning?: string;
 }
 
 export interface RenameSeriesResponse {
@@ -129,6 +130,7 @@ export interface RefreshSeriesResponse {
   knownVolumes: SeriesKnownVolume[];
   addedCount: number;
   updatedCount: number;
+  warning?: string;
 }
 
 export interface DismissKnownVolumeResponse {

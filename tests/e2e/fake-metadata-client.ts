@@ -2,6 +2,8 @@ import {
   HardcoverUnavailableError,
   type BookMetadataClient,
   type RawExternalBook,
+  type RawHardcoverSeriesDetection,
+  type SeriesDetectionQuery,
 } from '../../src/server/metadata/types.js';
 import type { SearchLangFilter } from '../../src/shared/metadata.js';
 import { normalizeSearchText } from '../../src/shared/text.js';
@@ -354,6 +356,102 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
           'Limite 429 simulado na Hardcover para ISBN',
         );
       }
+      return null;
+    },
+
+    async detectHardcoverSeries(
+      input: SeriesDetectionQuery,
+    ): Promise<RawHardcoverSeriesDetection | null> {
+      const normalizedTitle = normalizeSearchText(input.title);
+
+      if (normalizedTitle.includes('serie-rate-limit')) {
+        throw new HardcoverUnavailableError(
+          'rate_limited',
+          'Limite 429 simulado na Hardcover para Séries',
+        );
+      }
+
+      if (normalizedTitle.includes('duna') || normalizedTitle.includes('dune')) {
+        return {
+          seriesName: 'Crônicas de Duna',
+          volumeNumber: 1,
+          knownVolumes: [
+            {
+              title: 'Prelúdio de Arrakis',
+              authors: ['Frank Herbert'],
+              volumeNumber: 0.5,
+              isbn: null,
+              coverUrl: null,
+              externalRating: null,
+              externalRatingsCount: null,
+            },
+            {
+              title: 'Duna',
+              authors: ['Frank Herbert'],
+              volumeNumber: 1,
+              isbn: '9788576573135',
+              coverUrl: '/icon.svg?cover=duna-pt',
+              externalRating: 4.7,
+              externalRatingsCount: 3420,
+            },
+            {
+              title: 'Contos do Deserto',
+              authors: ['Frank Herbert'],
+              volumeNumber: 1.5,
+              isbn: null,
+              coverUrl: null,
+              externalRating: null,
+              externalRatingsCount: null,
+            },
+            {
+              title: 'Messias de Duna',
+              authors: ['Frank Herbert'],
+              volumeNumber: 2,
+              isbn: '9788576573142',
+              coverUrl: '/icon.svg?cover=messias',
+              externalRating: 4.35,
+              externalRatingsCount: 9120,
+            },
+            {
+              title: 'Apêndice de Arrakis',
+              authors: ['Frank Herbert'],
+              volumeNumber: null,
+              isbn: null,
+              coverUrl: null,
+              externalRating: null,
+              externalRatingsCount: null,
+            },
+          ],
+        };
+      }
+
+      if (normalizedTitle.includes('mar ceruleo')) {
+        return {
+          seriesName: 'Mar Cerúleo',
+          volumeNumber: 1,
+          knownVolumes: [
+            {
+              title: 'A Casa no Mar Cerúleo',
+              authors: ['TJ Klune'],
+              volumeNumber: 1,
+              isbn: '9786555321456',
+              coverUrl: '/icon.svg',
+              externalRating: 4.6,
+              externalRatingsCount: 3120,
+            },
+            {
+              title: 'Em Algum Lugar Além do Mar',
+              authors: ['TJ Klune'],
+              volumeNumber: 2,
+              isbn: '9786555329999',
+              coverUrl: '/icon.svg?cover=alem-do-mar',
+              externalRating: 4.5,
+              externalRatingsCount: 1850,
+            },
+          ],
+        };
+      }
+
       return null;
     },
 
