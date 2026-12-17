@@ -62,6 +62,10 @@ _Evitar_: Andamento, marcador
 O julgamento opcional (0 ou 1 por **Livro**) atribuído pela leitora a partir do início da leitura (Lendo, Pausado, Lido ou Abandonado), composto por pontuação em estrelas (0,5 a 5,0 com meias estrelas) e/ou texto livre de impressão geral.
 _Evitar_: Nota, review, classificação, resenha
 
+**Média externa**:
+Pontuação média agregada de leitores fora do aplicativo para a obra correspondente a um **Livro** ou **Recomendação**, acompanhada da quantidade de votos e da fonte de origem; refere-se à obra independentemente da edição específica e não se confunde com a **Avaliação** pessoal.
+_Evitar_: Nota externa, nota da API, avaliação externa, rating
+
 **Favorito**:
 Marcação afetiva opcional atribuída pela leitora a um **Livro** em Lendo, Pausado ou Lido, independente de pontuação em estrelas na **Avaliação**.
 _Evitar_: Destaque, curtida, top

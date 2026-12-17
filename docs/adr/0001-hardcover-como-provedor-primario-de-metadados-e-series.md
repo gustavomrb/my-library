@@ -1,0 +1,16 @@
+# Hardcover como provedor primário de metadados, Média externa e Séries
+
+Google Books e Open Library raramente retornam **Média externa** para edições em português, enquanto BrasilAPI/CBL não fornece médias e a detecção de **Série** via Gemini adicionava custo e latência de IA para um dado estruturado. Decidimos adotar a **Hardcover GraphQL API** (via `HARDCOVER_API_TOKEN`) como provedor primário de busca de metadados, **Média externa** (a nível de obra, com registro da fonte) e detecção/atualização de **Séries**, mantendo BrasilAPI, Google Books e Open Library apenas como fallback e removendo o Gemini da detecção de **Séries** (preservando a IA apenas para **Recomendações**).
+
+## Opções consideradas
+
+- **Scraping ou APIs não oficiais (Skoob, Goodreads, Amazon BR)**: rejeitadas por fragilidade, ausência de API oficial pública e risco de bloqueios/manutenção contínua em ambiente serverless.
+- **Google Books + BrasilAPI como busca principal com Hardcover apenas para Média externa**: rejeitada porque a Hardcover já fornece capas de edições em português, ISBNs, **Média externa** por obra e estrutura de **Séries** em uma única consulta.
+- **Manter Gemini como fallback para Séries**: rejeitada para simplificar a arquitetura e eliminar dependência de IA em **Séries**, confiando no cadastro/renomeação manual para obras ausentes na Hardcover.
+
+## Consequências
+
+- A **Média externa** passa a representar a recepção da obra (independente da edição) com uma única fonte registrada por **Livro** e sem filtro mínimo de votos.
+- Sinopses em português são menos frequentes na Hardcover; no lookup por ISBN (e quando a Hardcover retorna vazio), BrasilAPI/Google Books complementam campos faltantes, mas na busca por texto evita-se multiplicar chamadas extras por resultado.
+- Nomes de **Séries** e volumes conhecidos vindos da Hardcover podem chegar em inglês, ficando a cargo da leitora renomear manualmente quando desejar, e séries puramente brasileiras ausentes na Hardcover ficam para cadastro manual.
+- Na ausência de `HARDCOVER_API_TOKEN`, erro ou rate-limit (`429`), o sistema degrada para os provedores alternativos exibindo um aviso discreto na interface.
