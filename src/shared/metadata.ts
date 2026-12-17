@@ -7,6 +7,7 @@ import {
   optionalExternalRatingSourceSchema,
   type MetadataProvider,
 } from './metadata-providers.js';
+import type { DetectedKnownVolume } from './series.js';
 import { normalizeSearchText } from './text.js';
 
 export {
@@ -29,6 +30,12 @@ export const bookSearchQuerySchema = z.object({
   lang: z.enum(SEARCH_LANG_FILTERS).default('pt'),
 });
 
+export interface ExternalBookSeriesMetadata {
+  seriesName: string;
+  volumeNumber: number | null;
+  knownVolumes: DetectedKnownVolume[];
+}
+
 export interface ExternalBookMetadata {
   provider: MetadataProvider;
   providersUsed: MetadataProvider[];
@@ -46,6 +53,7 @@ export interface ExternalBookMetadata {
   externalRating: number | null;
   externalRatingsCount: number | null;
   externalRatingSource: MetadataProvider | null;
+  series?: ExternalBookSeriesMetadata | null;
 }
 
 export interface BookSearchResponse {

@@ -22,8 +22,16 @@ test('detecção em segundo plano em /adicionar, busca por Série, ordenação d
 }) => {
   await signIn(page);
 
-  // 1. Em /adicionar, busca "Duna" e escolhe o resultado externo:
-  //    detecção de Série roda em segundo plano sem travar e preenche com selo "Sugerido"
+  // 1. Em /adicionar, busca "Duna" e escolhe o resultado da Hardcover:
+  //    pré-preenche Série, volume e volumes conhecidos automaticamente SEM chamar POST /api/series/detect
+  let detectCallsDuringSelection = 0;
+  const onRequest = (req: { method: () => string; url: () => string }) => {
+    if (req.method() === 'POST' && req.url().includes('/api/series/detect')) {
+      detectCallsDuringSelection += 1;
+    }
+  };
+  page.on('request', onRequest);
+
   await page.goto('/adicionar');
   await page.getByLabel('Buscar por título, Autor ou ISBN').fill('Duna');
   await page.getByRole('button', { name: 'Buscar' }).click();
@@ -33,6 +41,8 @@ test('detecção em segundo plano em /adicionar, busca por Série, ordenação d
   await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
   await expect(page.getByLabel('Volume')).toHaveValue('1');
   await expect(page.getByText('Sugerido', { exact: true })).toBeVisible();
+  expect(detectCallsDuringSelection).toBe(0);
+  page.off('request', onRequest);
 
   await page.getByRole('button', { name: 'Salvar Livro' }).click();
   await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
@@ -210,4 +220,53 @@ test('atualização de volumes conhecidos via Hardcover e banner discreto de avi
   await page.getByRole('button', { name: 'Mais opções da Série' }).click();
   await page.getByRole('menuitem', { name: 'Atualizar volumes conhecidos' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Hardcover/ })).toBeVisible();
+});
+
+test('pré-preenchimento automático de Série pela Hardcover permite limpar ou ajustar posição antes de salvar sem chamar /api/series/detect', async ({
+  page,
+}) => {
+  await signIn(page);
+
+  let detectCalls = 0;
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().includes('/api/series/detect')) {
+      detectCalls += 1;
+    }
+  });
+
+  // 1. Seleciona resultado da Hardcover com Série pré-preenchida e limpa a Série antes de salvar
+  await page.goto('/adicionar');
+  await page.getByLabel('Buscar por título, Autor ou ISBN').fill('Duna');
+  await page.getByRole('button', { name: 'Buscar' }).click();
+  await expect(page.getByRole('heading', { name: 'Duna' })).toBeVisible();
+  await page.getByRole('button', { name: 'Escolher' }).first().click();
+
+  await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
+  await expect(page.getByLabel('Volume')).toHaveValue('1');
+  await page.getByLabel('Nome da Série').fill('');
+  await page.getByRole('button', { name: 'Salvar Livro' }).click();
+  await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
+  await expect(page.getByRole('link', { name: /Crônicas de Duna/ })).toHaveCount(0);
+
+  // 2. Seleciona resultado da Hardcover, ajusta o volume de 1 para 1,5 e salva preservando volumes conhecidos
+  await page.goto('/adicionar');
+  await page.getByLabel('Buscar por título, Autor ou ISBN').fill('Duna');
+  await page.getByRole('button', { name: 'Buscar' }).click();
+  await expect(page.getByRole('heading', { name: 'Duna' })).toBeVisible();
+  await page.getByRole('button', { name: 'Escolher mesmo assim' }).click();
+
+  await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
+  await page.getByLabel('Volume').fill('1,5');
+  await page.getByRole('button', { name: 'Salvar Livro' }).click();
+  await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
+
+  const seriesLink = page.getByRole('link', { name: /Crônicas de Duna · Vol\. 1,5/ });
+  await expect(seriesLink).toBeVisible();
+  await seriesLink.click();
+  await expect(page).toHaveURL(/\/biblioteca\/series\/[0-9a-f-]+$/);
+  await expect(
+    page.getByRole('article', { name: 'Volume fora da Biblioteca: Messias de Duna' }),
+  ).toBeVisible();
+
+  expect(detectCalls).toBe(0);
 });

@@ -1865,4 +1865,404 @@ describe('API de busca externa de metadados e enriquecimento', () => {
       reason: 'request_failed',
     });
   });
+
+  it('resultados normalizados da Hardcover (busca por texto e lookup por ISBN) carregam metadados de Série com volumes conhecidos e preservam Série no merge de ISBN', async () => {
+    const dunaSeries = {
+      seriesName: 'Crônicas de Duna',
+      volumeNumber: 1,
+      knownVolumes: [
+        {
+          title: 'Messias de Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 2,
+          isbn: '978-85-7657-314-2',
+          coverUrl: 'http://assets.hardcover.app/messias-pt.jpg',
+          externalRating: 4.216,
+          externalRatingsCount: 9120,
+        },
+        {
+          title: 'Duna',
+          authors: [],
+          volumeNumber: 1,
+          isbn: '9788576573135',
+          coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+          externalRating: 4.55,
+          externalRatingsCount: 18420,
+        },
+        {
+          title: 'Prelúdio de Arrakis',
+          authors: ['Brian Herbert'],
+          volumeNumber: 0.5,
+          isbn: null,
+          coverUrl: null,
+          externalRating: null,
+          externalRatingsCount: 40, // invariante: sem nota -> contagem null e fonte null
+        },
+      ],
+    };
+
+    const hcDuna: RawExternalBook = {
+      provider: 'hardcover',
+      externalId: '100',
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      isbn: '9788576573135',
+      language: 'pt',
+      publisher: null,
+      publishedYear: 2017,
+      totalPages: null,
+      synopsis: null,
+      rawCategories: ['Science Fiction'],
+      coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+      externalRating: 4.55,
+      externalRatingsCount: 18420,
+      series: dunaSeries,
+    };
+
+    const hcStandalone: RawExternalBook = {
+      provider: 'hardcover',
+      externalId: '200',
+      title: 'Livro Único',
+      authors: ['Autora Única'],
+      isbn: '9788500000001',
+      language: 'pt',
+      publisher: 'Editora X',
+      publishedYear: 2022,
+      totalPages: 300,
+      synopsis: 'História independente.',
+      rawCategories: ['Fiction'],
+      coverUrl: 'https://assets.hardcover.app/unico.jpg',
+      externalRating: 4.2,
+      externalRatingsCount: 300,
+    };
+
+    const brasilApiComplement: RawExternalBook = {
+      provider: 'brasilapi',
+      externalId: 'cbl-9788576573135',
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      isbn: '9788576573135',
+      language: 'Português',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 680,
+      synopsis: 'Sinopse em português vinda da BrasilAPI.',
+      rawCategories: ['Ficção científica'],
+      coverUrl: null,
+      externalRating: null,
+      externalRatingsCount: null,
+    };
+
+    const client = createFakeClient({
+      searchHardcover: vi.fn(async () => [hcDuna, hcStandalone]),
+      lookupHardcoverByIsbn: vi.fn(async (isbn) => (isbn === '9788576573135' ? hcDuna : null)),
+      lookupBrasilApiByIsbn: vi.fn(async (isbn) =>
+        isbn === '9788576573135' ? brasilApiComplement : null,
+      ),
+    });
+
+    const { app, cookie } = await setupAuthenticated(client);
+
+    // 1. Busca por texto retorna Série normalizada (volumes ordenados, HTTPS, ISBN normalizado, externalRatingSource: 'hardcover')
+    const searchRes = await app.request('/api/books/search?q=Duna&lang=pt', {
+      headers: { cookie },
+    });
+    expect(searchRes.status).toBe(200);
+    const searchBody = (await searchRes.json()) as BookSearchResponse;
+    expect(searchBody.results).toHaveLength(2);
+    expect(searchBody.results[0]?.series).toEqual({
+      seriesName: 'Crônicas de Duna',
+      volumeNumber: 1,
+      knownVolumes: [
+        {
+          title: 'Prelúdio de Arrakis',
+          authors: ['Brian Herbert'],
+          volumeNumber: 0.5,
+          isbn: null,
+          coverUrl: null,
+          externalRating: null,
+          externalRatingsCount: null,
+          externalRatingSource: null,
+        },
+        {
+          title: 'Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 1,
+          isbn: '9788576573135',
+          coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+          externalRating: 4.55,
+          externalRatingsCount: 18420,
+          externalRatingSource: 'hardcover',
+        },
+        {
+          title: 'Messias de Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 2,
+          isbn: '9788576573142',
+          coverUrl: 'https://assets.hardcover.app/messias-pt.jpg',
+          externalRating: 4.22,
+          externalRatingsCount: 9120,
+          externalRatingSource: 'hardcover',
+        },
+      ],
+    });
+    expect(searchBody.results[1]?.series).toBeNull();
+
+    // 2. Lookup por ISBN preserva Série da Hardcover mesmo após merge com BrasilAPI
+    const isbnRes = await app.request('/api/books/isbn/9788576573135', {
+      headers: { cookie },
+    });
+    expect(isbnRes.status).toBe(200);
+    const isbnBody = (await isbnRes.json()) as BookIsbnResponse;
+    expect(isbnBody.providersUsed).toEqual(['hardcover', 'brasilapi']);
+    expect(isbnBody.result?.synopsis).toBe('Sinopse em português vinda da BrasilAPI.');
+    expect(isbnBody.result?.series?.seriesName).toBe('Crônicas de Duna');
+    expect(isbnBody.result?.series?.volumeNumber).toBe(1);
+    expect(isbnBody.result?.series?.knownVolumes).toHaveLength(3);
+    expect(isbnBody.result?.series?.knownVolumes[2]?.externalRatingSource).toBe('hardcover');
+  });
+
+  it('adaptador HTTP Hardcover extrai book_series diretamente em searchHardcover e lookupHardcoverByIsbn', async () => {
+    const queries: string[] = [];
+
+    const bookSeriesPayload = [
+      {
+        position: 1,
+        series: {
+          id: 50,
+          name: 'Dune',
+          book_series: [
+            {
+              position: 1,
+              book: {
+                id: 100,
+                title: 'Dune',
+                rating: 4.55,
+                ratings_count: 18420,
+                cached_image: { url: 'https://assets.hardcover.app/dune-work.jpg' },
+                cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                default_physical_edition_id: 1001,
+                editions: [
+                  {
+                    id: 1001,
+                    title: 'Dune (English)',
+                    isbn_13: '9780441172719',
+                    cached_image: { url: 'https://assets.hardcover.app/dune-en.jpg' },
+                    language: { code2: 'en', code3: 'eng', language: 'English' },
+                  },
+                  {
+                    id: 1002,
+                    title: 'Duna',
+                    isbn_13: '9788576573135',
+                    cached_image: { url: 'https://assets.hardcover.app/duna-pt.jpg' },
+                    language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                  },
+                ],
+              },
+            },
+            {
+              position: 2,
+              book: {
+                id: 101,
+                title: 'Dune Messiah',
+                rating: 4.21,
+                ratings_count: 9120,
+                cached_image: { url: 'https://assets.hardcover.app/messiah-work.jpg' },
+                cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                editions: [
+                  {
+                    id: 1012,
+                    title: 'Messias de Duna',
+                    isbn_13: '9788576573142',
+                    cached_image: { url: 'https://assets.hardcover.app/messias-pt.jpg' },
+                    language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    ];
+
+    const fakeFetch = vi.fn<typeof fetch>(async (_input, init) => {
+      const parsed = JSON.parse(String(init?.body ?? '{}')) as {
+        query?: string;
+        variables?: Record<string, unknown>;
+      };
+      if (parsed.query) {
+        queries.push(parsed.query);
+      }
+
+      if (parsed.query?.includes('search(')) {
+        return new Response(JSON.stringify({ data: { search: { ids: [100, 200] } } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+
+      if (parsed.query?.includes('books(')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              books: [
+                {
+                  id: 100,
+                  title: 'Dune',
+                  description: 'Arrakis epic.',
+                  release_date: '1965-08-01',
+                  pages: 412,
+                  rating: 4.55,
+                  ratings_count: 18420,
+                  cached_image: { url: 'https://assets.hardcover.app/dune-work.jpg' },
+                  cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                  cached_tags: { Genre: [{ tag: 'Science Fiction' }] },
+                  default_physical_edition_id: 1001,
+                  editions: [
+                    {
+                      id: 1001,
+                      title: 'Dune (English)',
+                      isbn_13: '9780441172719',
+                      pages: 896,
+                      release_date: '1990-09-01',
+                      cached_image: { url: 'https://assets.hardcover.app/dune-en.jpg' },
+                      publisher: { name: 'Ace' },
+                      language: { code2: 'en', code3: 'eng', language: 'English' },
+                    },
+                    {
+                      id: 1002,
+                      title: 'Duna',
+                      isbn_13: '9788576573135',
+                      pages: 680,
+                      release_date: '2017-03-10',
+                      cached_image: { url: 'https://assets.hardcover.app/duna-pt.jpg' },
+                      publisher: { name: 'Aleph' },
+                      language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                    },
+                  ],
+                  book_series: bookSeriesPayload,
+                },
+                {
+                  id: 200,
+                  title: 'Project Hail Mary',
+                  rating: 4.72,
+                  ratings_count: 25100,
+                  cached_image: { url: 'https://assets.hardcover.app/phm.jpg' },
+                  cached_contributors: [{ author: { name: 'Andy Weir' } }],
+                  cached_tags: { Genre: [{ tag: 'Science Fiction' }] },
+                  editions: [
+                    {
+                      id: 2001,
+                      title: 'Devoradores de Estrelas',
+                      isbn_13: '9788551007655',
+                      language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                    },
+                  ],
+                  book_series: [],
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      if (parsed.query?.includes('editions(')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              editions: [
+                {
+                  id: 1002,
+                  title: 'Duna',
+                  isbn_13: '9788576573135',
+                  pages: 680,
+                  release_date: '2017-03-10',
+                  cached_image: { url: 'https://assets.hardcover.app/duna-pt.jpg' },
+                  publisher: { name: 'Aleph' },
+                  language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                  book: {
+                    id: 100,
+                    title: 'Dune',
+                    description: null,
+                    release_date: '1965-08-01',
+                    pages: 412,
+                    rating: 4.55,
+                    ratings_count: 18420,
+                    cached_image: { url: 'https://assets.hardcover.app/dune-work.jpg' },
+                    cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                    cached_tags: { Genre: [{ tag: 'Science Fiction' }] },
+                    book_series: bookSeriesPayload,
+                  },
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response('{}', { status: 404 });
+    });
+
+    const client = createHttpBookMetadataClient({
+      hardcoverApiToken: 'hc-test-token',
+      fetchImpl: fakeFetch,
+    });
+
+    const ptResults = await client.searchHardcover('Duna', 'pt');
+    expect(queries.some((q) => q.includes('books(') && q.includes('book_series'))).toBe(true);
+    expect(ptResults[0]?.series).toEqual({
+      seriesName: 'Dune',
+      volumeNumber: 1,
+      knownVolumes: [
+        {
+          title: 'Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 1,
+          isbn: '9788576573135',
+          coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+          externalRating: 4.55,
+          externalRatingsCount: 18420,
+        },
+        {
+          title: 'Messias de Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 2,
+          isbn: '9788576573142',
+          coverUrl: 'https://assets.hardcover.app/messias-pt.jpg',
+          externalRating: 4.21,
+          externalRatingsCount: 9120,
+        },
+      ],
+    });
+    expect(ptResults[1]?.series).toBeNull();
+
+    const isbnResult = await client.lookupHardcoverByIsbn('9788576573135');
+    expect(queries.some((q) => q.includes('editions(') && q.includes('book_series'))).toBe(true);
+    expect(isbnResult?.series).toEqual({
+      seriesName: 'Dune',
+      volumeNumber: 1,
+      knownVolumes: [
+        {
+          title: 'Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 1,
+          isbn: '9788576573135',
+          coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+          externalRating: 4.55,
+          externalRatingsCount: 18420,
+        },
+        {
+          title: 'Messias de Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 2,
+          isbn: '9788576573142',
+          coverUrl: 'https://assets.hardcover.app/messias-pt.jpg',
+          externalRating: 4.21,
+          externalRatingsCount: 9120,
+        },
+      ],
+    });
+  });
 });

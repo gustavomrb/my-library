@@ -84,12 +84,25 @@ test('leitor EAN-13 com sucesso, fluxo sequencial "Salvar e escanear próximo", 
   await page.getByRole('button', { name: 'Escanear código de barras' }).click();
   await waitForScannerReady(page);
 
-  // Escaneia "Duna" (9788576573135) -> confirmação enxuta pré-preenchida com No acervo, Físico e botão "Salvar e escanear próximo"
+  // Escaneia "Duna" (9788576573135) -> confirmação enxuta pré-preenchida com No acervo, Físico, Série da Hardcover (sem /api/series/detect) e botão "Salvar e escanear próximo"
+  let detectCallsForHardcoverScan = 0;
+  const onRequest = (req: { method: () => string; url: () => string }) => {
+    if (req.method() === 'POST' && req.url().includes('/api/series/detect')) {
+      detectCallsForHardcoverScan += 1;
+    }
+  };
+  page.on('request', onRequest);
+
   await emitBarcode(page, '9788576573135');
 
   await expect(page.getByRole('heading', { name: 'Confirmar Livro' })).toBeVisible();
   await expect(page.getByLabel(/^Título/)).toHaveValue('Duna');
   await expect(page.getByLabel('Autor', { exact: true })).toHaveValue('Frank Herbert');
+  await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
+  await expect(page.getByLabel('Volume')).toHaveValue('1');
+  await expect(page.getByText('Sugerido', { exact: true })).toBeVisible();
+  expect(detectCallsForHardcoverScan).toBe(0);
+  page.off('request', onRequest);
   await expect(
     page.getByRole('button', { name: 'No acervo', exact: true, pressed: true }),
   ).toBeVisible();

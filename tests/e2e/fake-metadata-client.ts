@@ -8,6 +8,58 @@ import {
 import type { SearchLangFilter } from '../../src/shared/metadata.js';
 import { normalizeSearchText } from '../../src/shared/text.js';
 
+const DUNA_SERIES: RawHardcoverSeriesDetection = {
+  seriesName: 'Crônicas de Duna',
+  volumeNumber: 1,
+  knownVolumes: [
+    {
+      title: 'Prelúdio de Arrakis',
+      authors: ['Frank Herbert'],
+      volumeNumber: 0.5,
+      isbn: null,
+      coverUrl: null,
+      externalRating: null,
+      externalRatingsCount: null,
+    },
+    {
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      volumeNumber: 1,
+      isbn: '9788576573135',
+      coverUrl: '/icon.svg?cover=duna-pt',
+      externalRating: 4.7,
+      externalRatingsCount: 3420,
+    },
+    {
+      title: 'Contos do Deserto',
+      authors: ['Frank Herbert'],
+      volumeNumber: 1.5,
+      isbn: null,
+      coverUrl: null,
+      externalRating: null,
+      externalRatingsCount: null,
+    },
+    {
+      title: 'Messias de Duna',
+      authors: ['Frank Herbert'],
+      volumeNumber: 2,
+      isbn: '9788576573142',
+      coverUrl: '/icon.svg?cover=messias',
+      externalRating: 4.35,
+      externalRatingsCount: 9120,
+    },
+    {
+      title: 'Apêndice de Arrakis',
+      authors: ['Frank Herbert'],
+      volumeNumber: null,
+      isbn: null,
+      coverUrl: null,
+      externalRating: null,
+      externalRatingsCount: null,
+    },
+  ],
+};
+
 const DUNA_PT: RawExternalBook = {
   provider: 'hardcover',
   externalId: 'hc-duna-pt',
@@ -23,6 +75,7 @@ const DUNA_PT: RawExternalBook = {
   coverUrl: '/icon.svg?cover=duna-pt',
   externalRating: 4.7,
   externalRatingsCount: 3420,
+  series: DUNA_SERIES,
 };
 
 const DUNE_EN: RawExternalBook = {
@@ -40,6 +93,7 @@ const DUNE_EN: RawExternalBook = {
   coverUrl: '/icon.svg?cover=dune-en',
   externalRating: 4.5,
   externalRatingsCount: 9100,
+  series: DUNA_SERIES,
 };
 
 const QUARTO_DE_DESPEJO: RawExternalBook = {
@@ -396,57 +450,7 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       }
 
       if (normalizedTitle.includes('duna') || normalizedTitle.includes('dune')) {
-        return {
-          seriesName: 'Crônicas de Duna',
-          volumeNumber: 1,
-          knownVolumes: [
-            {
-              title: 'Prelúdio de Arrakis',
-              authors: ['Frank Herbert'],
-              volumeNumber: 0.5,
-              isbn: null,
-              coverUrl: null,
-              externalRating: null,
-              externalRatingsCount: null,
-            },
-            {
-              title: 'Duna',
-              authors: ['Frank Herbert'],
-              volumeNumber: 1,
-              isbn: '9788576573135',
-              coverUrl: '/icon.svg?cover=duna-pt',
-              externalRating: 4.7,
-              externalRatingsCount: 3420,
-            },
-            {
-              title: 'Contos do Deserto',
-              authors: ['Frank Herbert'],
-              volumeNumber: 1.5,
-              isbn: null,
-              coverUrl: null,
-              externalRating: null,
-              externalRatingsCount: null,
-            },
-            {
-              title: 'Messias de Duna',
-              authors: ['Frank Herbert'],
-              volumeNumber: 2,
-              isbn: '9788576573142',
-              coverUrl: '/icon.svg?cover=messias',
-              externalRating: 4.35,
-              externalRatingsCount: 9120,
-            },
-            {
-              title: 'Apêndice de Arrakis',
-              authors: ['Frank Herbert'],
-              volumeNumber: null,
-              isbn: null,
-              coverUrl: null,
-              externalRating: null,
-              externalRatingsCount: null,
-            },
-          ],
-        };
+        return DUNA_SERIES;
       }
 
       if (normalizedTitle.includes('mar ceruleo')) {

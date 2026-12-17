@@ -23,6 +23,7 @@ import {
   looksLikeIsbnQuery,
   normalizeIsbn,
   type ExternalBookMetadata,
+  type ExternalBookSeriesMetadata,
   type MetadataProvider,
   type SearchLangFilter,
 } from '@shared/metadata';
@@ -254,13 +255,24 @@ export function AddBookPage() {
     (
       next: Omit<ConfirmSessionState, 'sessionKey'>,
       nextForm: BookFormState,
-      options: { detectInBackground?: boolean } = {},
+      options: {
+        detectInBackground?: boolean;
+        prefilledSeries?: ExternalBookSeriesMetadata | null;
+      } = {},
     ) => {
       cancelBackgroundSeriesDetection();
       seriesManuallyEditedRef.current = false;
-      setSeriesSuggested(false);
       setSeriesWarning(null);
-      setDetectedSeriesInfo(null);
+      if (options.prefilledSeries) {
+        setSeriesSuggested(true);
+        setDetectedSeriesInfo({
+          seriesName: options.prefilledSeries.seriesName,
+          knownVolumes: options.prefilledSeries.knownVolumes,
+        });
+      } else {
+        setSeriesSuggested(false);
+        setDetectedSeriesInfo(null);
+      }
       setPrefilledExternalRating({ rating: null, count: null, source: null });
       setConfirmSession((prev) => ({
         ...next,
@@ -455,6 +467,9 @@ export function AddBookPage() {
           nextForm.isbn = scannedIsbn;
         }
 
+        const hasHardcoverSeriesContext =
+          candidate.provider === 'hardcover' || candidate.providersUsed.includes('hardcover');
+
         startConfirmSession(
           {
             selectedExternal: candidate,
@@ -466,7 +481,10 @@ export function AddBookPage() {
             scannedDuplicate: existing,
           },
           nextForm,
-          { detectInBackground: true },
+          {
+            detectInBackground: !candidate.series && !hasHardcoverSeriesContext,
+            prefilledSeries: candidate.series ?? null,
+          },
         );
         if (response.data.warning) {
           setFeedback({ tone: 'info', message: response.data.warning });
@@ -496,6 +514,9 @@ export function AddBookPage() {
   );
 
   function handleSelectExternalResult(candidate: ExternalBookMetadata) {
+    const hasHardcoverSeriesContext =
+      candidate.provider === 'hardcover' || candidate.providersUsed.includes('hardcover');
+
     startConfirmSession(
       {
         selectedExternal: candidate,
@@ -507,7 +528,10 @@ export function AddBookPage() {
         scannedDuplicate: null,
       },
       externalBookToFormState(candidate, initialOwnership),
-      { detectInBackground: true },
+      {
+        detectInBackground: !candidate.series && !hasHardcoverSeriesContext,
+        prefilledSeries: candidate.series ?? null,
+      },
     );
   }
 
