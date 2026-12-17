@@ -173,6 +173,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
   const [searching, setSearching] = useState(isOnline);
   const [results, setResults] = useState<ExternalBookMetadata[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [warningMessage, setWarningMessage] = useState<string | null>(null);
   const [selected, setSelected] = useState<ExternalBookMetadata | null>(null);
   const [checkedKeys, setCheckedKeys] = useState<Set<EnrichmentFieldKey>>(() => new Set());
 
@@ -188,6 +189,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
     const requestId = ++requestIdRef.current;
     setSearching(true);
     setErrorMessage(null);
+    setWarningMessage(null);
     setSelected(null);
 
     const response = await searchExternalBooks(trimmed, nextLang);
@@ -201,6 +203,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
     }
 
     setResults(response.data.results);
+    setWarningMessage(response.data.warning ?? null);
   }, []);
 
   useEffect(() => {
@@ -218,10 +221,12 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
         const requestId = ++requestIdRef.current;
         setSearching(true);
         setErrorMessage(null);
+        setWarningMessage(null);
         const isbnRes = await lookupExternalBookByIsbn(normalizedIsbn);
         if (!active || requestId !== requestIdRef.current) return;
         if (isbnRes.ok && isbnRes.data.result) {
           setResults([isbnRes.data.result]);
+          setWarningMessage(isbnRes.data.warning ?? null);
           setSearching(false);
           return;
         }
@@ -366,6 +371,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
         {!selected ? (
           <>
             {errorMessage && <StatusBanner tone="error" message={errorMessage} />}
+            {warningMessage && <StatusBanner tone="info" message={warningMessage} />}
 
             {searching ? (
               <div aria-busy="true" className="space-y-3">

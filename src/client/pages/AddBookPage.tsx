@@ -134,6 +134,7 @@ export function AddBookPage() {
   const [lastSearchedQuery, setLastSearchedQuery] = useState('');
   const [results, setResults] = useState<ExternalBookMetadata[]>([]);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchWarning, setSearchWarning] = useState<string | null>(null);
 
   const [libraryBooks, setLibraryBooks] = useState<Book[]>([]);
   const [shelves, setShelves] = useState<Shelf[]>([]);
@@ -330,6 +331,7 @@ export function AddBookPage() {
     const requestId = ++searchRequestIdRef.current;
     setSearching(true);
     setSearchError(null);
+    setSearchWarning(null);
     setHasSearched(true);
     setLastSearchedQuery(trimmed);
 
@@ -344,6 +346,7 @@ export function AddBookPage() {
     }
 
     setResults(response.data.results);
+    setSearchWarning(response.data.warning ?? null);
   }, []);
 
   useEffect(() => {
@@ -456,7 +459,14 @@ export function AddBookPage() {
           nextForm,
           { detectInBackground: true },
         );
+        if (response.data.warning) {
+          setFeedback({ tone: 'info', message: response.data.warning });
+        }
         return;
+      }
+
+      if (response.ok && response.data.warning) {
+        setSearchWarning(response.data.warning);
       }
 
       const existingByIsbn = findExistingLibraryBook(
@@ -815,6 +825,10 @@ export function AddBookPage() {
                 </button>
               </div>
             </section>
+          )}
+
+          {!searching && searchWarning && (
+            <StatusBanner tone="info" message={searchWarning} />
           )}
 
           {!searching && !searchError && hasSearched && results.length === 0 && (

@@ -2,6 +2,7 @@ import type { AuthEnv } from './auth.js';
 
 export interface ServerEnv extends AuthEnv {
   databaseUrl: string;
+  hardcoverApiToken?: string;
   googleBooksApiKey?: string;
   blobReadWriteToken?: string;
   geminiApiKey?: string;
@@ -13,6 +14,7 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
   const allowedEmail = source.ALLOWED_EMAIL?.trim() ?? '';
   const authSecret = source.BETTER_AUTH_SECRET?.trim() ?? '';
   const authUrl = source.BETTER_AUTH_URL?.trim() || 'http://localhost:5173';
+  const hardcoverApiToken = source.HARDCOVER_API_TOKEN?.trim() || undefined;
   const googleBooksApiKey = source.GOOGLE_BOOKS_API_KEY?.trim() || undefined;
   const blobReadWriteToken = source.BLOB_READ_WRITE_TOKEN?.trim() || undefined;
   const geminiApiKey = source.GEMINI_API_KEY?.trim() || undefined;
@@ -39,6 +41,7 @@ export function readServerEnv(source: Record<string, string | undefined> = proce
     authSecret,
     authUrl,
     trustedOrigins: [...trustedOrigins],
+    hardcoverApiToken,
     googleBooksApiKey,
     blobReadWriteToken,
     geminiApiKey,

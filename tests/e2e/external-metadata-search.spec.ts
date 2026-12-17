@@ -87,7 +87,7 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   await expect(page.getByLabel('Situação de posse')).toHaveValue('lista_de_desejos');
   await expect(page.getByLabel('Estado de leitura')).toHaveValue('nao_iniciado');
   await expect(page.getByLabel('Média externa')).toContainText('4,7');
-  await expect(page.getByLabel('Média externa')).toContainText('Google Books');
+  await expect(page.getByLabel('Média externa')).toContainText('Hardcover');
   await expect(page.getByRole('img', { name: 'Capa de Duna' })).toBeVisible();
 
   // 3. Retorna a /adicionar, busca "Duna" novamente e confirma selo claro "Já na Biblioteca"
@@ -109,10 +109,11 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   await expect(resultsList).toContainText('Clássico');
   await expect(resultsList).toContainText('4,4');
 
-  // 5. Fallback Open Library na busca textual quando Google Books falha
+  // 5. Fallback Open Library na busca textual quando Hardcover sofre 429 e Google Books falha, exibindo banner discreto
   await page.getByLabel('Buscar por título, Autor ou ISBN').fill('mar ceruleo');
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
 
+  await expect(page.getByRole('status')).toContainText('Hardcover');
   await expect(
     resultsList.getByRole('heading', { name: 'A Casa no Mar Cerúleo' }),
   ).toBeVisible();
@@ -180,6 +181,7 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
 
   const enrichDialog = page.getByRole('dialog', { name: 'Buscar dados nas bases' });
   await expect(enrichDialog).toBeVisible();
+  await expect(enrichDialog.getByRole('status')).toContainText('Hardcover');
   const matchesList = enrichDialog.getByRole('list', { name: 'Correspondências externas' });
   await expect(matchesList.getByRole('heading', { name: 'Quarto de Despejo' })).toBeVisible();
   await matchesList.getByRole('button', { name: 'Selecionar' }).click();

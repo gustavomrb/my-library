@@ -144,6 +144,16 @@ test('leitor EAN-13 com sucesso, fluxo sequencial "Salvar e escanear próximo", 
   // Volta para busca sem duplicar
   await page.getByRole('button', { name: 'Voltar para busca' }).click();
 
+  // 3b. Leitura de código de barras quando Hardcover sofre 429 -> fallback Open Library + banner discreto de aviso
+  await page.getByRole('button', { name: 'Escanear código de barras' }).click();
+  await waitForScannerReady(page);
+  await emitBarcode(page, '9786555321456');
+
+  await expect(page.getByRole('heading', { name: 'Confirmar Livro' })).toBeVisible();
+  await expect(page.getByLabel(/^Título/)).toHaveValue('A Casa no Mar Cerúleo');
+  await expect(page.getByRole('status')).toContainText('Hardcover');
+  await page.getByRole('button', { name: 'Voltar para busca' }).click();
+
   // 4a. Fallback manual quando ISBN não é encontrado nas bases externas
   await page.getByRole('button', { name: 'Escanear código de barras' }).click();
   await waitForScannerReady(page);

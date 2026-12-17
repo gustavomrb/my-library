@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '@server/app.js';
 import { seedUser } from '@server/cli/seed-user.js';
 import {
@@ -28,6 +28,12 @@ function createStubMetadataClient(
   resultsByQuery: Record<string, RawExternalBook[]> = {},
 ): BookMetadataClient {
   return {
+    async searchHardcover() {
+      return [];
+    },
+    async lookupHardcoverByIsbn() {
+      return null;
+    },
     async searchGoogleBooks(query) {
       const normalized = normalizeSearchText(query);
       for (const [needle, items] of Object.entries(resultsByQuery)) {
@@ -743,5 +749,96 @@ describe('API do Motor de Recomendações com privacidade estrita e pós-valida�
     const bootstrap = (await bootstrapRes.json()) as BootstrapResponse;
     expect(bootstrap.recommendationsCache?.id).toBe(gen1.cache.id);
     expect(bootstrap.recommendationsCache?.payload.forYou.map((c) => c.title)).toEqual(['Circe']);
+  });
+
+  it('enriquece Recomendações com Hardcover como provedor primário preservando externalRatingSource', async () => {
+    const searchGoogleBooks = vi.fn(async () => []);
+    const metadataClient: BookMetadataClient = {
+      searchHardcover: vi.fn(async (query: string): Promise<RawExternalBook[]> => {
+        if (normalizeSearchText(query).includes('circe')) {
+          return [
+            {
+              provider: 'hardcover',
+              externalId: 'hc-circe',
+              title: 'Circe',
+              authors: ['Madeline Miller'],
+              isbn: '9788542217001',
+              language: 'pt',
+              publisher: 'Planeta',
+              publishedYear: 2019,
+              totalPages: 368,
+              synopsis: 'Na casa de Hélio, nasce Circe.',
+              rawCategories: ['Fantasy'],
+              coverUrl: 'https://assets.hardcover.app/circe-pt.jpg',
+              externalRating: 4.52,
+              externalRatingsCount: 9400,
+            },
+          ];
+        }
+        return [];
+      }),
+      lookupHardcoverByIsbn: vi.fn(async () => null),
+      searchGoogleBooks,
+      lookupGoogleBooksByIsbn: vi.fn(async () => null),
+      lookupBrasilApiByIsbn: vi.fn(async () => null),
+      searchOpenLibrary: vi.fn(async () => []),
+      lookupOpenLibraryByIsbn: vi.fn(async () => null),
+    };
+
+    const fakeLlm = createFakeLlmProvider(async () => ({
+      forYou: [
+        {
+          title: 'Circe',
+          authors: ['Madeline Miller'],
+          reason: 'Fantasia mitológica envolvente.',
+        },
+      ],
+      becauseYouRead: [],
+    }));
+
+    const { app, cookie, addBook } = await setupAuthenticated({
+      llmProvider: fakeLlm.provider,
+      metadataClient,
+    });
+
+    await addBook({
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      language: 'pt',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lido',
+    });
+    await addBook({
+      title: 'O Hobbit',
+      authors: ['J.R.R. Tolkien'],
+      language: 'pt',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lido',
+    });
+    await addBook({
+      title: 'Fundação',
+      authors: ['Isaac Asimov'],
+      language: 'pt',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lendo',
+    });
+
+    const res = await app.request('/api/recommendations/generate', {
+      method: 'POST',
+      headers: { cookie },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as GenerateRecommendationsResponse;
+
+    expect(body.cache.payload.forYou).toHaveLength(1);
+    expect(body.cache.payload.forYou[0]).toMatchObject({
+      title: 'Circe',
+      externalRating: 4.52,
+      externalRatingsCount: 9400,
+      externalRatingSource: 'hardcover',
+      coverUrl: 'https://assets.hardcover.app/circe-pt.jpg',
+    });
+    expect(metadataClient.searchHardcover).toHaveBeenCalled();
+    expect(searchGoogleBooks).not.toHaveBeenCalled();
   });
 });

@@ -27,6 +27,12 @@ function createStubMetadataClient(
   resultsByQuery: Record<string, RawExternalBook[]> = {},
 ): BookMetadataClient {
   return {
+    async searchHardcover() {
+      return [];
+    },
+    async lookupHardcoverByIsbn() {
+      return null;
+    },
     async searchGoogleBooks(query) {
       for (const [needle, items] of Object.entries(resultsByQuery)) {
         if (query.toLowerCase().includes(needle.toLowerCase())) {

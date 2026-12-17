@@ -1,10 +1,14 @@
-import type { BookMetadataClient, RawExternalBook } from '../../src/server/metadata/types.js';
+import {
+  HardcoverUnavailableError,
+  type BookMetadataClient,
+  type RawExternalBook,
+} from '../../src/server/metadata/types.js';
 import type { SearchLangFilter } from '../../src/shared/metadata.js';
 import { normalizeSearchText } from '../../src/shared/text.js';
 
 const DUNA_PT: RawExternalBook = {
-  provider: 'google_books',
-  externalId: 'gb-duna-pt',
+  provider: 'hardcover',
+  externalId: 'hc-duna-pt',
   title: 'Duna',
   authors: ['Frank Herbert'],
   isbn: '9788576573135',
@@ -20,8 +24,8 @@ const DUNA_PT: RawExternalBook = {
 };
 
 const DUNE_EN: RawExternalBook = {
-  provider: 'google_books',
-  externalId: 'gb-dune-en',
+  provider: 'hardcover',
+  externalId: 'hc-dune-en',
   title: 'Dune (English Edition)',
   authors: ['Frank Herbert'],
   isbn: '9780441172719',
@@ -318,6 +322,41 @@ const E2E_RECOMMENDATION_CATALOG: Array<{ needle: string; book: RawExternalBook 
 
 export function createE2eFakeMetadataClient(): BookMetadataClient {
   return {
+    async searchHardcover(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]> {
+      const norm = normalizeSearchText(query);
+
+      if (norm.includes('erro-provedores')) {
+        throw new HardcoverUnavailableError('request_failed', 'Falha simulada na Hardcover');
+      }
+      if (norm.includes('mar ceruleo')) {
+        throw new HardcoverUnavailableError(
+          'rate_limited',
+          'Limite 429 simulado na Hardcover (dispara fallback com aviso)',
+        );
+      }
+      if (norm.includes('quarto de despejo') || norm.includes('carolina maria')) {
+        throw new HardcoverUnavailableError(
+          'missing_token',
+          'Token ausente simulado na Hardcover (dispara fallback Google Books com aviso)',
+        );
+      }
+      if (norm.includes('duna') || norm.includes('dune')) {
+        return lang === 'all' ? [DUNA_PT, DUNE_EN] : [DUNA_PT];
+      }
+      return [];
+    },
+
+    async lookupHardcoverByIsbn(isbn: string): Promise<RawExternalBook | null> {
+      if (isbn === '9788576573135') return DUNA_PT;
+      if (isbn === '9786555321456') {
+        throw new HardcoverUnavailableError(
+          'rate_limited',
+          'Limite 429 simulado na Hardcover para ISBN',
+        );
+      }
+      return null;
+    },
+
     async searchGoogleBooks(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]> {
       const norm = normalizeSearchText(query);
 
@@ -366,6 +405,7 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
 
     async lookupOpenLibraryByIsbn(isbn: string): Promise<RawExternalBook | null> {
       if (isbn === '9788535914849') return VIDAS_SECAS_OL;
+      if (isbn === '9786555321456') return MAR_CERULEO_OL;
       return null;
     },
   };

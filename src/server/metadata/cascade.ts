@@ -11,7 +11,23 @@ import {
 } from '../../shared/metadata.js';
 import type { BookCoversResponse, ExternalCoverOption } from '../../shared/covers.js';
 import { normalizeSearchText } from '../../shared/text.js';
-import type { BookMetadataClient, RawExternalBook } from './types.js';
+import {
+  HardcoverUnavailableError,
+  type BookMetadataClient,
+  type RawExternalBook,
+} from './types.js';
+
+export function formatHardcoverWarning(error: unknown): string {
+  if (error instanceof HardcoverUnavailableError) {
+    if (error.reason === 'missing_token') {
+      return 'Hardcover não configurado no servidor (HARDCOVER_API_TOKEN ausente). Exibindo resultados das fontes alternativas.';
+    }
+    if (error.reason === 'rate_limited') {
+      return 'Limite de consultas da Hardcover atingido temporariamente. Exibindo resultados das fontes alternativas.';
+    }
+  }
+  return 'A Hardcover está indisponível no momento. Exibindo resultados das fontes alternativas.';
+}
 
 export class MetadataProvidersUnavailableError extends Error {
   constructor(
@@ -211,12 +227,13 @@ function createCascadeTracker() {
   let failed = 0;
 
   return {
-    async run<T>(fn: () => Promise<T>): Promise<T | null> {
+    async run<T>(fn: () => Promise<T>, onError?: (error: unknown) => void): Promise<T | null> {
       attempted += 1;
       try {
         return await fn();
-      } catch {
+      } catch (error) {
         failed += 1;
+        onError?.(error);
         return null;
       }
     },
@@ -229,7 +246,12 @@ function createCascadeTracker() {
 export async function lookupBookMetadataByIsbn(
   client: BookMetadataClient,
   rawIsbn: string,
-): Promise<{ isbn: string; result: ExternalBookMetadata | null; providersUsed: MetadataProvider[] }> {
+): Promise<{
+  isbn: string;
+  result: ExternalBookMetadata | null;
+  providersUsed: MetadataProvider[];
+  warning?: string;
+}> {
   const isbn = normalizeIsbn(rawIsbn);
   if (!isbn) {
     throw new Error('ISBN inválido.');
@@ -237,11 +259,17 @@ export async function lookupBookMetadataByIsbn(
 
   const tracker = createCascadeTracker();
   let merged: ExternalBookMetadata | null = null;
+  let warning: string | undefined;
 
-  // 1. Google Books (primária)
-  const gbRaw = await tracker.run(() => client.lookupGoogleBooksByIsbn(isbn));
-  if (gbRaw && gbRaw.title.trim()) {
-    merged = normalizeRawExternalBook(gbRaw);
+  // 1. Hardcover (primária)
+  const hcRaw = await tracker.run(
+    () => client.lookupHardcoverByIsbn(isbn),
+    (error) => {
+      warning = formatHardcoverWarning(error);
+    },
+  );
+  if (hcRaw && hcRaw.title.trim()) {
+    merged = normalizeRawExternalBook(hcRaw);
   }
 
   // 2. BrasilAPI (?providers=cbl) — acionada apenas para ISBNs brasileiros 97885 / 97865
@@ -253,7 +281,16 @@ export async function lookupBookMetadataByIsbn(
     }
   }
 
-  // 3. Open Library (fallback de metadados, capas e média externa)
+  // 3. Google Books (complementação de campos faltantes e fallback)
+  if (!merged || needsEnrichment(merged)) {
+    const gbRaw = await tracker.run(() => client.lookupGoogleBooksByIsbn(isbn));
+    if (gbRaw && gbRaw.title.trim()) {
+      const normalizedGb = normalizeRawExternalBook(gbRaw);
+      merged = merged ? mergeExternalBooks(merged, normalizedGb) : normalizedGb;
+    }
+  }
+
+  // 4. Open Library (fallback final de metadados, capas e média externa)
   if (!merged || needsEnrichment(merged)) {
     const olRaw = await tracker.run(() => client.lookupOpenLibraryByIsbn(isbn));
     if (olRaw && olRaw.title.trim()) {
@@ -274,6 +311,7 @@ export async function lookupBookMetadataByIsbn(
     isbn,
     result: merged,
     providersUsed: merged ? merged.providersUsed : [],
+    ...(warning ? { warning } : {}),
   };
 }
 
@@ -305,6 +343,7 @@ export async function searchBooksMetadata(
   lang: SearchLangFilter;
   results: ExternalBookMetadata[];
   providersUsed: MetadataProvider[];
+  warning?: string;
 }> {
   const trimmedQuery = query.trim();
 
@@ -315,24 +354,43 @@ export async function searchBooksMetadata(
       lang,
       results: lookup.result ? [lookup.result] : [],
       providersUsed: lookup.providersUsed,
+      ...(lookup.warning ? { warning: lookup.warning } : {}),
     };
   }
 
   const tracker = createCascadeTracker();
   const providersUsed: MetadataProvider[] = [];
   let results: ExternalBookMetadata[] = [];
+  let warning: string | undefined;
 
-  // 1. Google Books (primária)
-  const gbItems = await tracker.run(() => client.searchGoogleBooks(trimmedQuery, lang));
-  if (gbItems) {
-    const normalized = prepareSearchResults(gbItems, lang);
+  // 1. Hardcover (primária; sem chamadas extras por item ao Google Books)
+  const hcItems = await tracker.run(
+    () => client.searchHardcover(trimmedQuery, lang),
+    (error) => {
+      warning = formatHardcoverWarning(error);
+    },
+  );
+  if (hcItems) {
+    const normalized = prepareSearchResults(hcItems, lang);
     if (normalized.length > 0) {
       results = normalized;
-      providersUsed.push('google_books');
+      providersUsed.push('hardcover');
     }
   }
 
-  // 2. Open Library (fallback quando Google Books falha ou não retorna resultados)
+  // 2. Google Books (fallback quando Hardcover falha, está sem token ou não retorna resultados)
+  if (results.length === 0) {
+    const gbItems = await tracker.run(() => client.searchGoogleBooks(trimmedQuery, lang));
+    if (gbItems) {
+      const normalized = prepareSearchResults(gbItems, lang);
+      if (normalized.length > 0) {
+        results = normalized;
+        providersUsed.push('google_books');
+      }
+    }
+  }
+
+  // 3. Open Library (fallback quando Google Books também falha ou não retorna resultados)
   if (results.length === 0) {
     const olItems = await tracker.run(() => client.searchOpenLibrary(trimmedQuery, lang));
     if (olItems) {
@@ -353,6 +411,7 @@ export async function searchBooksMetadata(
     lang,
     results,
     providersUsed,
+    ...(warning ? { warning } : {}),
   };
 }
 

@@ -19,6 +19,7 @@ import { createShelfRoutes } from './routes/shelves.js';
 export interface CreateAppOptions {
   db: AppDatabase;
   env: AuthEnv & {
+    hardcoverApiToken?: string;
     googleBooksApiKey?: string;
     blobReadWriteToken?: string;
     geminiApiKey?: string;
@@ -39,7 +40,10 @@ export function createApp(options: CreateAppOptions) {
   const auth = options.auth ?? createAuth(options.db, options.env);
   const bookMetadataClient =
     options.bookMetadataClient ??
-    createHttpBookMetadataClient({ googleBooksApiKey: options.env.googleBooksApiKey });
+    createHttpBookMetadataClient({
+      hardcoverApiToken: options.env.hardcoverApiToken,
+      googleBooksApiKey: options.env.googleBooksApiKey,
+    });
   const coverStorage =
     options.coverStorage ??
     createVercelBlobCoverStorage({ token: options.env.blobReadWriteToken });
