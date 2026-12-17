@@ -248,6 +248,7 @@ export function SeriesDetailPage() {
       coverSource: volume.coverUrl ? 'external' : 'typographic',
       externalRating: volume.externalRating,
       externalRatingsCount: volume.externalRatingsCount,
+      externalRatingSource: volume.externalRatingSource,
       ownershipStatus: 'lista_de_desejos',
       readingStatus: 'nao_iniciado',
       seriesId: series.id,
@@ -279,6 +280,7 @@ export function SeriesDetailPage() {
           coverUrl: volume.coverUrl,
           externalRating: volume.externalRating,
           externalRatingsCount: volume.externalRatingsCount,
+          externalRatingSource: volume.externalRatingSource,
           seriesName: series.name,
           seriesVolume: volume.volumeNumber,
         },
@@ -580,6 +582,8 @@ export function SeriesDetailPage() {
                           <ExternalRatingBadge
                             rating={volume.externalRating}
                             count={volume.externalRatingsCount}
+                            source={volume.externalRatingSource}
+                            showSource
                           />
                         </div>
                       )}

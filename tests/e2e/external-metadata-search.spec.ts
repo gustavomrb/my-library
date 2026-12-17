@@ -87,6 +87,7 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   await expect(page.getByLabel('Situação de posse')).toHaveValue('lista_de_desejos');
   await expect(page.getByLabel('Estado de leitura')).toHaveValue('nao_iniciado');
   await expect(page.getByLabel('Média externa')).toContainText('4,7');
+  await expect(page.getByLabel('Média externa')).toContainText('Google Books');
   await expect(page.getByRole('img', { name: 'Capa de Duna' })).toBeVisible();
 
   // 3. Retorna a /adicionar, busca "Duna" novamente e confirma selo claro "Já na Biblioteca"
@@ -187,6 +188,7 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   await expect(enrichDialog).toContainText('Total de páginas (200)');
   await expect(enrichDialog).toContainText('Biografia e Memórias');
   await expect(enrichDialog).toContainText('Média externa (4,8');
+  await expect(enrichDialog).toContainText('Google Books');
   await enrichDialog.getByRole('button', { name: 'Aplicar dados' }).click();
   await expect(enrichDialog).toBeHidden();
 
@@ -203,9 +205,11 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   await expect(page.getByText('Ática')).toBeVisible();
   await expect(page.getByText('9788508171279')).toBeVisible();
   await expect(page.getByLabel('Média externa')).toContainText('4,8');
+  await expect(page.getByLabel('Média externa')).toContainText('Google Books');
 
   // Recarrega para confirmar persistência e preservação dos dados pessoais
   await page.reload();
+  await expect(page.getByLabel('Média externa')).toContainText('Google Books');
   await expect(page.getByLabel('Situação de posse')).toHaveValue('no_acervo');
   await expect(page.getByLabel('Estado de leitura')).toHaveValue('lendo');
   await expect(page.getByText('Página 100 de 200 (50%)')).toBeVisible();

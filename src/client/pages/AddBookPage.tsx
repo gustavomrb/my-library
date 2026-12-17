@@ -23,6 +23,7 @@ import {
   looksLikeIsbnQuery,
   normalizeIsbn,
   type ExternalBookMetadata,
+  type MetadataProvider,
   type SearchLangFilter,
 } from '@shared/metadata';
 import {
@@ -75,6 +76,7 @@ interface PrefillKnownVolumeState {
   coverUrl: string | null;
   externalRating: number | null;
   externalRatingsCount: number | null;
+  externalRatingSource: MetadataProvider | null;
   seriesName: string;
   seriesVolume: number | null;
 }
@@ -140,7 +142,8 @@ export function AddBookPage() {
   const [prefilledExternalRating, setPrefilledExternalRating] = useState<{
     rating: number | null;
     count: number | null;
-  }>({ rating: null, count: null });
+    source: MetadataProvider | null;
+  }>({ rating: null, count: null, source: null });
 
   const [seriesDetecting, setSeriesDetecting] = useState(false);
   const [seriesSuggested, setSeriesSuggested] = useState(false);
@@ -248,7 +251,7 @@ export function AddBookPage() {
       seriesManuallyEditedRef.current = false;
       setSeriesSuggested(false);
       setDetectedSeriesInfo(null);
-      setPrefilledExternalRating({ rating: null, count: null });
+      setPrefilledExternalRating({ rating: null, count: null, source: null });
       setConfirmSession((prev) => ({
         ...next,
         sessionKey: prev.sessionKey + 1,
@@ -298,6 +301,7 @@ export function AddBookPage() {
     setPrefilledExternalRating({
       rating: prefill.externalRating,
       count: prefill.externalRatingsCount,
+      source: prefill.externalRatingSource,
     });
   }, [initialOwnership, locationState, startConfirmSession]);
 
@@ -547,6 +551,8 @@ export function AddBookPage() {
       externalRating: selectedExternal?.externalRating ?? prefilledExternalRating.rating,
       externalRatingsCount:
         selectedExternal?.externalRatingsCount ?? prefilledExternalRating.count,
+      externalRatingSource:
+        selectedExternal?.externalRatingSource ?? prefilledExternalRating.source,
     });
 
     if (!result.ok) {
@@ -947,6 +953,8 @@ export function AddBookPage() {
                     <ExternalRatingBadge
                       rating={selectedExternal.externalRating}
                       count={selectedExternal.externalRatingsCount}
+                      source={selectedExternal.externalRatingSource}
+                      showSource
                       prefix="Média externa"
                     />
                   )}

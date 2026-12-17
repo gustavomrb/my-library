@@ -1204,6 +1204,8 @@ export function BookDetailPage() {
                   <ExternalRatingBadge
                     rating={book.externalRating}
                     count={book.externalRatingsCount}
+                    source={book.externalRatingSource}
+                    showSource
                     prefix="Média externa"
                     ariaLabel="Média externa"
                     size="sm"

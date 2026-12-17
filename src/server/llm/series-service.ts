@@ -54,6 +54,7 @@ async function enrichKnownVolumeOpportunistically(
     coverUrl: null,
     externalRating: null,
     externalRatingsCount: null,
+    externalRatingSource: null,
   };
 
   try {
@@ -78,6 +79,7 @@ async function enrichKnownVolumeOpportunistically(
       coverUrl: match.coverUrl,
       externalRating: match.externalRating,
       externalRatingsCount: match.externalRatingsCount,
+      externalRatingSource: match.externalRatingSource,
     };
   } catch {
     // Validação oportunista: falha nas bases externas nunca bloqueia a detecção da Série.

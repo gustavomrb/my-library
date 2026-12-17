@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import type { AccountProfile } from './account.js';
+import {
+  optionalExternalRatingSourceSchema,
+  type MetadataProvider,
+} from './metadata-providers.js';
 import type { Note } from './notes.js';
 import type {
   DismissedRecommendation,
@@ -352,6 +356,7 @@ const optionalBookMetadataShape = {
   coverSource: z.enum(COVER_SOURCES).optional(),
   externalRating: optionalExternalRatingSchema,
   externalRatingsCount: optionalExternalRatingsCountSchema,
+  externalRatingSource: optionalExternalRatingSourceSchema,
   currentPage: optionalCurrentPageSchema,
   progressPercent: optionalProgressPercentSchema,
   startedAt: optionalIsoDateSchema,
@@ -416,6 +421,7 @@ export interface Book {
   coverSource: CoverSource;
   externalRating: number | null;
   externalRatingsCount: number | null;
+  externalRatingSource: MetadataProvider | null;
   ownershipStatus: OwnershipStatus;
   readingStatus: ReadingStatus;
   currentPage: number | null;

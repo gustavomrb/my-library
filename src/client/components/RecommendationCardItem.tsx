@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { formatExternalRating, formatMetadataProviderLabel } from '@shared/metadata';
 import type { RecommendationCard } from '@shared/recommendations';
 import { BookCover } from './BookCover';
 
@@ -18,10 +19,6 @@ interface RecommendationCardItemProps {
   onSaveWishlist: (card: RecommendationCard) => void;
   onOpenAlreadyRead: (card: RecommendationCard) => void;
   onDismiss: (card: RecommendationCard) => void;
-}
-
-function formatExternalRating(rating: number): string {
-  return rating.toFixed(1).replace('.', ',');
 }
 
 export function RecommendationCardItem({
@@ -53,19 +50,28 @@ export function RecommendationCardItem({
             <h3 className="font-display text-[15.5px] sm:text-[16px] font-bold leading-snug tracking-[-0.015em] text-[var(--ink)] break-words">
               {card.title}
             </h3>
-            {card.externalRating !== null && (
-              <span
-                title={
-                  card.externalRatingsCount
-                    ? `Média externa baseada em ${card.externalRatingsCount} avaliações`
-                    : 'Média externa'
-                }
-                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold bg-[var(--star-bg)] text-[var(--star)] shrink-0"
-              >
-                <Star className="w-3 h-3 fill-current" />
-                {formatExternalRating(card.externalRating)}
-              </span>
-            )}
+            {card.externalRating !== null && (() => {
+              const sourceLabel = formatMetadataProviderLabel(card.externalRatingSource);
+              const formatted = formatExternalRating(card.externalRating);
+              const baseTitle = card.externalRatingsCount
+                ? `Média externa baseada em ${card.externalRatingsCount.toLocaleString('pt-BR')} avaliações`
+                : 'Média externa';
+              const titleText = sourceLabel ? `${baseTitle} · ${sourceLabel}` : baseTitle;
+              return (
+                <span
+                  aria-label={
+                    sourceLabel
+                      ? `Média externa ${formatted} · ${sourceLabel}`
+                      : `Média externa ${formatted}`
+                  }
+                  title={titleText}
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold bg-[var(--star-bg)] text-[var(--star)] shrink-0"
+                >
+                  <Star className="w-3 h-3 fill-current" />
+                  {formatted}
+                </span>
+              );
+            })()}
           </div>
 
           <p className="text-[13px] font-medium text-[var(--muted)] leading-snug">

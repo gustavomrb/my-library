@@ -1,9 +1,21 @@
 import { z } from 'zod';
 import { BASE_GENRES, type BaseGenre, type Book } from './books.js';
+import {
+  METADATA_PROVIDERS,
+  METADATA_PROVIDER_LABELS,
+  formatMetadataProviderLabel,
+  optionalExternalRatingSourceSchema,
+  type MetadataProvider,
+} from './metadata-providers.js';
 import { normalizeSearchText } from './text.js';
 
-export const METADATA_PROVIDERS = ['google_books', 'brasilapi', 'open_library'] as const;
-export type MetadataProvider = (typeof METADATA_PROVIDERS)[number];
+export {
+  METADATA_PROVIDERS,
+  METADATA_PROVIDER_LABELS,
+  formatMetadataProviderLabel,
+  optionalExternalRatingSourceSchema,
+  type MetadataProvider,
+};
 
 export const SEARCH_LANG_FILTERS = ['pt', 'all'] as const;
 export type SearchLangFilter = (typeof SEARCH_LANG_FILTERS)[number];
@@ -33,6 +45,7 @@ export interface ExternalBookMetadata {
   coverUrl: string | null;
   externalRating: number | null;
   externalRatingsCount: number | null;
+  externalRatingSource: MetadataProvider | null;
 }
 
 export interface BookSearchResponse {

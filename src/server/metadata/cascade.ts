@@ -118,6 +118,7 @@ export function normalizeRawExternalBook(
   const normalizedRating = sanitizeRating(raw.externalRating);
   const normalizedRatingsCount =
     normalizedRating !== null ? sanitizeRatingsCount(raw.externalRatingsCount) : null;
+  const normalizedRatingSource = normalizedRating !== null ? raw.provider : null;
 
   return {
     provider: raw.provider,
@@ -135,6 +136,7 @@ export function normalizeRawExternalBook(
     coverUrl: sanitizeCoverUrl(raw.coverUrl),
     externalRating: normalizedRating,
     externalRatingsCount: normalizedRatingsCount,
+    externalRatingSource: normalizedRatingSource,
   };
 }
 
@@ -145,11 +147,14 @@ function mergeExternalBooks(
   const providersUsed = Array.from(new Set([...primary.providersUsed, ...secondary.providersUsed]));
   const genres = normalizeExternalGenres([...primary.genres, ...secondary.genres]);
 
-  const externalRating = primary.externalRating ?? secondary.externalRating;
-  const externalRatingsCount =
-    primary.externalRating !== null
-      ? primary.externalRatingsCount
-      : secondary.externalRatingsCount;
+  const usePrimaryRating = primary.externalRating !== null;
+  const externalRating = usePrimaryRating ? primary.externalRating : secondary.externalRating;
+  const externalRatingsCount = usePrimaryRating
+    ? primary.externalRatingsCount
+    : secondary.externalRatingsCount;
+  const externalRatingSource = usePrimaryRating
+    ? primary.externalRatingSource
+    : secondary.externalRatingSource;
 
   return {
     provider: primary.provider,
@@ -167,6 +172,7 @@ function mergeExternalBooks(
     coverUrl: primary.coverUrl ?? secondary.coverUrl,
     externalRating,
     externalRatingsCount,
+    externalRatingSource,
   };
 }
 

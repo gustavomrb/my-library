@@ -77,6 +77,9 @@ describe('API de sincronização offline-first (bootstrap, idempotência e last-
         id: bookId,
         title: 'O Nome do Vento',
         authors: ['Patrick Rothfuss'],
+        externalRating: 4.7,
+        externalRatingsCount: 5300,
+        externalRatingSource: 'hardcover',
         shelfIds: [shelfId],
         seriesName: 'A Crônica do Matador do Rei',
         seriesVolume: 1,
@@ -84,6 +87,9 @@ describe('API de sincronização offline-first (bootstrap, idempotência e last-
           {
             title: 'O Temor do Sábio',
             volumeNumber: 2,
+            externalRating: 4.6,
+            externalRatingsCount: 3100,
+            externalRatingSource: 'hardcover',
           },
         ],
       }),
@@ -124,6 +130,7 @@ describe('API de sincronização offline-first (bootstrap, idempotência e last-
     expect(typeof data.profile.id).toBe('string');
     expect(data.books).toHaveLength(1);
     expect(data.books[0]?.id).toBe(bookId);
+    expect(data.books[0]?.externalRatingSource).toBe('hardcover');
     expect(data.notes).toHaveLength(1);
     expect(data.notes[0]?.id).toBe(noteId);
     expect(data.shelves).toHaveLength(1);
@@ -134,6 +141,7 @@ describe('API de sincronização offline-first (bootstrap, idempotência e last-
     expect(data.series[0]?.name).toBe('A Crônica do Matador do Rei');
     expect(data.seriesKnownVolumes).toHaveLength(1);
     expect(data.seriesKnownVolumes[0]?.title).toBe('O Temor do Sábio');
+    expect(data.seriesKnownVolumes[0]?.externalRatingSource).toBe('hardcover');
     expect(data.recommendationsCache).toBeNull();
     expect(data.dismissedRecommendations).toHaveLength(1);
     expect(typeof data.syncedAt).toBe('string');

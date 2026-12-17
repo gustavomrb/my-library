@@ -199,7 +199,10 @@ describe('API de Séries, detecção via IA e volumes conhecidos', () => {
       coverUrl: 'https://covers.example.com/poco-da-ascensao.jpg',
       externalRating: 4.5,
       externalRatingsCount: 1240,
+      externalRatingSource: 'google_books',
     });
+    const vol3 = data.knownVolumes.find((v) => v.volumeNumber === 3);
+    expect(vol3?.externalRatingSource).toBeNull();
   });
 
   it('POST /api/series/detect retorna 502 calmo quando o LlmProvider está indisponível', async () => {

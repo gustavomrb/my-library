@@ -39,6 +39,7 @@ export function serializeSeriesKnownVolume(row: SeriesKnownVolumeRow): SeriesKno
     coverUrl: row.coverUrl,
     externalRating: row.externalRating !== null ? Number(row.externalRating) : null,
     externalRatingsCount: row.externalRatingsCount,
+    externalRatingSource: row.externalRating !== null ? row.externalRatingSource : null,
     dismissed: row.dismissed,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -187,11 +188,18 @@ export async function upsertKnownVolumesForSeries(
       // Preserva o estado dismissed para nunca ressuscitar um volume dispensado.
       const nextIsbn = incoming.isbn ?? match.isbn;
       const nextCoverUrl = incoming.coverUrl ?? match.coverUrl;
-      const nextRating =
-        incoming.externalRating !== null
-          ? incoming.externalRating.toFixed(2)
-          : match.externalRating;
-      const nextRatingsCount = incoming.externalRatingsCount ?? match.externalRatingsCount;
+      const hasIncomingRating = incoming.externalRating !== null;
+      const nextRating = hasIncomingRating
+        ? incoming.externalRating!.toFixed(2)
+        : match.externalRating;
+      const nextRatingsCount = hasIncomingRating
+        ? (incoming.externalRatingsCount ?? null)
+        : match.externalRatingsCount;
+      const nextRatingSource = hasIncomingRating
+        ? (incoming.externalRatingSource ?? null)
+        : match.externalRating !== null
+          ? match.externalRatingSource
+          : null;
       const nextVolume =
         incoming.volumeNumber !== null
           ? formatNumericVolume(incoming.volumeNumber)
@@ -203,6 +211,7 @@ export async function upsertKnownVolumesForSeries(
         nextCoverUrl !== match.coverUrl ||
         nextRating !== match.externalRating ||
         nextRatingsCount !== match.externalRatingsCount ||
+        nextRatingSource !== match.externalRatingSource ||
         nextVolume !== match.volumeNumber;
 
       if (changed) {
@@ -215,6 +224,7 @@ export async function upsertKnownVolumesForSeries(
             coverUrl: nextCoverUrl,
             externalRating: nextRating,
             externalRatingsCount: nextRatingsCount,
+            externalRatingSource: nextRatingSource,
             updatedAt: now,
           })
           .where(eq(seriesKnownVolumes.id, match.id));
@@ -235,7 +245,10 @@ export async function upsertKnownVolumesForSeries(
         coverUrl: incoming.coverUrl ?? null,
         externalRating:
           incoming.externalRating !== null ? incoming.externalRating.toFixed(2) : null,
-        externalRatingsCount: incoming.externalRatingsCount ?? null,
+        externalRatingsCount:
+          incoming.externalRating !== null ? (incoming.externalRatingsCount ?? null) : null,
+        externalRatingSource:
+          incoming.externalRating !== null ? (incoming.externalRatingSource ?? null) : null,
         dismissed: false,
         createdAt: now,
         updatedAt: now,
