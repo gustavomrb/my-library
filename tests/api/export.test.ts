@@ -141,13 +141,28 @@ describe('API de exportação da Biblioteca (GET /api/export)', () => {
             ratingHalfStars: 10,
             impressionText: 'Prosa envolvente do começo ao fim.',
             isFavorite: true,
+            externalRating: 4.7,
+            externalRatingsCount: 5300,
+            externalRatingSource: 'hardcover',
             shelfIds: [shelfAId, shelfBId],
             seriesName: 'A Crônica do Matador do Rei',
             seriesVolume: 1,
             seriesKnownVolumes: [
               { title: 'As Portas de Pedra', volumeNumber: 3 },
-              { title: 'A Música do Silêncio', volumeNumber: 2.5 },
-              { title: 'O Temor do Sábio', volumeNumber: 2 },
+              {
+                title: 'A Música do Silêncio',
+                volumeNumber: 2.5,
+                externalRating: 4.1,
+                externalRatingsCount: 920,
+                externalRatingSource: 'open_library',
+              },
+              {
+                title: 'O Temor do Sábio',
+                volumeNumber: 2,
+                externalRating: 4.6,
+                externalRatingsCount: 4100,
+                externalRatingSource: 'hardcover',
+              },
             ],
           }),
         })
@@ -252,6 +267,9 @@ describe('API de exportação da Biblioteca (GET /api/export)', () => {
       ratingHalfStars: 10,
       impressionText: 'Prosa envolvente do começo ao fim.',
       isFavorite: true,
+      externalRating: 4.7,
+      externalRatingsCount: 5300,
+      externalRatingSource: 'hardcover',
       seriesVolume: 1,
     });
     expect(exportedBook2).toMatchObject({
@@ -260,6 +278,8 @@ describe('API de exportação da Biblioteca (GET /api/export)', () => {
       readingStatus: 'abandonado',
       abandonmentReason: 'momento_errado',
       abandonmentNote: 'Quero retomar nas férias.',
+      externalRating: null,
+      externalRatingSource: null,
     });
 
     expect(payload.notes).toHaveLength(2);
@@ -300,6 +320,11 @@ describe('API de exportação da Biblioteca (GET /api/export)', () => {
       'O Temor do Sábio',
       'A Música do Silêncio',
       'As Portas de Pedra',
+    ]);
+    expect(payload.seriesKnownVolumes.map((v) => v.externalRatingSource)).toEqual([
+      'hardcover',
+      'open_library',
+      null,
     ]);
 
     expect(payload.dismissedRecommendations).toHaveLength(1);

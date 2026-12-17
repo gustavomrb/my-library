@@ -1,7 +1,7 @@
 import { Heart, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatHalfStars, type Book } from '@shared/books';
-import { formatExternalRating } from '@shared/metadata';
+import { formatExternalRating, formatMetadataProviderLabel } from '@shared/metadata';
 import { shouldShowExternalRating } from '../lib/book-ui';
 import { BookCover } from './BookCover';
 
@@ -63,17 +63,29 @@ export function BookGrid({ books, ariaLabel, returnTo, onBookOpen }: BookGridPro
                   </span>
                 )}
 
-                {showExternalRating && book.externalRating !== null && (
-                  <span
-                    data-badge="external-rating"
-                    aria-label={`Média externa ${formatExternalRating(book.externalRating)}`}
-                    title="Média externa nas bases"
-                    className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-white/82 backdrop-blur-md text-[var(--muted)] border border-black/10 text-[10px] font-semibold leading-none shadow-sm"
-                  >
-                    <Star className="w-2.5 h-2.5 shrink-0" strokeWidth={2} />
-                    <span>{formatExternalRating(book.externalRating)}</span>
-                  </span>
-                )}
+                {showExternalRating && book.externalRating !== null && (() => {
+                  const sourceLabel = formatMetadataProviderLabel(book.externalRatingSource);
+                  const formatted = formatExternalRating(book.externalRating);
+                  return (
+                    <span
+                      data-badge="external-rating"
+                      aria-label={
+                        sourceLabel
+                          ? `Média externa ${formatted} · ${sourceLabel}`
+                          : `Média externa ${formatted}`
+                      }
+                      title={
+                        sourceLabel
+                          ? `Média externa · ${sourceLabel}`
+                          : 'Média externa nas bases'
+                      }
+                      className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-white/82 backdrop-blur-md text-[var(--muted)] border border-black/10 text-[10px] font-semibold leading-none shadow-sm"
+                    >
+                      <Star className="w-2.5 h-2.5 shrink-0" strokeWidth={2} />
+                      <span>{formatted}</span>
+                    </span>
+                  );
+                })()}
 
                 {showProgressBar && (
                   <div

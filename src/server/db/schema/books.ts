@@ -19,6 +19,7 @@ import type {
   OwnershipStatus,
   ReadingStatus,
 } from '../../../shared/books.js';
+import type { MetadataProvider } from '../../../shared/metadata-providers.js';
 import { series } from './series.js';
 
 export const books = pgTable(
@@ -48,6 +49,7 @@ export const books = pgTable(
     coverSource: text('cover_source').$type<CoverSource>().notNull().default('typographic'),
     externalRating: numeric('external_rating', { precision: 3, scale: 2 }),
     externalRatingsCount: integer('external_ratings_count'),
+    externalRatingSource: text('external_rating_source').$type<MetadataProvider>(),
     ownershipStatus: text('ownership_status')
       .$type<OwnershipStatus>()
       .notNull()

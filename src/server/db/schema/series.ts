@@ -10,6 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import type { MetadataProvider } from '../../../shared/metadata-providers.js';
 
 export const series = pgTable(
   'series',
@@ -40,6 +41,7 @@ export const seriesKnownVolumes = pgTable(
     coverUrl: text('cover_url'),
     externalRating: numeric('external_rating', { precision: 3, scale: 2 }),
     externalRatingsCount: integer('external_ratings_count'),
+    externalRatingSource: text('external_rating_source').$type<MetadataProvider>(),
     dismissed: boolean('dismissed').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

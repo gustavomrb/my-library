@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { deduplicateStrings, type Book, type UpdateBookInput } from '@shared/books';
 import {
   formatExternalRating,
+  formatMetadataProviderLabel,
   normalizeIsbn,
   type ExternalBookMetadata,
   type SearchLangFilter,
@@ -108,16 +109,22 @@ function buildEnrichmentOptions(
   if (candidate.externalRating !== null) {
     const externalRating = candidate.externalRating;
     const externalRatingsCount = candidate.externalRatingsCount;
+    const externalRatingSource = candidate.externalRatingSource;
+    const sourceLabel = formatMetadataProviderLabel(externalRatingSource);
+    const detailsParts = [
+      formatExternalRating(externalRating),
+      externalRatingsCount ? `${externalRatingsCount.toLocaleString('pt-BR')} avaliações` : null,
+      sourceLabel,
+    ].filter(Boolean);
     options.push({
       key: 'externalRating',
-      label: `Média externa (${formatExternalRating(externalRating)}${
-        externalRatingsCount ? ` · ${externalRatingsCount.toLocaleString('pt-BR')} avaliações` : ''
-      })`,
+      label: `Média externa (${detailsParts.join(' · ')})`,
       description: 'Referência pública externa, separada da sua Avaliação pessoal.',
       defaultChecked: true,
       applyToPatch: (patch) => {
         patch.externalRating = externalRating;
         patch.externalRatingsCount = externalRatingsCount;
+        patch.externalRatingSource = externalRatingSource;
       },
     });
   }
@@ -445,6 +452,8 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
                   <ExternalRatingBadge
                     rating={selected.externalRating}
                     count={selected.externalRatingsCount}
+                    source={selected.externalRatingSource}
+                    showSource
                     prefix="Média externa"
                   />
                 )}

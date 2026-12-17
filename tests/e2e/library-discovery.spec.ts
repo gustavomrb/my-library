@@ -29,6 +29,7 @@ interface SeedBookPayload {
   isFavorite?: boolean;
   externalRating?: number;
   externalRatingsCount?: number;
+  externalRatingSource?: 'hardcover' | 'google_books' | 'brasilapi' | 'open_library';
   shelfIds?: string[];
 }
 
@@ -150,6 +151,8 @@ test('Busca sem acento/ISBN, 7 filtros combinados OU/E, 5 ordenações, selos be
     formats: ['ebook'],
     genres: ['Ficção literária'],
     externalRating: 4.6, // DEVE aparecer como média externa discreta (sem avaliação e fora de Lendo)
+    externalRatingsCount: 1234,
+    externalRatingSource: 'hardcover',
     shelfIds: [shelfBrasileiros.id],
   });
 
@@ -202,7 +205,10 @@ test('Busca sem acento/ISBN, 7 filtros combinados OU/E, 5 ordenações, selos be
   await expect(dunaItem.locator('[data-badge="external-rating"]')).toHaveCount(0);
 
   const horaItem = libraryList.locator('li', { hasText: 'A Hora da Estrela' });
-  await expect(horaItem.locator('[data-badge="external-rating"]')).toContainText('4,6');
+  const horaGridBadge = horaItem.locator('[data-badge="external-rating"]');
+  await expect(horaGridBadge).toHaveText('4,6');
+  await expect(horaGridBadge).toHaveAttribute('title', /Hardcover/);
+  await expect(horaGridBadge).toHaveAttribute('aria-label', /Média externa 4,6 · Hardcover/);
   await expect(horaItem.locator('[data-badge="user-rating"]')).toHaveCount(0);
   await expect(horaItem.locator('[data-badge="reading-progress"]')).toHaveCount(0);
 
@@ -220,6 +226,10 @@ test('Busca sem acento/ISBN, 7 filtros combinados OU/E, 5 ordenações, selos be
   await expect(coracaoRow.locator('[data-format-icon="ebook"]')).toBeVisible();
 
   const horaRow = libraryList.locator('li', { hasText: 'A Hora da Estrela' });
+  const horaListBadge = horaRow.locator('[data-badge="external-rating"]');
+  await expect(horaListBadge).toHaveText('4,6');
+  await expect(horaListBadge).toHaveAttribute('title', /Hardcover/);
+  await expect(horaListBadge).toHaveAttribute('aria-label', /Média externa 4,6 · Hardcover/);
   await expect(horaRow.locator('[data-ownership-icon="lista_de_desejos"]')).toBeVisible();
   await expect(horaRow.locator('[data-format-icon="ebook"]')).toBeVisible();
 

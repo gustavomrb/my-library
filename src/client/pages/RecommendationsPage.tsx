@@ -91,6 +91,7 @@ export function RecommendationsPage() {
         | 'coverSource'
         | 'externalRating'
         | 'externalRatingsCount'
+        | 'externalRatingSource'
       >;
       itemStatus: 'saved_wishlist' | 'saved_read';
       successText: string;
@@ -114,6 +115,7 @@ export function RecommendationsPage() {
       coverSource: card.coverUrl ? 'external' : 'typographic',
       externalRating: card.externalRating,
       externalRatingsCount: card.externalRatingsCount,
+      externalRatingSource: card.externalRatingSource,
       ...options.bookOverrides,
     });
 

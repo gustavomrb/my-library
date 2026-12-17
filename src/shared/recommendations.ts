@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Book } from './books.js';
+import type { MetadataProvider } from './metadata-providers.js';
 import { normalizeSearchText } from './text.js';
 
 export const MIN_BOOKS_WITH_SIGNAL = 3;
@@ -26,6 +27,7 @@ export interface RecommendationCard {
   coverUrl: string | null;
   externalRating: number | null;
   externalRatingsCount: number | null;
+  externalRatingSource: MetadataProvider | null;
   reason: string;
   status: RecommendationItemStatus;
   savedBookId: string | null;

@@ -7,7 +7,7 @@ import {
   formatHalfStars,
   type Book,
 } from '@shared/books';
-import { formatExternalRating } from '@shared/metadata';
+import { formatExternalRating, formatMetadataProviderLabel } from '@shared/metadata';
 import {
   FORMAT_ICONS,
   OWNERSHIP_ICONS,
@@ -102,17 +102,29 @@ export function BookCompactList({
                     </span>
                   )}
 
-                  {showExternalRating && book.externalRating !== null && (
-                    <span
-                      data-badge="external-rating"
-                      aria-label={`Média externa ${formatExternalRating(book.externalRating)}`}
-                      title="Média externa nas bases"
-                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--bg)] text-[var(--muted)] border border-[var(--border)] text-[10.5px] font-semibold"
-                    >
-                      <Star className="w-2.5 h-2.5" strokeWidth={2} />
-                      <span>{formatExternalRating(book.externalRating)}</span>
-                    </span>
-                  )}
+                  {showExternalRating && book.externalRating !== null && (() => {
+                    const sourceLabel = formatMetadataProviderLabel(book.externalRatingSource);
+                    const formatted = formatExternalRating(book.externalRating);
+                    return (
+                      <span
+                        data-badge="external-rating"
+                        aria-label={
+                          sourceLabel
+                            ? `Média externa ${formatted} · ${sourceLabel}`
+                            : `Média externa ${formatted}`
+                        }
+                        title={
+                          sourceLabel
+                            ? `Média externa · ${sourceLabel}`
+                            : 'Média externa nas bases'
+                        }
+                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--bg)] text-[var(--muted)] border border-[var(--border)] text-[10.5px] font-semibold"
+                      >
+                        <Star className="w-2.5 h-2.5" strokeWidth={2} />
+                        <span>{formatted}</span>
+                      </span>
+                    );
+                  })()}
 
                   {book.formats.length > 0 && (
                     <span

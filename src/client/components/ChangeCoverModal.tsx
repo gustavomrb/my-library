@@ -2,7 +2,7 @@ import { Camera, Check, Image as ImageIcon, Loader2, Search, Type, X } from 'luc
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { CoverSource } from '@shared/books';
 import type { ExternalCoverOption } from '@shared/covers';
-import type { MetadataProvider } from '@shared/metadata';
+import { METADATA_PROVIDER_LABELS, type MetadataProvider } from '@shared/metadata';
 import { useSync } from '../context/SyncContext';
 import { compressCoverImage, type CompressedCoverResult } from '../lib/cover-compression';
 import { searchExternalCovers } from '../lib/covers-api';
@@ -10,11 +10,7 @@ import { BookCover } from './BookCover';
 import { ModalFrame } from './ShelfModals';
 import { StatusBanner } from './StatusBanner';
 
-const PROVIDER_LABELS: Record<MetadataProvider, string> = {
-  google_books: 'Google Books',
-  open_library: 'Open Library',
-  brasilapi: 'BrasilAPI',
-};
+const PROVIDER_LABELS: Record<MetadataProvider, string> = METADATA_PROVIDER_LABELS;
 
 export interface ChangeCoverModalProps {
   bookTitle: string;

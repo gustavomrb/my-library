@@ -2,7 +2,9 @@ import { Star } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
   formatExternalRating,
+  formatMetadataProviderLabel,
   type ExternalBookMetadata,
+  type MetadataProvider,
   type SearchLangFilter,
 } from '@shared/metadata';
 import { BookCover } from './BookCover';
@@ -10,6 +12,8 @@ import { BookCover } from './BookCover';
 interface ExternalRatingBadgeProps {
   rating: number;
   count?: number | null;
+  source?: MetadataProvider | null;
+  showSource?: boolean;
   prefix?: string;
   ariaLabel?: string;
   size?: 'xs' | 'sm';
@@ -19,6 +23,8 @@ interface ExternalRatingBadgeProps {
 export function ExternalRatingBadge({
   rating,
   count = null,
+  source = null,
+  showSource = false,
   prefix,
   ariaLabel,
   size = 'xs',
@@ -27,11 +33,22 @@ export function ExternalRatingBadge({
   const iconClass = size === 'sm' ? 'w-3.5 h-3.5' : 'w-3 h-3';
   const textClass =
     size === 'sm' ? 'px-2.5 py-1 text-[12.5px] gap-1.5' : 'px-2 py-0.5 text-[11.5px] gap-1';
+  const sourceLabel = formatMetadataProviderLabel(source);
+  const titleText = sourceLabel
+    ? `Média externa · ${sourceLabel}`
+    : 'Média externa nas bases';
+  const resolvedAriaLabel = ariaLabel
+    ? sourceLabel
+      ? `${ariaLabel} · ${sourceLabel}`
+      : ariaLabel
+    : sourceLabel
+      ? `Média externa ${formatExternalRating(rating)} · ${sourceLabel}`
+      : undefined;
 
   return (
     <span
-      aria-label={ariaLabel}
-      title="Média externa nas bases"
+      aria-label={resolvedAriaLabel}
+      title={titleText}
       className={[
         'inline-flex items-center rounded-full font-semibold bg-[var(--star-bg)] text-[var(--star)] shrink-0',
         textClass,
@@ -45,6 +62,9 @@ export function ExternalRatingBadge({
       </span>
       {count !== null && count > 0 && (
         <span className="font-normal opacity-80">({count.toLocaleString('pt-BR')})</span>
+      )}
+      {showSource && sourceLabel && (
+        <span className="font-medium opacity-85">· {sourceLabel}</span>
       )}
     </span>
   );
@@ -139,6 +159,8 @@ export function ExternalBookResultCard({
             <ExternalRatingBadge
               rating={candidate.externalRating}
               count={candidate.externalRatingsCount}
+              source={candidate.externalRatingSource}
+              showSource
             />
           )}
         </div>

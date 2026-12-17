@@ -177,15 +177,22 @@ export function createSeriesRoutes(db: AppDatabase, options: CreateSeriesRoutesO
           const duplicate = findMatchingKnownVolume(targetKnown, sourceVol);
 
           if (duplicate) {
+            const keepDuplicateRating = duplicate.externalRating !== null;
             await tx
               .update(seriesKnownVolumes)
               .set({
                 dismissed: duplicate.dismissed || sourceVol.dismissed,
                 isbn: duplicate.isbn ?? sourceVol.isbn,
                 coverUrl: duplicate.coverUrl ?? sourceVol.coverUrl,
-                externalRating: duplicate.externalRating ?? sourceVol.externalRating,
-                externalRatingsCount:
-                  duplicate.externalRatingsCount ?? sourceVol.externalRatingsCount,
+                externalRating: keepDuplicateRating
+                  ? duplicate.externalRating
+                  : sourceVol.externalRating,
+                externalRatingsCount: keepDuplicateRating
+                  ? duplicate.externalRatingsCount
+                  : sourceVol.externalRatingsCount,
+                externalRatingSource: keepDuplicateRating
+                  ? duplicate.externalRatingSource
+                  : sourceVol.externalRatingSource,
                 updatedAt: incomingUpdatedAt,
               })
               .where(eq(seriesKnownVolumes.id, duplicate.id));

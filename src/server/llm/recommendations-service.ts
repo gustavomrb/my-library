@@ -379,6 +379,7 @@ async function validateAndEnrichCandidate(
       coverUrl: match.coverUrl,
       externalRating: match.externalRating,
       externalRatingsCount: match.externalRatingsCount,
+      externalRatingSource: match.externalRatingSource,
       reason,
       status: 'active',
       savedBookId: null,

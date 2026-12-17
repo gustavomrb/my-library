@@ -554,6 +554,7 @@ describe('API do Motor de Recomendações com privacidade estrita e pós-valida�
       synopsis: 'A jornada da feiticeira Circe em sua ilha.',
       externalRating: 4.6,
       externalRatingsCount: 1520,
+      externalRatingSource: 'google_books',
       status: 'active',
     });
     expect(gen1.cache.payload.becauseYouRead).toHaveLength(2);

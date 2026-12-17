@@ -479,6 +479,7 @@ describe('API de busca externa de metadados e enriquecimento', () => {
       coverUrl: 'https://covers.openlibrary.org/b/id/777-L.jpg', // capa preenchida pela Open Library
       externalRating: 4.4,
       externalRatingsCount: 820,
+      externalRatingSource: 'open_library',
     });
 
     // 2. ISBN brasileiro 97865: Google Books parcial -> BrasilAPI completa sinopse/páginas/editora/gênero
@@ -498,6 +499,7 @@ describe('API de busca externa de metadados e enriquecimento', () => {
       coverUrl: 'https://books.googleusercontent.com/torto-arado.jpg',
       externalRating: 4.8,
       externalRatingsCount: 1950,
+      externalRatingSource: 'google_books',
     });
 
     // 3. ISBN estrangeiro (97814...): NÃO aciona BrasilAPI, cai direto para Open Library
@@ -645,6 +647,89 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     );
   });
 
+  it('persiste, valida e mantém invariante de externalRatingSource (incluindo hardcover) em POST e PATCH /api/books', async () => {
+    const client = createFakeClient();
+    const { app, cookie } = await setupAuthenticated(client);
+
+    // 1. Rejeita fonte inválida
+    const invalidSourceRes = await app.request('/api/books', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        title: 'Livro Inválido',
+        authors: ['Autor'],
+        externalRating: 4.5,
+        externalRatingSource: 'goodreads',
+      }),
+    });
+    expect(invalidSourceRes.status).toBe(400);
+
+    // 2. Aceita hardcover quando externalRating está presente
+    const hardcoverRes = await app.request('/api/books', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        title: 'Mistborn: O Império Final',
+        authors: ['Brandon Sanderson'],
+        externalRating: 4.65,
+        externalRatingsCount: 12800,
+        externalRatingSource: 'hardcover',
+      }),
+    });
+    expect(hardcoverRes.status).toBe(201);
+    const { book: hcBook } = (await hardcoverRes.json()) as { book: Book };
+    expect(hcBook.externalRating).toBe(4.65);
+    expect(hcBook.externalRatingsCount).toBe(12800);
+    expect(hcBook.externalRatingSource).toBe('hardcover');
+
+    // 3. Invariante: quando externalRating é null, externalRatingSource e externalRatingsCount são forçados para null
+    const orphanSourceRes = await app.request('/api/books', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        title: 'Sem Média',
+        authors: ['Autora'],
+        externalRating: null,
+        externalRatingsCount: 99,
+        externalRatingSource: 'hardcover',
+      }),
+    });
+    expect(orphanSourceRes.status).toBe(201);
+    const { book: orphanBook } = (await orphanSourceRes.json()) as { book: Book };
+    expect(orphanBook.externalRating).toBeNull();
+    expect(orphanBook.externalRatingsCount).toBeNull();
+    expect(orphanBook.externalRatingSource).toBeNull();
+
+    // 4. PATCH atualiza fonte junto com média e limpa fonte/contagem ao zerar externalRating
+    const patchUpdateRes = await app.request(`/api/books/${hcBook.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        externalRating: 4.2,
+        externalRatingsCount: 510,
+        externalRatingSource: 'open_library',
+      }),
+    });
+    expect(patchUpdateRes.status).toBe(200);
+    const { book: updatedHc } = (await patchUpdateRes.json()) as { book: Book };
+    expect(updatedHc.externalRating).toBe(4.2);
+    expect(updatedHc.externalRatingsCount).toBe(510);
+    expect(updatedHc.externalRatingSource).toBe('open_library');
+
+    const patchClearRes = await app.request(`/api/books/${hcBook.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        externalRating: null,
+      }),
+    });
+    expect(patchClearRes.status).toBe(200);
+    const { book: clearedHc } = (await patchClearRes.json()) as { book: Book };
+    expect(clearedHc.externalRating).toBeNull();
+    expect(clearedHc.externalRatingsCount).toBeNull();
+    expect(clearedHc.externalRatingSource).toBeNull();
+  });
+
   it('cliente HTTP real monta URLs corretas para Google Books (langRestrict/key), BrasilAPI (?providers=cbl) e Open Library', async () => {
     const requestedUrls: string[] = [];
     const fakeFetch: typeof fetch = vi.fn(async (input) => {
@@ -787,6 +872,7 @@ describe('API de busca externa de metadados e enriquecimento', () => {
         coverSource: 'typographic',
         externalRating: null,
         externalRatingsCount: null,
+        externalRatingSource: null,
         ownershipStatus: 'no_acervo',
         readingStatus: 'nao_iniciado',
         currentPage: null,

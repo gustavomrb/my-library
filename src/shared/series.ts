@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { METADATA_PROVIDERS, type MetadataProvider } from './metadata-providers.js';
 import { normalizeSearchText } from './text.js';
 
 export const normalizeSeriesName = normalizeSearchText;
@@ -47,6 +48,10 @@ export const detectedKnownVolumeSchema = z.object({
     .default(null),
   externalRatingsCount: z
     .union([z.number().int().min(0).max(100_000_000), z.null()])
+    .optional()
+    .default(null),
+  externalRatingSource: z
+    .union([z.enum(METADATA_PROVIDERS), z.null()])
     .optional()
     .default(null),
 });
@@ -100,6 +105,7 @@ export interface SeriesKnownVolume {
   coverUrl: string | null;
   externalRating: number | null;
   externalRatingsCount: number | null;
+  externalRatingSource: MetadataProvider | null;
   dismissed: boolean;
   createdAt: string;
   updatedAt: string;

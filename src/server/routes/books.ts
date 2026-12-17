@@ -70,6 +70,7 @@ export function serializeBook(row: BookRow): Book {
     coverSource: row.coverSource,
     externalRating: row.externalRating !== null ? Number(row.externalRating) : null,
     externalRatingsCount: row.externalRatingsCount,
+    externalRatingSource: row.externalRating !== null ? row.externalRatingSource : null,
     ownershipStatus: row.ownershipStatus,
     readingStatus: row.readingStatus,
     currentPage: row.currentPage,
@@ -397,7 +398,14 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
             data.externalRating !== undefined && data.externalRating !== null
               ? data.externalRating.toFixed(2)
               : null,
-          externalRatingsCount: data.externalRatingsCount ?? null,
+          externalRatingsCount:
+            data.externalRating !== undefined && data.externalRating !== null
+              ? (data.externalRatingsCount ?? null)
+              : null,
+          externalRatingSource:
+            data.externalRating !== undefined && data.externalRating !== null
+              ? (data.externalRatingSource ?? null)
+              : null,
           currentPage: initialCurrentPage,
           progressPercent: initialProgressPercent,
           startedAt: initialStartedAt,
@@ -516,12 +524,27 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
       }
     }
     if (data.coverSource !== undefined) updates.coverSource = data.coverSource;
+    const effectiveExternalRating =
+      data.externalRating !== undefined
+        ? data.externalRating
+        : existing.externalRating !== null
+          ? Number(existing.externalRating)
+          : null;
     if (data.externalRating !== undefined) {
       updates.externalRating =
         data.externalRating !== null ? data.externalRating.toFixed(2) : null;
+      if (data.externalRating === null) {
+        updates.externalRatingsCount = null;
+        updates.externalRatingSource = null;
+      }
     }
     if (data.externalRatingsCount !== undefined) {
-      updates.externalRatingsCount = data.externalRatingsCount;
+      updates.externalRatingsCount =
+        effectiveExternalRating !== null ? data.externalRatingsCount : null;
+    }
+    if (data.externalRatingSource !== undefined) {
+      updates.externalRatingSource =
+        effectiveExternalRating !== null ? data.externalRatingSource : null;
     }
     if (data.startedAt !== undefined) updates.startedAt = data.startedAt;
     if (data.finishedAt !== undefined) updates.finishedAt = data.finishedAt;
