@@ -2519,4 +2519,153 @@ describe('API de busca externa de metadados e enriquecimento', () => {
       'https://assets.hardcover.app/hp-pt-presenca.jpg',
     ]);
   });
+
+  it('filtra duplicados, compilações e entradas não destacadas em book_series da Hardcover preservando volumes principais e extras', async () => {
+    const queries: string[] = [];
+    const fetchMock = vi.fn(async (_input: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { query?: string };
+      if (body.query) queries.push(body.query);
+
+      if (body.query?.includes('HardcoverSearchBooks')) {
+        return new Response(JSON.stringify({ data: { search: { ids: ['328491'] } } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+
+      return new Response(
+        JSON.stringify({
+          data: {
+            books: [
+              {
+                id: 328491,
+                title: "Harry Potter and the Philosopher's Stone",
+                cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                book_series: [
+                  {
+                    position: 1,
+                    featured: false,
+                    compilation: false,
+                    series: { id: 999, name: 'Wizarding World', book_series: [] },
+                  },
+                  {
+                    position: 1,
+                    featured: true,
+                    compilation: false,
+                    series: {
+                      id: 1185,
+                      name: 'Harry Potter',
+                      book_series: [
+                        {
+                          position: 1,
+                          featured: true,
+                          compilation: true,
+                          book: {
+                            id: 1653906,
+                            title: 'Harry Potter Collection #1-6',
+                            compilation: true,
+                            canonical_id: null,
+                            book_status_id: 1,
+                            cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                          },
+                        },
+                        {
+                          position: 1,
+                          featured: true,
+                          compilation: false,
+                          book: {
+                            id: 328491,
+                            title: 'Harry Potter e a Pedra Filosofal',
+                            compilation: false,
+                            canonical_id: null,
+                            book_status_id: 1,
+                            cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                          },
+                        },
+                        {
+                          position: 2,
+                          featured: true,
+                          compilation: false,
+                          book: {
+                            id: 1977408,
+                            title: 'Harry Potter et la chambre des secrets (Duplicate)',
+                            compilation: false,
+                            canonical_id: 429306,
+                            state: 'duplicate',
+                            book_status_id: 2,
+                            cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                          },
+                        },
+                        {
+                          position: 3,
+                          featured: false,
+                          compilation: false,
+                          book: {
+                            id: 2763902,
+                            title: 'Edição não destacada',
+                            compilation: false,
+                            canonical_id: null,
+                            book_status_id: 1,
+                            cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                          },
+                        },
+                        {
+                          position: 0.5,
+                          featured: true,
+                          compilation: false,
+                          book: {
+                            id: 454247,
+                            title: 'Harry Potter: The Prequel',
+                            compilation: false,
+                            canonical_id: null,
+                            book_status_id: 1,
+                            cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                          },
+                        },
+                        {
+                          position: null,
+                          featured: true,
+                          compilation: false,
+                          book: {
+                            id: 279285,
+                            title: 'Harry Potter and the Cursed Child',
+                            compilation: false,
+                            canonical_id: null,
+                            book_status_id: 1,
+                            cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                          },
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    const httpClient = createHttpBookMetadataClient({
+      hardcoverApiToken: 'hc-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const detected = await httpClient.detectHardcoverSeries({
+      title: 'Harry Potter e a Pedra Filosofal',
+      authors: ['J. K. Rowling'],
+      language: 'Português',
+    });
+
+    expect(queries.some((q) => q.includes('canonical_id: { _is_null: true }'))).toBe(true);
+    expect(queries.some((q) => q.includes('book_status_id: { _eq: 1 }'))).toBe(true);
+    expect(queries.some((q) => q.includes('compilation: { _eq: false }'))).toBe(true);
+    expect(detected?.seriesName).toBe('Harry Potter');
+    expect(detected?.knownVolumes.map((v) => ({ title: v.title, vol: v.volumeNumber }))).toEqual([
+      { title: 'Harry Potter e a Pedra Filosofal', vol: 1 },
+      { title: 'Harry Potter: The Prequel', vol: 0.5 },
+      { title: 'Harry Potter and the Cursed Child', vol: null },
+    ]);
+  });
 });

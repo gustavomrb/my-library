@@ -72,13 +72,14 @@ test('detecção em segundo plano em /adicionar, busca por Série, ordenação d
   await page.getByRole('link', { name: /Crônicas de Duna/ }).click();
   await expect(page).toHaveURL(/\/biblioteca\/series\/[0-9a-f-]+$/);
 
-  // 3. Verifica ordenação numérica (0,5 -> 1 -> 1,5 -> 2 -> Sem nº ao final)
-  const volumeHeadings = page.locator('section[aria-label="Volumes da Série"] ol li h3');
-  await expect(volumeHeadings).toHaveText([
+  // 3. Verifica separação em seções: Série principal (inteiros >= 1) e Extras e derivados (decimais e Sem nº)
+  const mainHeadings = page.locator('ol[aria-label="Série principal"] li h3');
+  await expect(mainHeadings).toHaveText(['Duna', 'Messias de Duna']);
+
+  const extraHeadings = page.locator('ol[aria-label="Extras e derivados"] li h3');
+  await expect(extraHeadings).toHaveText([
     'Prelúdio de Arrakis',
-    'Duna',
     'Contos do Deserto',
-    'Messias de Duna',
     'Apêndice de Arrakis',
   ]);
 

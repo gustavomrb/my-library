@@ -47,6 +47,10 @@ type SeriesSequenceItem =
   | { kind: 'book'; volumeNumber: number | null; title: string; book: Book }
   | { kind: 'missing'; volumeNumber: number | null; title: string; volume: SeriesKnownVolume };
 
+function isMainSeriesVolume(volumeNumber: number | null): boolean {
+  return volumeNumber !== null && Number.isInteger(volumeNumber) && volumeNumber >= 1;
+}
+
 export function SeriesDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { snapshot } = useSync();
@@ -164,6 +168,19 @@ export function SeriesDetailPage() {
     items.sort(compareSeriesVolumes);
     return items;
   }, [books, missingVolumes]);
+
+  const { mainItems, extraItems } = useMemo(() => {
+    const main: SeriesSequenceItem[] = [];
+    const extras: SeriesSequenceItem[] = [];
+    for (const item of sequenceItems) {
+      if (isMainSeriesVolume(item.volumeNumber)) {
+        main.push(item);
+      } else {
+        extras.push(item);
+      }
+    }
+    return { mainItems: main, extraItems: extras };
+  }, [sequenceItems]);
 
   const summary = useMemo(() => {
     const ownedCount = books.filter((book) => book.ownershipStatus === 'no_acervo').length;
@@ -313,6 +330,158 @@ export function SeriesDetailPage() {
       tone: 'success',
       message: `"${volume.title}" dispensado desta Série.`,
     });
+  }
+
+  function renderSequenceItem(entry: SeriesSequenceItem) {
+    const volumeBadge =
+      entry.volumeNumber !== null ? `Vol. ${formatSeriesVolume(entry.volumeNumber)}` : 'Sem nº';
+
+    if (entry.kind === 'book') {
+      const { book } = entry;
+      return (
+        <li key={`book-${book.id}`}>
+          <Link
+            to={`/livros/${book.id}`}
+            state={{ returnTo: currentReturnTo }}
+            onClick={handleBookOpen}
+            className="group soft-card rounded-[20px] p-3.5 sm:p-4 flex items-center gap-3.5 sm:gap-4 hover:border-[var(--accent)]/40 transition-colors"
+          >
+            <div className="w-14 sm:w-16 shrink-0">
+              <BookCover
+                title={book.title}
+                authors={book.authors}
+                coverUrl={book.coverUrl}
+                coverSource={book.coverSource}
+                compact
+              />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-bold bg-[var(--soft)] text-[var(--accent-dark)]">
+                  {volumeBadge}
+                </span>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${OWNERSHIP_PILL_STYLE[book.ownershipStatus]}`}
+                >
+                  {OWNERSHIP_STATUS_LABELS[book.ownershipStatus]}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]">
+                  {book.readingStatus === 'lido' && (
+                    <CheckCircle2 className="w-3 h-3 text-[var(--accent)]" />
+                  )}
+                  <span>{READING_STATUS_LABELS[book.readingStatus]}</span>
+                  {book.readingStatus === 'lendo' && book.progressPercent > 0 && (
+                    <span>· {book.progressPercent}%</span>
+                  )}
+                </span>
+              </div>
+
+              <div>
+                <h3 className="font-display text-[15.5px] font-bold text-[var(--ink)] group-hover:text-[var(--accent-dark)] transition-colors truncate">
+                  {book.title}
+                </h3>
+                <p className="text-[13px] text-[var(--muted)] truncate">
+                  {book.authors.join(', ')}
+                </p>
+              </div>
+
+              {book.ratingHalfStars !== null && (
+                <div className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--accent-dark)]">
+                  <Star className="w-3.5 h-3.5 fill-current" />
+                  <span>{formatHalfStars(book.ratingHalfStars)}</span>
+                </div>
+              )}
+            </div>
+          </Link>
+        </li>
+      );
+    }
+
+    const { volume } = entry;
+    const isBusy = busyVolumeId === volume.id;
+
+    return (
+      <li key={`missing-${volume.id}`}>
+        <article
+          aria-label={`Volume fora da Biblioteca: ${volume.title}`}
+          className="rounded-[20px] border border-dashed border-[var(--border-strong)] bg-[var(--surface)]/75 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4"
+        >
+          <div className="flex items-center gap-3.5 flex-1 min-w-0">
+            <div className="w-14 sm:w-16 shrink-0 opacity-85">
+              <BookCover
+                title={volume.title}
+                authors={volume.authors}
+                coverUrl={volume.coverUrl}
+                coverSource={volume.coverUrl ? 'external' : 'typographic'}
+                compact
+              />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-bold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]">
+                  {volumeBadge}
+                </span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg)] text-[var(--muted)] border border-dashed border-[var(--border-strong)]">
+                  Fora da Biblioteca
+                </span>
+              </div>
+
+              <h3 className="font-display text-[15.5px] font-bold text-[var(--ink)] truncate">
+                {volume.title}
+              </h3>
+              {volume.authors.length > 0 && (
+                <p className="text-[13px] text-[var(--muted)] truncate">
+                  {volume.authors.join(', ')}
+                </p>
+              )}
+              {volume.externalRating !== null && (
+                <div className="pt-0.5">
+                  <ExternalRatingBadge
+                    rating={volume.externalRating}
+                    count={volume.externalRatingsCount}
+                    source={volume.externalRatingSource}
+                    showSource
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void handleAddMissingToListaDeDesejos(volume)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <BookmarkPlus className="w-3.5 h-3.5" />
+              <span>+ Lista de desejos</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => handleAddMissingToLibrary(volume)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ Adicionar</span>
+            </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void handleDismissKnownVolume(volume)}
+              aria-label={`Dispensar ${volume.title}`}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-[12.5px] font-medium text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <EyeOff className="w-3.5 h-3.5" />
+              <span>Dispensar</span>
+            </button>
+          </div>
+        </article>
+      </li>
+    );
   }
 
   if (loading) {
@@ -465,171 +634,40 @@ export function SeriesDetailPage() {
 
       {feedback && <StatusBanner tone={feedback.tone} message={feedback.message} />}
 
-      <section aria-label="Volumes da Série" className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
-            Sequência de volumes
-          </h2>
-          <span className="text-[12.5px] text-[var(--muted)]">
-            {sequenceItems.length} {sequenceItems.length === 1 ? 'volume' : 'volumes'}
-          </span>
-        </div>
+      <section aria-label="Volumes da Série" className="space-y-6">
+        {mainItems.length > 0 && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+                Série principal
+              </h2>
+              <span className="text-[12.5px] text-[var(--muted)]">
+                {mainItems.length} {mainItems.length === 1 ? 'volume' : 'volumes'}
+              </span>
+            </div>
 
-        <ol className="space-y-3">
-          {sequenceItems.map((entry) => {
-            const volumeBadge =
-              entry.volumeNumber !== null
-                ? `Vol. ${formatSeriesVolume(entry.volumeNumber)}`
-                : 'Sem nº';
+            <ol aria-label="Série principal" className="space-y-3">
+              {mainItems.map(renderSequenceItem)}
+            </ol>
+          </div>
+        )}
 
-            if (entry.kind === 'book') {
-              const { book } = entry;
-              return (
-                <li key={`book-${book.id}`}>
-                  <Link
-                    to={`/livros/${book.id}`}
-                    state={{ returnTo: currentReturnTo }}
-                    onClick={handleBookOpen}
-                    className="group soft-card rounded-[20px] p-3.5 sm:p-4 flex items-center gap-3.5 sm:gap-4 hover:border-[var(--accent)]/40 transition-colors"
-                  >
-                    <div className="w-14 sm:w-16 shrink-0">
-                      <BookCover
-                        title={book.title}
-                        authors={book.authors}
-                        coverUrl={book.coverUrl}
-                        coverSource={book.coverSource}
-                        compact
-                      />
-                    </div>
+        {extraItems.length > 0 && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+                Extras e derivados
+              </h2>
+              <span className="text-[12.5px] text-[var(--muted)]">
+                {extraItems.length} {extraItems.length === 1 ? 'volume' : 'volumes'}
+              </span>
+            </div>
 
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-bold bg-[var(--soft)] text-[var(--accent-dark)]">
-                          {volumeBadge}
-                        </span>
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${OWNERSHIP_PILL_STYLE[book.ownershipStatus]}`}
-                        >
-                          {OWNERSHIP_STATUS_LABELS[book.ownershipStatus]}
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]">
-                          {book.readingStatus === 'lido' && (
-                            <CheckCircle2 className="w-3 h-3 text-[var(--accent)]" />
-                          )}
-                          <span>{READING_STATUS_LABELS[book.readingStatus]}</span>
-                          {book.readingStatus === 'lendo' && book.progressPercent > 0 && (
-                            <span>· {book.progressPercent}%</span>
-                          )}
-                        </span>
-                      </div>
-
-                      <div>
-                        <h3 className="font-display text-[15.5px] font-bold text-[var(--ink)] group-hover:text-[var(--accent-dark)] transition-colors truncate">
-                          {book.title}
-                        </h3>
-                        <p className="text-[13px] text-[var(--muted)] truncate">
-                          {book.authors.join(', ')}
-                        </p>
-                      </div>
-
-                      {book.ratingHalfStars !== null && (
-                        <div className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--accent-dark)]">
-                          <Star className="w-3.5 h-3.5 fill-current" />
-                          <span>{formatHalfStars(book.ratingHalfStars)}</span>
-                        </div>
-                      )}
-                    </div>
-                  </Link>
-                </li>
-              );
-            }
-
-            const { volume } = entry;
-            const isBusy = busyVolumeId === volume.id;
-
-            return (
-              <li key={`missing-${volume.id}`}>
-                <article
-                  aria-label={`Volume fora da Biblioteca: ${volume.title}`}
-                  className="rounded-[20px] border border-dashed border-[var(--border-strong)] bg-[var(--surface)]/75 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4"
-                >
-                  <div className="flex items-center gap-3.5 flex-1 min-w-0">
-                    <div className="w-14 sm:w-16 shrink-0 opacity-85">
-                      <BookCover
-                        title={volume.title}
-                        authors={volume.authors}
-                        coverUrl={volume.coverUrl}
-                        coverSource={volume.coverUrl ? 'external' : 'typographic'}
-                        compact
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-bold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]">
-                          {volumeBadge}
-                        </span>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg)] text-[var(--muted)] border border-dashed border-[var(--border-strong)]">
-                          Fora da Biblioteca
-                        </span>
-                      </div>
-
-                      <h3 className="font-display text-[15.5px] font-bold text-[var(--ink)] truncate">
-                        {volume.title}
-                      </h3>
-                      {volume.authors.length > 0 && (
-                        <p className="text-[13px] text-[var(--muted)] truncate">
-                          {volume.authors.join(', ')}
-                        </p>
-                      )}
-                      {volume.externalRating !== null && (
-                        <div className="pt-0.5">
-                          <ExternalRatingBadge
-                            rating={volume.externalRating}
-                            count={volume.externalRatingsCount}
-                            source={volume.externalRatingSource}
-                            showSource
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void handleAddMissingToListaDeDesejos(volume)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
-                    >
-                      <BookmarkPlus className="w-3.5 h-3.5" />
-                      <span>+ Lista de desejos</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => handleAddMissingToLibrary(volume)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>+ Adicionar</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void handleDismissKnownVolume(volume)}
-                      aria-label={`Dispensar ${volume.title}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-[12.5px] font-medium text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60"
-                    >
-                      <EyeOff className="w-3.5 h-3.5" />
-                      <span>Dispensar</span>
-                    </button>
-                  </div>
-                </article>
-              </li>
-            );
-          })}
-        </ol>
+            <ol aria-label="Extras e derivados" className="space-y-3">
+              {extraItems.map(renderSequenceItem)}
+            </ol>
+          </div>
+        )}
       </section>
 
       {renameOpen && (

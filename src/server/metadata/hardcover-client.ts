@@ -58,11 +58,26 @@ const HARDCOVER_BOOK_CORE_FIELDS = `
 const HARDCOVER_BOOK_SERIES_SELECTION = `
       book_series {
         position
+        featured
+        compilation
         series {
           id
           name
-          book_series {
+          book_series(
+            where: {
+              featured: { _eq: true }
+              compilation: { _eq: false }
+              book: {
+                compilation: { _eq: false }
+                canonical_id: { _is_null: true }
+                book_status_id: { _eq: 1 }
+              }
+            }
+            order_by: { position: asc_nulls_last }
+          ) {
             position
+            featured
+            compilation
             book {
               id
               title
@@ -181,11 +196,20 @@ interface HardcoverEditionWithBook extends HardcoverEdition {
 
 interface HardcoverSeriesVolumeEntry {
   position?: number | string | null;
-  book?: HardcoverBook | null;
+  featured?: boolean | null;
+  compilation?: boolean | null;
+  book?: (HardcoverBook & {
+    compilation?: boolean | null;
+    canonical_id?: number | null;
+    state?: string | null;
+    book_status_id?: number | null;
+  }) | null;
 }
 
 interface HardcoverBookSeriesEntry {
   position?: number | string | null;
+  featured?: boolean | null;
+  compilation?: boolean | null;
   series?: {
     id?: number | string | null;
     name?: string | null;
@@ -506,9 +530,12 @@ function mapHardcoverSeriesDetection(
   book: HardcoverBookWithSeries,
   lang: SearchLangFilter,
 ): RawHardcoverSeriesDetection | null {
-  const primaryEntry = (book.book_series ?? []).find((entry) =>
+  const validEntries = (book.book_series ?? []).filter((entry) =>
     Boolean(entry?.series?.name?.trim()),
   );
+  const primaryEntry =
+    validEntries.find((entry) => entry.featured !== false && entry.compilation !== true) ??
+    validEntries[0];
   const seriesName = primaryEntry?.series?.name?.trim();
   if (!primaryEntry || !seriesName) {
     return null;
@@ -519,8 +546,17 @@ function mapHardcoverSeriesDetection(
   const knownVolumes: RawHardcoverSeriesKnownVolume[] = [];
 
   for (const volEntry of rawEntries) {
+    if (volEntry?.featured === false || volEntry?.compilation === true) continue;
     const volBook = volEntry?.book;
     if (!volBook) continue;
+    if (
+      volBook.compilation === true ||
+      (volBook.canonical_id !== undefined && volBook.canonical_id !== null) ||
+      volBook.state === 'duplicate' ||
+      (typeof volBook.book_status_id === 'number' && volBook.book_status_id !== 1)
+    ) {
+      continue;
+    }
     const edition = selectHardcoverEditionForLang(volBook, lang);
     const title = edition?.title?.trim() || volBook.title?.trim() || '';
     if (!title) continue;
