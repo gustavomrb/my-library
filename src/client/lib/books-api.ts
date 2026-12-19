@@ -8,6 +8,8 @@ import type {
 import type {
   BookIsbnResponse,
   BookSearchResponse,
+  BookSynopsisRequest,
+  BookSynopsisResponse,
   SearchLangFilter,
 } from '@shared/metadata';
 import { requestJson, type ApiResult } from './api';
@@ -68,5 +70,24 @@ export async function lookupExternalBookByIsbn(
     `/api/books/isbn/${encodeURIComponent(isbn.trim())}`,
     { method: 'GET' },
     'Não foi possível consultar o ISBN nas bases externas no momento.',
+  );
+}
+
+export async function resolveExternalBookSynopsis(
+  input: BookSynopsisRequest,
+): Promise<ApiResult<BookSynopsisResponse>> {
+  if (!isAppOnline()) {
+    return {
+      ok: false,
+      message: 'Sem conexão para buscar a sinopse em português.',
+    };
+  }
+  return requestJson<BookSynopsisResponse>(
+    '/api/books/synopsis',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+    'Não foi possível buscar a sinopse em português no momento.',
   );
 }

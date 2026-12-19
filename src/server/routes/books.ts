@@ -19,11 +19,13 @@ import {
 } from '../../shared/books.js';
 import {
   bookSearchQuerySchema,
+  bookSynopsisRequestSchema,
   normalizeExternalRatingFields,
   normalizeIsbn,
   resolvePatchedExternalRatingFields,
   type BookIsbnResponse,
   type BookSearchResponse,
+  type BookSynopsisResponse,
 } from '../../shared/metadata.js';
 import { bookCoversQuerySchema, type BookCoversResponse } from '../../shared/covers.js';
 import type { AppVariables } from '../app.js';
@@ -44,6 +46,7 @@ import {
 import {
   MetadataProvidersUnavailableError,
   lookupBookMetadataByIsbn,
+  resolvePortugueseSynopsis,
   searchBookCovers,
   searchBooksMetadata,
 } from '../metadata/cascade.js';
@@ -297,6 +300,29 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
     } catch (error) {
       return handleMetadataError(c, error);
     }
+  });
+
+  routes.post('/synopsis', async (c) => {
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json({ error: 'Corpo JSON inválido.' }, 400);
+    }
+
+    const parsed = bookSynopsisRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        { error: parsed.error.issues[0]?.message ?? 'Dados inválidos para buscar sinopse.' },
+        400,
+      );
+    }
+
+    const payload: BookSynopsisResponse = await resolvePortugueseSynopsis(
+      metadataClient,
+      parsed.data,
+    );
+    return c.json(payload);
   });
 
   routes.post('/', async (c) => {

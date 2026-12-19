@@ -2742,4 +2742,335 @@ describe('API de busca externa de metadados e enriquecimento', () => {
       'https://assets.hardcover.app/duna-pb-no-isbn.jpg',
     ]);
   });
+
+  it('POST /api/books/synopsis exige autenticação e resolve sinopse em português via BrasilAPI quando recebe ISBN brasileiro', async () => {
+    const lookupBrasilApiByIsbn = vi.fn(async () => ({
+      provider: 'brasilapi' as const,
+      externalId: '9788576573135',
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      isbn: '9788576573135',
+      language: 'pt',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 680,
+      synopsis: 'Em um futuro distante, Paul Atreides lidera uma rebelião no planeta deserto Arrakis.',
+      rawCategories: [],
+      coverUrl: null,
+      externalRating: null,
+      externalRatingsCount: null,
+    }));
+
+    const client = createFakeClient({ lookupBrasilApiByIsbn });
+    const { app, cookie } = await setupAuthenticated(client);
+
+    const unauthRes = await app.request('/api/books/synopsis', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        title: 'Duna',
+        authors: ['Frank Herbert'],
+        isbn: '9788576573135',
+        synopsis: 'Set on the desert planet Arrakis, Dune is the story of the boy Paul Atreides.',
+      }),
+    });
+    expect(unauthRes.status).toBe(401);
+
+    const res = await app.request('/api/books/synopsis', {
+      method: 'POST',
+      headers: {
+        cookie,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        title: 'Duna',
+        authors: ['Frank Herbert'],
+        isbn: '9788576573135',
+        synopsis: 'Set on the desert planet Arrakis, Dune is the story of the boy Paul Atreides.',
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { synopsis: string | null; provider: string | null };
+    expect(body).toEqual({
+      synopsis: 'Em um futuro distante, Paul Atreides lidera uma rebelião no planeta deserto Arrakis.',
+      provider: 'brasilapi',
+    });
+    expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9788576573135');
+  });
+
+  it('POST /api/books/synopsis faz fallback para Google Books por ISBN quando BrasilAPI não retorna sinopse', async () => {
+    const lookupBrasilApiByIsbn = vi.fn(async () => null);
+    const lookupGoogleBooksByIsbn = vi.fn(async () => ({
+      provider: 'google_books' as const,
+      externalId: 'gb-duna',
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      isbn: '9788576573135',
+      language: 'pt',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 680,
+      synopsis: '<p>Uma história sobre poder, política e sobrevivência no deserto de Arrakis.</p>',
+      rawCategories: [],
+      coverUrl: null,
+      externalRating: null,
+      externalRatingsCount: null,
+    }));
+
+    const client = createFakeClient({ lookupBrasilApiByIsbn, lookupGoogleBooksByIsbn });
+    const { app, cookie } = await setupAuthenticated(client);
+
+    const res = await app.request('/api/books/synopsis', {
+      method: 'POST',
+      headers: {
+        cookie,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        title: 'Duna',
+        authors: ['Frank Herbert'],
+        isbn: '9788576573135',
+        synopsis: 'Set on the desert planet Arrakis, Dune is the story of the boy Paul Atreides.',
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { synopsis: string | null; provider: string | null };
+    expect(body).toEqual({
+      synopsis: 'Uma história sobre poder, política e sobrevivência no deserto de Arrakis.',
+      provider: 'google_books',
+    });
+    expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9788576573135');
+    expect(lookupGoogleBooksByIsbn).toHaveBeenCalledWith('9788576573135');
+  });
+
+  it('POST /api/books/synopsis busca no Google Books por título e autor em pt quando ISBN não traz sinopse em português e ignora livros divergentes', async () => {
+    const lookupBrasilApiByIsbn = vi.fn(async () => null);
+    const lookupGoogleBooksByIsbn = vi.fn(async () => ({
+      provider: 'google_books' as const,
+      externalId: 'gb-en',
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      isbn: '9780441172719',
+      language: 'en',
+      publisher: 'Ace',
+      publishedYear: 1990,
+      totalPages: 896,
+      synopsis: 'Set on the desert planet Arrakis, Dune is the story of the boy Paul Atreides.',
+      rawCategories: [],
+      coverUrl: null,
+      externalRating: null,
+      externalRatingsCount: null,
+    }));
+    const searchGoogleBooks = vi.fn(async () => [
+      {
+        provider: 'google_books' as const,
+        externalId: 'gb-wrong-book',
+        title: 'O Messias de Duna',
+        authors: ['Frank Herbert'],
+        isbn: '9788576573142',
+        language: 'pt',
+        publisher: 'Aleph',
+        publishedYear: 2017,
+        totalPages: 272,
+        synopsis: 'Sinopse do segundo volume que não deve ser confundida com o primeiro livro.',
+        rawCategories: [],
+        coverUrl: null,
+        externalRating: null,
+        externalRatingsCount: null,
+      },
+      {
+        provider: 'google_books' as const,
+        externalId: 'gb-wrong-author',
+        title: 'Duna',
+        authors: ['Outro Autor'],
+        isbn: null,
+        language: 'pt',
+        publisher: null,
+        publishedYear: null,
+        totalPages: null,
+        synopsis: 'Sinopse de outro autor que também não deve ser aceita.',
+        rawCategories: [],
+        coverUrl: null,
+        externalRating: null,
+        externalRatingsCount: null,
+      },
+      {
+        provider: 'google_books' as const,
+        externalId: 'gb-match',
+        title: 'Duna: Edição Especial',
+        authors: ['Frank Herbert'],
+        isbn: '9788576573135',
+        language: 'pt',
+        publisher: 'Aleph',
+        publishedYear: 2017,
+        totalPages: 680,
+        synopsis: 'No planeta deserto de Arrakis, Paul Atreides enfrenta intrigas políticas e profecias.',
+        rawCategories: [],
+        coverUrl: null,
+        externalRating: null,
+        externalRatingsCount: null,
+      },
+    ]);
+
+    const client = createFakeClient({
+      lookupBrasilApiByIsbn,
+      lookupGoogleBooksByIsbn,
+      searchGoogleBooks,
+    });
+    const { app, cookie } = await setupAuthenticated(client);
+
+    const res = await app.request('/api/books/synopsis', {
+      method: 'POST',
+      headers: {
+        cookie,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        title: 'Duna',
+        authors: ['Frank Herbert'],
+        isbn: '9780441172719',
+        synopsis: 'Set on the desert planet Arrakis, Dune is the story of the boy Paul Atreides.',
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { synopsis: string | null; provider: string | null };
+    expect(body).toEqual({
+      synopsis: 'No planeta deserto de Arrakis, Paul Atreides enfrenta intrigas políticas e profecias.',
+      provider: 'google_books',
+    });
+    expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
+    expect(lookupGoogleBooksByIsbn).toHaveBeenCalledWith('9780441172719');
+    expect(searchGoogleBooks).toHaveBeenCalledWith('Duna Frank Herbert', 'pt');
+  });
+
+  it('POST /api/books/synopsis faz curto-circuito quando a sinopse já está em português e mantém fallback original em falhas dos provedores', async () => {
+    const lookupBrasilApiByIsbn = vi.fn(async () => {
+      throw new Error('BrasilAPI indisponível');
+    });
+    const lookupGoogleBooksByIsbn = vi.fn(async () => {
+      throw new Error('Google Books timeout');
+    });
+    const searchGoogleBooks = vi.fn(async () => {
+      throw new Error('Google Books indisponível');
+    });
+
+    const client = createFakeClient({
+      lookupBrasilApiByIsbn,
+      lookupGoogleBooksByIsbn,
+      searchGoogleBooks,
+    });
+    const { app, cookie } = await setupAuthenticated(client);
+
+    const alreadyPtRes = await app.request('/api/books/synopsis', {
+      method: 'POST',
+      headers: {
+        cookie,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        title: 'Duna',
+        authors: ['Frank Herbert'],
+        isbn: '9788576573135',
+        synopsis: 'Uma história épica sobre política e sobrevivência no planeta deserto de Arrakis.',
+      }),
+    });
+
+    expect(alreadyPtRes.status).toBe(200);
+    expect(await alreadyPtRes.json()).toEqual({
+      synopsis: 'Uma história épica sobre política e sobrevivência no planeta deserto de Arrakis.',
+      provider: null,
+    });
+    expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
+    expect(lookupGoogleBooksByIsbn).not.toHaveBeenCalled();
+    expect(searchGoogleBooks).not.toHaveBeenCalled();
+
+    const fallbackRes = await app.request('/api/books/synopsis', {
+      method: 'POST',
+      headers: {
+        cookie,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        title: 'Dune',
+        authors: ['Frank Herbert'],
+        isbn: '9788576573135',
+        synopsis: 'Set on the desert planet Arrakis, Dune is the story of the boy Paul Atreides.',
+      }),
+    });
+
+    expect(fallbackRes.status).toBe(200);
+    expect(await fallbackRes.json()).toEqual({
+      synopsis: 'Set on the desert planet Arrakis, Dune is the story of the boy Paul Atreides.',
+      provider: null,
+    });
+    expect(lookupBrasilApiByIsbn).toHaveBeenCalledTimes(1);
+    expect(lookupGoogleBooksByIsbn).toHaveBeenCalledTimes(1);
+    expect(searchGoogleBooks).toHaveBeenCalledTimes(1);
+  });
+
+  it('GET /api/books/isbn/:isbn busca sinopse em português no Google Books por título e autor mesmo para ISBN estrangeiro', async () => {
+    const lookupHardcoverByIsbn = vi.fn(async () => ({
+      provider: 'hardcover' as const,
+      externalId: 'hc-dune-en',
+      title: 'Dune',
+      authors: ['Frank Herbert'],
+      isbn: '9780441172719',
+      language: 'en',
+      publisher: 'Ace',
+      publishedYear: 1990,
+      totalPages: 896,
+      synopsis: 'Set on the desert planet Arrakis, Dune is the story of the boy Paul Atreides.',
+      rawCategories: ['Science Fiction'],
+      coverUrl: 'https://assets.hardcover.app/dune-en.jpg',
+      externalRating: 4.45,
+      externalRatingsCount: 15000,
+    }));
+    const lookupBrasilApiByIsbn = vi.fn(async () => null);
+    const lookupGoogleBooksByIsbn = vi.fn(async () => null);
+    const searchGoogleBooks = vi.fn(async () => [
+      {
+        provider: 'google_books' as const,
+        externalId: 'gb-dune-pt',
+        title: 'Dune',
+        authors: ['Frank Herbert'],
+        isbn: '9788576573135',
+        language: 'pt',
+        publisher: 'Aleph',
+        publishedYear: 2017,
+        totalPages: 680,
+        synopsis: 'Em um futuro distante, Paul Atreides enfrenta intrigas no planeta deserto Arrakis.',
+        rawCategories: [],
+        coverUrl: null,
+        externalRating: null,
+        externalRatingsCount: null,
+      },
+    ]);
+
+    const client = createFakeClient({
+      lookupHardcoverByIsbn,
+      lookupBrasilApiByIsbn,
+      lookupGoogleBooksByIsbn,
+      searchGoogleBooks,
+    });
+    const { app, cookie } = await setupAuthenticated(client);
+
+    const res = await app.request('/api/books/isbn/9780441172719', {
+      headers: { cookie },
+    });
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as BookIsbnResponse;
+    expect(body.result).toMatchObject({
+      title: 'Dune',
+      language: 'Inglês',
+      synopsis: 'Em um futuro distante, Paul Atreides enfrenta intrigas no planeta deserto Arrakis.',
+      externalRating: 4.45,
+      externalRatingSource: 'hardcover',
+    });
+    expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
+    expect(searchGoogleBooks).toHaveBeenCalledWith('Dune Frank Herbert', 'pt');
+  });
 });

@@ -6,6 +6,7 @@ import {
   normalizeIsbn,
   normalizeLanguageLabel,
   PORTUGUESE_LANGUAGE_LABEL,
+  type BookSynopsisResponse,
   type ExternalBookMetadata,
   type ExternalBookSeriesMetadata,
   type MetadataProvider,
@@ -477,7 +478,8 @@ export async function lookupBookMetadataByIsbn(
   }
 
   const tracker = createCascadeTracker();
-  const preferPortugueseSynopsis = isBrazilianIsbn(isbn);
+  const brazilianIsbn = isBrazilianIsbn(isbn);
+  const preferPortugueseSynopsis = true;
   let merged: ExternalBookMetadata | null = null;
   let warning: string | undefined;
 
@@ -493,7 +495,7 @@ export async function lookupBookMetadataByIsbn(
   }
 
   // 2. BrasilAPI (?providers=cbl) — acionada apenas para ISBNs brasileiros 97885 / 97865
-  if (preferPortugueseSynopsis && (!merged || needsEnrichment(merged, preferPortugueseSynopsis))) {
+  if (brazilianIsbn && (!merged || needsEnrichment(merged, preferPortugueseSynopsis))) {
     const brRaw = await tracker.run(() => client.lookupBrasilApiByIsbn(isbn));
     if (brRaw && brRaw.title.trim()) {
       const normalizedBr = normalizeRawExternalBook(brRaw);
@@ -522,6 +524,25 @@ export async function lookupBookMetadataByIsbn(
       merged = merged
         ? mergeExternalBooks(merged, normalizedOl, preferPortugueseSynopsis)
         : normalizedOl;
+    }
+  }
+
+  // 5. Fallback de sinopse em português via busca por título + autor no Google Books (langRestrict=pt)
+  if (merged && !looksLikePortugueseSynopsis(merged.synopsis)) {
+    const ptSynopsis = await findPortugueseSynopsisByTitleAuthor(
+      client,
+      tracker,
+      merged.title,
+      merged.authors,
+    );
+    if (ptSynopsis) {
+      merged = {
+        ...merged,
+        synopsis: ptSynopsis,
+        providersUsed: merged.providersUsed.includes('google_books')
+          ? merged.providersUsed
+          : [...merged.providersUsed, 'google_books'],
+      };
     }
   }
 
@@ -709,5 +730,139 @@ export async function searchBookCovers(
     results,
     providersUsed,
     ...(warning ? { warning } : {}),
+  };
+}
+
+function normalizeBaseTitle(title: string): string {
+  const beforeColon = title.split(/[:\-–—]/)[0] ?? title;
+  return normalizeSearchText(beforeColon);
+}
+
+function titlesMatchForSynopsis(expectedTitle: string, candidateTitle: string): boolean {
+  const expectedFull = normalizeSearchText(expectedTitle);
+  const candidateFull = normalizeSearchText(candidateTitle);
+  if (!expectedFull || !candidateFull) return false;
+  if (expectedFull === candidateFull) return true;
+
+  const expectedBase = normalizeBaseTitle(expectedTitle);
+  const candidateBase = normalizeBaseTitle(candidateTitle);
+  if (expectedBase && candidateBase && expectedBase === candidateBase) {
+    return true;
+  }
+
+  return (
+    candidateFull.startsWith(`${expectedFull} `) ||
+    expectedFull.startsWith(`${candidateFull} `)
+  );
+}
+
+function authorsMatchForSynopsis(
+  expectedAuthors: readonly string[],
+  candidateAuthors: readonly string[],
+): boolean {
+  const normalizedExpected = expectedAuthors
+    .map((author) => normalizeSearchText(author))
+    .filter(Boolean);
+  if (normalizedExpected.length === 0) return true;
+
+  const normalizedCandidate = candidateAuthors
+    .map((author) => normalizeSearchText(author))
+    .filter(Boolean);
+  if (normalizedCandidate.length === 0) return false;
+
+  return normalizedCandidate.some((candidate) =>
+    normalizedExpected.some(
+      (expected) =>
+        expected === candidate ||
+        expected.includes(candidate) ||
+        candidate.includes(expected),
+    ),
+  );
+}
+
+async function findPortugueseSynopsisByTitleAuthor(
+  client: BookMetadataClient,
+  tracker: ReturnType<typeof createCascadeTracker>,
+  title: string,
+  authors: readonly string[],
+): Promise<string | null> {
+  const trimmedTitle = title.trim();
+  if (!trimmedTitle) return null;
+
+  const cleanedAuthors = authors.map((author) => author.trim()).filter(Boolean);
+  const query = cleanedAuthors[0] ? `${trimmedTitle} ${cleanedAuthors[0]}` : trimmedTitle;
+  const gbItems = await tracker.run(() => client.searchGoogleBooks(query, 'pt'));
+  if (!gbItems) return null;
+
+  for (const item of gbItems) {
+    if (!titlesMatchForSynopsis(trimmedTitle, item.title)) continue;
+    if (!authorsMatchForSynopsis(cleanedAuthors, item.authors)) continue;
+    const candidateSynopsis = sanitizeSynopsis(item.synopsis);
+    if (candidateSynopsis && looksLikePortugueseSynopsis(candidateSynopsis)) {
+      return candidateSynopsis;
+    }
+  }
+
+  return null;
+}
+
+export async function resolvePortugueseSynopsis(
+  client: BookMetadataClient,
+  input: {
+    title: string;
+    authors?: readonly string[];
+    isbn?: string | null;
+    synopsis?: string | null;
+  },
+): Promise<BookSynopsisResponse> {
+  const originalSynopsis = sanitizeSynopsis(input.synopsis);
+  if (looksLikePortugueseSynopsis(originalSynopsis)) {
+    return {
+      synopsis: originalSynopsis,
+      provider: null,
+    };
+  }
+
+  const normalizedIsbn = normalizeIsbn(input.isbn);
+  const tracker = createCascadeTracker();
+
+  if (normalizedIsbn && isBrazilianIsbn(normalizedIsbn)) {
+    const brRaw = await tracker.run(() => client.lookupBrasilApiByIsbn(normalizedIsbn));
+    const brSynopsis = sanitizeSynopsis(brRaw?.synopsis);
+    if (brSynopsis) {
+      return {
+        synopsis: brSynopsis,
+        provider: 'brasilapi',
+      };
+    }
+  }
+
+  if (normalizedIsbn) {
+    const gbRaw = await tracker.run(() => client.lookupGoogleBooksByIsbn(normalizedIsbn));
+    const gbSynopsis = sanitizeSynopsis(gbRaw?.synopsis);
+    if (gbSynopsis && looksLikePortugueseSynopsis(gbSynopsis)) {
+      return {
+        synopsis: gbSynopsis,
+        provider: 'google_books',
+      };
+    }
+  }
+
+  const ptSynopsis = await findPortugueseSynopsisByTitleAuthor(
+    client,
+    tracker,
+    input.title,
+    input.authors ?? [],
+  );
+  if (ptSynopsis) {
+    return {
+      synopsis: ptSynopsis,
+      provider: 'google_books',
+    };
+  }
+
+  return {
+    synopsis: originalSynopsis,
+    provider: null,
   };
 }

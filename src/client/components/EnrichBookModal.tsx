@@ -9,7 +9,11 @@ import {
   type SearchLangFilter,
 } from '@shared/metadata';
 import { useSync } from '../context/SyncContext';
-import { lookupExternalBookByIsbn, searchExternalBooks } from '../lib/books-api';
+import {
+  lookupExternalBookByIsbn,
+  resolveExternalBookSynopsis,
+  searchExternalBooks,
+} from '../lib/books-api';
 import { BookCover } from './BookCover';
 import {
   ExternalBookResultCard,
@@ -175,9 +179,11 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
   const [selected, setSelected] = useState<ExternalBookMetadata | null>(null);
+  const [selectingCandidateKey, setSelectingCandidateKey] = useState<string | null>(null);
   const [checkedKeys, setCheckedKeys] = useState<Set<EnrichmentFieldKey>>(() => new Set());
 
   const requestIdRef = useRef(0);
+  const selectRequestIdRef = useRef(0);
 
   const runSearch = useCallback(async (term: string, nextLang: SearchLangFilter) => {
     const trimmed = term.trim();
@@ -187,6 +193,8 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
     }
 
     const requestId = ++requestIdRef.current;
+    selectRequestIdRef.current += 1;
+    setSelectingCandidateKey(null);
     setSearching(true);
     setErrorMessage(null);
     setWarningMessage(null);
@@ -239,6 +247,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
     void initialLookup();
     return () => {
       active = false;
+      selectRequestIdRef.current += 1;
     };
   }, [book.isbn, initialQuery, isOnline, runSearch]);
 
@@ -258,9 +267,29 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
     void runSearch(query, nextLang);
   }
 
-  function handlePickCandidate(candidate: ExternalBookMetadata) {
-    const options = buildEnrichmentOptions(book, candidate);
-    setSelected(candidate);
+  async function handlePickCandidate(candidate: ExternalBookMetadata) {
+    if (selectingCandidateKey !== null) return;
+
+    const candidateKey = `${candidate.provider}:${candidate.externalId}`;
+    const requestId = ++selectRequestIdRef.current;
+    setSelectingCandidateKey(candidateKey);
+
+    const synopsisRes = await resolveExternalBookSynopsis({
+      title: candidate.title,
+      authors: candidate.authors,
+      isbn: candidate.isbn,
+      synopsis: candidate.synopsis,
+    });
+    if (requestId !== selectRequestIdRef.current) return;
+
+    setSelectingCandidateKey(null);
+
+    const resolvedCandidate: ExternalBookMetadata = synopsisRes.ok
+      ? { ...candidate, synopsis: synopsisRes.data.synopsis }
+      : candidate;
+
+    const options = buildEnrichmentOptions(book, resolvedCandidate);
+    setSelected(resolvedCandidate);
     setCheckedKeys(
       new Set(options.filter((opt) => opt.defaultChecked).map((opt) => opt.key)),
     );
@@ -405,23 +434,28 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
               </div>
             ) : (
               <ul aria-label="Correspondências externas" className="space-y-3">
-                {results.map((candidate) => (
-                  <li key={`${candidate.provider}:${candidate.externalId}`}>
-                    <ExternalBookResultCard
-                      candidate={candidate}
-                      actions={
-                        <button
-                          type="button"
-                          onClick={() => handlePickCandidate(candidate)}
-                          className="soft-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] cursor-pointer"
-                        >
-                          <Check className="w-3.5 h-3.5" strokeWidth={2.4} />
-                          <span>Selecionar</span>
-                        </button>
-                      }
-                    />
-                  </li>
-                ))}
+                {results.map((candidate) => {
+                  const candidateKey = `${candidate.provider}:${candidate.externalId}`;
+                  const isSelectingThis = selectingCandidateKey === candidateKey;
+                  return (
+                    <li key={candidateKey}>
+                      <ExternalBookResultCard
+                        candidate={candidate}
+                        actions={
+                          <button
+                            type="button"
+                            disabled={selectingCandidateKey !== null || busy}
+                            onClick={() => void handlePickCandidate(candidate)}
+                            className="soft-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                          >
+                            <Check className="w-3.5 h-3.5" strokeWidth={2.4} />
+                            <span>{isSelectingThis ? 'Carregando...' : 'Selecionar'}</span>
+                          </button>
+                        }
+                      />
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </>

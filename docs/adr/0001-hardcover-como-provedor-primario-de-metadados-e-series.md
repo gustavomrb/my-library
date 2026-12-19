@@ -11,6 +11,6 @@ Google Books e Open Library raramente retornam **Média externa** para edições
 ## Consequências
 
 - A **Média externa** passa a representar a recepção da obra (independente da edição) com uma única fonte registrada por **Livro** e sem filtro mínimo de votos.
-- Sinopses em português são menos frequentes na Hardcover; no lookup por ISBN (e quando a Hardcover retorna vazio), BrasilAPI/Google Books complementam campos faltantes, mas na busca por texto evita-se multiplicar chamadas extras por resultado.
+- Sinopses em português são menos frequentes na Hardcover; no lookup por ISBN, na seleção de um resultado da busca por texto (sob demanda, sem multiplicar chamadas por item listado) e na pós-validação de **Recomendações**, o sistema resolve a sinopse em português via BrasilAPI (para ISBN brasileiro) e Google Books (por ISBN e, como fallback, por título e autor com `langRestrict=pt`), mantendo a sinopse original da Hardcover quando nenhuma fonte oficial tem versão em português (sem tradução via Gemini).
 - Nomes de **Séries** e volumes conhecidos vindos da Hardcover podem chegar em inglês, ficando a cargo da leitora renomear manualmente quando desejar, e séries puramente brasileiras ausentes na Hardcover ficam para cadastro manual.
 - Na ausência de `HARDCOVER_API_TOKEN`, erro ou rate-limit (`429`), o sistema degrada para os provedores alternativos exibindo um aviso discreto na interface.

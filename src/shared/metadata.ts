@@ -77,6 +77,24 @@ export interface BookIsbnResponse {
   warning?: string;
 }
 
+export const bookSynopsisRequestSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Informe o título do Livro.')
+    .max(300, 'O título pode ter no máximo 300 caracteres.'),
+  authors: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
+  isbn: z.string().trim().max(40).nullable().optional(),
+  synopsis: z.string().max(10_000).nullable().optional(),
+});
+
+export type BookSynopsisRequest = z.infer<typeof bookSynopsisRequestSchema>;
+
+export interface BookSynopsisResponse {
+  synopsis: string | null;
+  provider: MetadataProvider | null;
+}
+
 export function normalizeIsbn(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const cleaned = raw

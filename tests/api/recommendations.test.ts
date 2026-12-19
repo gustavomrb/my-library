@@ -846,4 +846,144 @@ describe('API do Motor de Recomendações com privacidade estrita e pós-valida�
     expect(metadataClient.searchHardcover).toHaveBeenCalled();
     expect(searchGoogleBooks).not.toHaveBeenCalled();
   });
+
+  it('resolve sinopse em português na pós-validação de Recomendações quando Hardcover retorna inglês e mantém fallback original quando não encontra PT-BR', async () => {
+    const lookupBrasilApiByIsbn = vi.fn(async (isbn: string) => {
+      if (isbn === '9788542217001') {
+        return {
+          provider: 'brasilapi' as const,
+          externalId: isbn,
+          title: 'Circe',
+          authors: ['Madeline Miller'],
+          isbn,
+          language: 'pt',
+          publisher: 'Planeta',
+          publishedYear: 2019,
+          totalPages: 368,
+          synopsis: 'Na casa de Hélio, deus do sol, nasce Circe, uma filha que descobre o poder da feitiçaria.',
+          rawCategories: [],
+          coverUrl: null,
+          externalRating: null,
+          externalRatingsCount: null,
+        };
+      }
+      return null;
+    });
+
+    const metadataClient: BookMetadataClient = {
+      searchHardcover: vi.fn(async (query: string): Promise<RawExternalBook[]> => {
+        const norm = normalizeSearchText(query);
+        if (norm.includes('circe')) {
+          return [
+            {
+              provider: 'hardcover',
+              externalId: 'hc-circe',
+              title: 'Circe',
+              authors: ['Madeline Miller'],
+              isbn: '9788542217001',
+              language: 'pt',
+              publisher: 'Planeta',
+              publishedYear: 2019,
+              totalPages: 368,
+              synopsis: 'In the house of Helios, god of the sun, a daughter is born with the power of witchcraft.',
+              rawCategories: ['Fantasy'],
+              coverUrl: 'https://assets.hardcover.app/circe-pt.jpg',
+              externalRating: 4.52,
+              externalRatingsCount: 9400,
+            },
+          ];
+        }
+        if (norm.includes('piranesi')) {
+          return [
+            {
+              provider: 'hardcover',
+              externalId: 'hc-piranesi',
+              title: 'Piranesi',
+              authors: ['Susanna Clarke'],
+              isbn: '9781635575637',
+              language: 'pt',
+              publisher: 'Morro Branco',
+              publishedYear: 2021,
+              totalPages: 256,
+              synopsis: 'Piranesi lives in the House, exploring infinite halls and tides.',
+              rawCategories: ['Fantasy'],
+              coverUrl: 'https://assets.hardcover.app/piranesi.jpg',
+              externalRating: 4.35,
+              externalRatingsCount: 5100,
+            },
+          ];
+        }
+        return [];
+      }),
+      searchHardcoverCovers: vi.fn(async () => []),
+      lookupHardcoverByIsbn: vi.fn(async () => null),
+      detectHardcoverSeries: vi.fn(async () => null),
+      searchGoogleBooks: vi.fn(async () => []),
+      lookupGoogleBooksByIsbn: vi.fn(async () => null),
+      lookupBrasilApiByIsbn,
+      searchOpenLibrary: vi.fn(async () => []),
+      lookupOpenLibraryByIsbn: vi.fn(async () => null),
+    };
+
+    const fakeLlm = createFakeLlmProvider(async () => ({
+      forYou: [
+        {
+          title: 'Circe',
+          authors: ['Madeline Miller'],
+          reason: 'Fantasia mitológica envolvente.',
+        },
+        {
+          title: 'Piranesi',
+          authors: ['Susanna Clarke'],
+          reason: 'Fantasia atmosférica e misteriosa.',
+        },
+      ],
+      becauseYouRead: [],
+    }));
+
+    const { app, cookie, addBook } = await setupAuthenticated({
+      llmProvider: fakeLlm.provider,
+      metadataClient,
+    });
+
+    await addBook({
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      language: 'pt',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lido',
+    });
+    await addBook({
+      title: 'O Hobbit',
+      authors: ['J.R.R. Tolkien'],
+      language: 'pt',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lido',
+    });
+    await addBook({
+      title: 'Fundação',
+      authors: ['Isaac Asimov'],
+      language: 'pt',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lendo',
+    });
+
+    const res = await app.request('/api/recommendations/generate', {
+      method: 'POST',
+      headers: { cookie },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as GenerateRecommendationsResponse;
+
+    expect(body.cache.payload.forYou).toHaveLength(2);
+    expect(body.cache.payload.forYou[0]).toMatchObject({
+      title: 'Circe',
+      synopsis: 'Na casa de Hélio, deus do sol, nasce Circe, uma filha que descobre o poder da feitiçaria.',
+    });
+    expect(body.cache.payload.forYou[1]).toMatchObject({
+      title: 'Piranesi',
+      synopsis: 'Piranesi lives in the House, exploring infinite halls and tides.',
+    });
+    expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9788542217001');
+  });
 });

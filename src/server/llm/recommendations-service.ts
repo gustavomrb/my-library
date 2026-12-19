@@ -11,7 +11,7 @@ import {
 } from '../../shared/recommendations.js';
 import { normalizeIsbn } from '../../shared/metadata.js';
 import { normalizeSearchText } from '../../shared/text.js';
-import { searchBooksMetadata } from '../metadata/cascade.js';
+import { resolvePortugueseSynopsis, searchBooksMetadata } from '../metadata/cascade.js';
 import type { BookMetadataClient } from '../metadata/types.js';
 import type {
   LlmProvider,
@@ -365,6 +365,13 @@ async function validateAndEnrichCandidate(
     ctx.seenKeys.add(candidateKey);
     ctx.seenKeys.add(finalKey);
 
+    const resolvedSynopsis = await resolvePortugueseSynopsis(ctx.metadataClient, {
+      title: finalTitle,
+      authors: finalAuthors,
+      isbn: match.isbn,
+      synopsis: match.synopsis,
+    });
+
     return {
       id: crypto.randomUUID(),
       title: finalTitle,
@@ -374,7 +381,7 @@ async function validateAndEnrichCandidate(
       publisher: match.publisher,
       publishedYear: match.publishedYear,
       totalPages: match.totalPages,
-      synopsis: match.synopsis,
+      synopsis: resolvedSynopsis.synopsis,
       genres: match.genres,
       coverUrl: match.coverUrl,
       externalRating: match.externalRating,

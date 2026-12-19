@@ -62,6 +62,7 @@ import {
   createBook,
   fetchBootstrap,
   lookupExternalBookByIsbn,
+  resolveExternalBookSynopsis,
   searchExternalBooks,
 } from '../lib/books-api';
 import type { CompressedCoverResult } from '../lib/cover-compression';
@@ -180,7 +181,9 @@ export function AddBookPage() {
     scannedDuplicate,
   } = confirmSession;
   const saving = savingAction !== null;
+  const [selectingExternalKey, setSelectingExternalKey] = useState<string | null>(null);
   const searchRequestIdRef = useRef(0);
+  const selectRequestIdRef = useRef(0);
 
   useEffect(() => {
     if (pendingCover.kind !== 'upload') return;
@@ -199,6 +202,7 @@ export function AddBookPage() {
   useEffect(() => {
     return () => {
       detectAbortRef.current?.abort();
+      selectRequestIdRef.current += 1;
     };
   }, []);
 
@@ -350,6 +354,8 @@ export function AddBookPage() {
     }
 
     const requestId = ++searchRequestIdRef.current;
+    selectRequestIdRef.current += 1;
+    setSelectingExternalKey(null);
     setSearching(true);
     setSearchError(null);
     setSearchWarning(null);
@@ -513,24 +519,45 @@ export function AddBookPage() {
     [libraryBooks],
   );
 
-  function handleSelectExternalResult(candidate: ExternalBookMetadata) {
+  async function handleSelectExternalResult(candidate: ExternalBookMetadata) {
+    if (selectingExternalKey !== null) return;
+
+    const candidateKey = `${candidate.provider}:${candidate.externalId}`;
+    const requestId = ++selectRequestIdRef.current;
+    setSelectingExternalKey(candidateKey);
+
+    const synopsisRes = await resolveExternalBookSynopsis({
+      title: candidate.title,
+      authors: candidate.authors,
+      isbn: candidate.isbn,
+      synopsis: candidate.synopsis,
+    });
+    if (requestId !== selectRequestIdRef.current) return;
+
+    setSelectingExternalKey(null);
+
+    const resolvedCandidate: ExternalBookMetadata = synopsisRes.ok
+      ? { ...candidate, synopsis: synopsisRes.data.synopsis }
+      : candidate;
+
     const hasHardcoverSeriesContext =
-      candidate.provider === 'hardcover' || candidate.providersUsed.includes('hardcover');
+      resolvedCandidate.provider === 'hardcover' ||
+      resolvedCandidate.providersUsed.includes('hardcover');
 
     startConfirmSession(
       {
-        selectedExternal: candidate,
-        pendingCover: candidate.coverUrl
-          ? { kind: 'external', url: candidate.coverUrl }
+        selectedExternal: resolvedCandidate,
+        pendingCover: resolvedCandidate.coverUrl
+          ? { kind: 'external', url: resolvedCandidate.coverUrl }
           : { kind: 'typographic' },
         manualPrefilledIsbn: false,
         fromScanner: false,
         scannedDuplicate: null,
       },
-      externalBookToFormState(candidate, initialOwnership),
+      externalBookToFormState(resolvedCandidate, initialOwnership),
       {
-        detectInBackground: !candidate.series && !hasHardcoverSeriesContext,
-        prefilledSeries: candidate.series ?? null,
+        detectInBackground: !resolvedCandidate.series && !hasHardcoverSeriesContext,
+        prefilledSeries: resolvedCandidate.series ?? null,
       },
     );
   }
@@ -909,9 +936,11 @@ export function AddBookPage() {
 
               <ul aria-label="Resultados da busca externa" className="space-y-3">
                 {results.map((candidate) => {
+                  const candidateKey = `${candidate.provider}:${candidate.externalId}`;
+                  const isSelectingThis = selectingExternalKey === candidateKey;
                   const existing = findExistingLibraryBook(candidate, libraryBooks);
                   return (
-                    <li key={`${candidate.provider}:${candidate.externalId}`}>
+                    <li key={candidateKey}>
                       <ExternalBookResultCard
                         candidate={candidate}
                         badge={
@@ -947,20 +976,22 @@ export function AddBookPage() {
                               </Link>
                               <button
                                 type="button"
-                                onClick={() => handleSelectExternalResult(candidate)}
-                                className="px-3 py-1.5 rounded-xl text-[12.5px] font-semibold text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                                disabled={selectingExternalKey !== null}
+                                onClick={() => void handleSelectExternalResult(candidate)}
+                                className="px-3 py-1.5 rounded-xl text-[12.5px] font-semibold text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                               >
-                                Escolher mesmo assim
+                                {isSelectingThis ? 'Carregando...' : 'Escolher mesmo assim'}
                               </button>
                             </>
                           ) : (
                             <button
                               type="button"
-                              onClick={() => handleSelectExternalResult(candidate)}
-                              className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] cursor-pointer"
+                              disabled={selectingExternalKey !== null}
+                              onClick={() => void handleSelectExternalResult(candidate)}
+                              className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                             >
                               <Check className="w-3.5 h-3.5" strokeWidth={2.4} />
-                              <span>Escolher</span>
+                              <span>{isSelectingThis ? 'Carregando...' : 'Escolher'}</span>
                             </button>
                           )
                         }
