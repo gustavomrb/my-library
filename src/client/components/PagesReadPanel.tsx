@@ -17,15 +17,15 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
   const [excludedOpen, setExcludedOpen] = useState(false);
   const summary = useMemo(() => summarizePagesRead(books), [books]);
 
-  if (summary.totalScalePages === 0 && summary.excludedBooks.length === 0) {
+  if (summary.totalMeasuredPages === 0 && summary.excludedBooks.length === 0) {
     return null;
   }
 
   const readPct =
-    summary.totalScalePages > 0 ? (summary.pagesRead / summary.totalScalePages) * 100 : 0;
+    summary.totalMeasuredPages > 0 ? (summary.pagesRead / summary.totalMeasuredPages) * 100 : 0;
   const remainingPct =
-    summary.totalScalePages > 0
-      ? (summary.inProgressRemainingPages / summary.totalScalePages) * 100
+    summary.totalMeasuredPages > 0
+      ? (summary.inProgressRemainingPages / summary.totalMeasuredPages) * 100
       : 0;
   const excludedCount = summary.excludedBooks.length;
 
@@ -39,7 +39,7 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
         {formatNumber(summary.pagesRead)}
         <span className="text-[15px] font-semibold text-[var(--muted)] tracking-normal">
           {' '}
-          de {formatNumber(summary.totalScalePages)}
+          de {formatNumber(summary.totalMeasuredPages)}
         </span>
       </p>
 

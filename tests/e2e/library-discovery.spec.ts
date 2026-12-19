@@ -591,8 +591,10 @@ test('Exibe painel global de Páginas lidas na Biblioteca, lista excluídos e n�
   await excludedToggle.click();
   await expect(panel.getByRole('link', { name: 'Livro Sem Páginas' })).toBeVisible();
 
-  // Trocar de aba ou filtrar por busca não altera os números globais
+  // Trocar de aba, aplicar filtro ou buscar não altera os números globais
   await page.getByRole('tab', { name: /Lista de desejos/ }).click();
+  await expect(panel).toContainText('500 de 1.200');
+  await page.getByRole('button', { name: 'Favoritos', exact: true }).click();
   await expect(panel).toContainText('500 de 1.200');
   await page.getByLabel('Buscar na Biblioteca').fill('Desejo');
   await expect(panel).toContainText('500 de 1.200');

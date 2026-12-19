@@ -82,7 +82,7 @@ describe('summarizePagesRead', () => {
 
     expect(summary.pagesRead).toBe(890);
     expect(summary.inProgressRemainingPages).toBe(350);
-    expect(summary.totalScalePages).toBe(1940);
+    expect(summary.totalMeasuredPages).toBe(1940);
     expect(summary.unreadPages).toBe(700);
   });
 
@@ -120,7 +120,7 @@ describe('summarizePagesRead', () => {
     ]);
 
     expect(summary.pagesRead).toBe(200);
-    expect(summary.totalScalePages).toBe(200);
+    expect(summary.totalMeasuredPages).toBe(200);
     expect(summary.excludedBooks.map((b) => b.id)).toEqual([
       acervoSemPaginas.id,
       lidoSemPaginas.id,
@@ -139,14 +139,14 @@ describe('summarizePagesRead', () => {
     expect(before.inProgressRemainingPages).toBe(0);
     expect(after.pagesRead).toBe(0);
     expect(after.inProgressRemainingPages).toBe(412);
-    expect(after.totalScalePages).toBe(412);
+    expect(after.totalMeasuredPages).toBe(412);
   });
 
   it('retorna zeros para Biblioteca vazia', () => {
     expect(summarizePagesRead([])).toEqual({
       pagesRead: 0,
       inProgressRemainingPages: 0,
-      totalScalePages: 0,
+      totalMeasuredPages: 0,
       unreadPages: 0,
       excludedBooks: [],
     });

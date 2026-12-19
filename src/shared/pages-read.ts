@@ -3,7 +3,7 @@ import { clamp, type Book } from './books.js';
 export interface PagesReadSummary {
   pagesRead: number;
   inProgressRemainingPages: number;
-  totalScalePages: number;
+  totalMeasuredPages: number;
   unreadPages: number;
   excludedBooks: Book[];
 }
@@ -11,7 +11,7 @@ export interface PagesReadSummary {
 export function summarizePagesRead(books: Book[]): PagesReadSummary {
   let pagesRead = 0;
   let inProgressRemainingPages = 0;
-  let totalScalePages = 0;
+  let totalMeasuredPages = 0;
   const excludedBooks: Book[] = [];
 
   for (const book of books) {
@@ -24,7 +24,7 @@ export function summarizePagesRead(books: Book[]): PagesReadSummary {
       continue;
     }
 
-    totalScalePages += book.totalPages;
+    totalMeasuredPages += book.totalPages;
 
     if (book.readingStatus === 'lido') {
       pagesRead += book.totalPages;
@@ -37,12 +37,12 @@ export function summarizePagesRead(books: Book[]): PagesReadSummary {
     }
   }
 
-  const unreadPages = Math.max(0, totalScalePages - pagesRead - inProgressRemainingPages);
+  const unreadPages = Math.max(0, totalMeasuredPages - pagesRead - inProgressRemainingPages);
 
   return {
     pagesRead,
     inProgressRemainingPages,
-    totalScalePages,
+    totalMeasuredPages,
     unreadPages,
     excludedBooks,
   };
