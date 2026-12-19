@@ -55,16 +55,26 @@ test('progresso sincronizado, atalho de 100%, avaliação/favorito e todas as tr
     page.getByText('A Avaliação e o Favorito ficam disponíveis assim que você iniciar a leitura'),
   ).toBeVisible();
 
-  // 2. Transição Não iniciado -> Lendo: sugere Data de início = hoje (editável e removível)
+  // 2. Transição Não iniciado -> Lendo: sugere Data de início = hoje em formato BR (editável e removível)
   await page.getByLabel('Estado de leitura').selectOption('lendo');
   const startDateInput = page.getByLabel('Data de início', { exact: true });
-  await expect(startDateInput).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(startDateInput).toHaveValue(/^\d{2}\/\d{2}\/\d{4}$/);
 
-  // Data removível e editável
+  // Data removível, editável via digitação BR e via calendário customizado
   await page.getByRole('button', { name: 'Limpar data de início' }).click();
   await expect(startDateInput).toHaveValue('');
-  await startDateInput.fill('2026-01-10');
-  await expect(startDateInput).toHaveValue('2026-01-10');
+  await startDateInput.fill('10/01/2026');
+  await expect(startDateInput).toHaveValue('10/01/2026');
+
+  // Abre o calendário customizado, navega e seleciona um dia em pt-BR, depois volta para 10/01/2026
+  await page.getByRole('button', { name: 'Abrir calendário de data de início' }).click();
+  const startCalendar = page.getByRole('dialog', { name: 'Calendário de data de início' });
+  await expect(startCalendar).toBeVisible();
+  await startCalendar.getByRole('button', { name: '15 de janeiro de 2026' }).click();
+  await expect(startCalendar).toBeHidden();
+  await expect(startDateInput).toHaveValue('15/01/2026');
+  await startDateInput.fill('10/01/2026');
+  await expect(startDateInput).toHaveValue('10/01/2026');
 
   // Favorito independente de estrelas funciona em Lendo
   await expect(headerFav).toBeEnabled();
@@ -99,15 +109,20 @@ test('progresso sincronizado, atalho de 100%, avaliação/favorito e todas as tr
   const hundredShortcut = page.getByRole('region', { name: 'Atalho para concluir leitura' });
   await expect(hundredShortcut).toBeVisible();
 
-  // 4. Atalho "Marcar como Lido" ajusta 100%, sugere Data de término e abre painel pulável ("Agora não")
+  // 4. Atalho "Marcar como Lido" ajusta 100%, sugere Data de término em formato BR e abre painel pulável ("Agora não")
   await hundredShortcut.getByRole('button', { name: 'Marcar como Lido' }).click();
   const closureDialog = page.getByRole('dialog', { name: 'Leitura concluída' });
   await expect(closureDialog).toBeVisible();
+  await expect(closureDialog.getByLabel('Data de término', { exact: true })).toHaveValue(
+    /^\d{2}\/\d{2}\/\d{4}$/,
+  );
   await closureDialog.getByRole('button', { name: 'Agora não' }).click();
   await expect(closureDialog).toBeHidden();
 
   await expect(page.getByLabel('Estado de leitura')).toHaveValue('lido');
-  await expect(page.getByLabel('Data de término', { exact: true })).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByLabel('Data de término', { exact: true })).toHaveValue(
+    /^\d{2}\/\d{2}\/\d{4}$/,
+  );
   await expect(page.getByText('Página 250 de 250 (100%)')).toBeVisible();
 
   // 5. Avaliação com meias estrelas (4,5★) + impressão geral privada, parcial e removível
@@ -150,9 +165,10 @@ test('progresso sincronizado, atalho de 100%, avaliação/favorito e todas as tr
     name: 'Sugestão de data de início da releitura',
   });
   await expect(rereadBanner).toBeVisible();
+  await expect(rereadBanner).toContainText('10/01/2026');
   await rereadBanner.getByRole('button', { name: 'Atualizar para hoje' }).click();
   await expect(rereadBanner).toBeHidden();
-  await expect(page.getByLabel('Data de início', { exact: true })).not.toHaveValue('2026-01-10');
+  await expect(page.getByLabel('Data de início', { exact: true })).not.toHaveValue('10/01/2026');
 
   // Avança para 40% (página 100) antes de abandonar
   await page.getByRole('button', { name: /0% · Progresso/ }).click();

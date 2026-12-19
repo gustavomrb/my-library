@@ -278,40 +278,55 @@ function extractHardcoverAuthors(cachedContributors: unknown): string[] {
 
 function extractHardcoverTags(cachedTags: unknown): string[] {
   if (!cachedTags) return [];
-  const tags: string[] = [];
+
+  interface ScoredTag {
+    label: string;
+    count: number | null;
+    index: number;
+  }
+
+  const scored: ScoredTag[] = [];
   const collect = (items: unknown) => {
     if (!Array.isArray(items)) return;
     for (const item of items) {
       if (typeof item === 'string' && item.trim()) {
-        tags.push(item.trim());
+        scored.push({ label: item.trim(), count: null, index: scored.length });
       } else if (typeof item === 'object' && item !== null) {
-        const record = item as { tag?: unknown; name?: unknown };
-        if (typeof record.tag === 'string' && record.tag.trim()) {
-          tags.push(record.tag.trim());
-        } else if (typeof record.name === 'string' && record.name.trim()) {
-          tags.push(record.name.trim());
-        }
+        const record = item as { tag?: unknown; name?: unknown; count?: unknown };
+        const label =
+          typeof record.tag === 'string' && record.tag.trim()
+            ? record.tag.trim()
+            : typeof record.name === 'string' && record.name.trim()
+              ? record.name.trim()
+              : null;
+        if (!label) continue;
+        const count =
+          typeof record.count === 'number' && Number.isFinite(record.count)
+            ? record.count
+            : null;
+        scored.push({ label, count, index: scored.length });
       }
     }
   };
 
   if (Array.isArray(cachedTags)) {
     collect(cachedTags);
-    return tags;
-  }
-
-  if (typeof cachedTags === 'object' && cachedTags !== null) {
+  } else if (typeof cachedTags === 'object' && cachedTags !== null) {
     const record = cachedTags as Record<string, unknown>;
     if ('Genre' in record) collect(record.Genre);
     if ('genre' in record) collect(record.genre);
-    if (tags.length === 0) {
-      for (const value of Object.values(record)) {
-        collect(value);
-      }
-    }
   }
 
-  return tags;
+  scored.sort((a, b) => {
+    if (a.count !== null && b.count !== null && a.count !== b.count) {
+      return b.count - a.count;
+    }
+    if (a.count !== null && b.count === null) return -1;
+    if (a.count === null && b.count !== null) return 1;
+    return a.index - b.index;
+  });
+
+  return scored.map((entry) => entry.label);
 }
 
 function isBrazilianPortugueseLanguage(edition: HardcoverEdition): boolean {
@@ -333,49 +348,48 @@ function isPortugueseHardcoverEdition(edition: HardcoverEdition): boolean {
   return label.startsWith('portug');
 }
 
-function isBrazilianHardcoverEdition(edition: HardcoverEdition): boolean {
-  const countryCode2 = edition.country?.code2?.trim().toLowerCase();
-  const countryCode3 = edition.country?.code3?.trim().toLowerCase();
-  const countryName = normalizeSearchText(edition.country?.name ?? '');
-  if (
-    countryCode2 === 'br' ||
-    countryCode3 === 'bra' ||
-    countryName === 'brazil' ||
-    countryName === 'brasil'
-  ) {
-    return true;
-  }
-
+function hasEditionIsbnPrefix(
+  edition: HardcoverEdition,
+  prefixes13: readonly string[],
+  prefixes10: readonly string[],
+): boolean {
   const isbn13 = normalizeIsbn(edition.isbn_13);
-  if (isbn13 && (isbn13.startsWith('97885') || isbn13.startsWith('97865'))) {
+  if (isbn13 && prefixes13.some((prefix) => isbn13.startsWith(prefix))) {
     return true;
   }
   const isbn10 = normalizeIsbn(edition.isbn_10);
-  if (isbn10 && isbn10.length === 10 && (isbn10.startsWith('85') || isbn10.startsWith('65'))) {
+  if (isbn10 && isbn10.length === 10 && prefixes10.some((prefix) => isbn10.startsWith(prefix))) {
     return true;
   }
-
   return false;
 }
 
-function isPortugalHardcoverEdition(edition: HardcoverEdition): boolean {
+function matchesEditionCountry(
+  edition: HardcoverEdition,
+  code2: string,
+  code3: string,
+  names: readonly string[],
+): boolean {
   const countryCode2 = edition.country?.code2?.trim().toLowerCase();
   const countryCode3 = edition.country?.code3?.trim().toLowerCase();
   const countryName = normalizeSearchText(edition.country?.name ?? '');
-  if (countryCode2 === 'pt' || countryCode3 === 'prt' || countryName === 'portugal') {
-    return true;
-  }
+  return countryCode2 === code2 || countryCode3 === code3 || names.includes(countryName);
+}
 
-  const isbn13 = normalizeIsbn(edition.isbn_13);
-  if (isbn13 && (isbn13.startsWith('978972') || isbn13.startsWith('978989'))) {
-    return true;
-  }
-  const isbn10 = normalizeIsbn(edition.isbn_10);
-  if (isbn10 && isbn10.length === 10 && (isbn10.startsWith('972') || isbn10.startsWith('989'))) {
-    return true;
-  }
+function hasBrazilianIsbn(edition: HardcoverEdition): boolean {
+  return hasEditionIsbnPrefix(edition, ['97885', '97865'], ['85', '65']);
+}
 
-  return false;
+function hasPortugalIsbn(edition: HardcoverEdition): boolean {
+  return hasEditionIsbnPrefix(edition, ['978972', '978989'], ['972', '989']);
+}
+
+function isBrazilianCountry(edition: HardcoverEdition): boolean {
+  return matchesEditionCountry(edition, 'br', 'bra', ['brazil', 'brasil']);
+}
+
+function isPortugalCountry(edition: HardcoverEdition): boolean {
+  return matchesEditionCountry(edition, 'pt', 'prt', ['portugal']);
 }
 
 function scoreHardcoverEdition(
@@ -400,9 +414,14 @@ function scoreHardcoverEdition(
   }
 
   if (options?.preferBrazil) {
-    if (isBrazilianPortugueseLanguage(edition)) score += 12;
-    if (isBrazilianHardcoverEdition(edition)) score += 10;
-    else if (isPortugalHardcoverEdition(edition)) score -= 10;
+    const brIsbn = hasBrazilianIsbn(edition);
+    if (brIsbn) score += 20;
+    else if (hasPortugalIsbn(edition)) score -= 15;
+
+    if (isBrazilianPortugueseLanguage(edition)) score += 8;
+
+    if (isBrazilianCountry(edition)) score += 6;
+    else if (!brIsbn && isPortugalCountry(edition)) score -= 6;
   }
 
   return score;

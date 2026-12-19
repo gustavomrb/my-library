@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, Plus, Sparkles, X } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import {
+  BASE_GENRE_GROUPS,
   BASE_GENRES,
   BOOK_FORMATS,
   BOOK_FORMAT_LABELS,
@@ -435,41 +436,59 @@ export function BookMetadataFields({
           Gêneros <span className="font-normal text-[var(--muted)]">(toque para selecionar ou adicione livremente)</span>
         </legend>
 
-        <div className="flex flex-wrap gap-1.5">
-          {BASE_GENRES.map((genre) => {
-            const selected = value.genres.some(
-              (item) => item.toLocaleLowerCase('pt-BR') === genre.toLocaleLowerCase('pt-BR'),
-            );
-            return (
-              <button
-                key={genre}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => toggleGenre(genre)}
-                className={[
-                  'px-3 py-1.5 rounded-full text-[12.5px] font-medium border transition-colors cursor-pointer',
-                  selected
-                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30 font-semibold'
-                    : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
-                ].join(' ')}
-              >
-                {genre}
-              </button>
-            );
-          })}
-
-          {customGenres.map((genre) => (
-            <button
-              key={genre}
-              type="button"
-              aria-pressed={true}
-              onClick={() => toggleGenre(genre)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border bg-[var(--accent-tint)] text-[var(--accent-dark)] border-[var(--accent)]/30 cursor-pointer"
-            >
-              <span>{genre}</span>
-              <X className="w-3.5 h-3.5" />
-            </button>
+        <div className="space-y-2.5">
+          {BASE_GENRE_GROUPS.map((group) => (
+            <div key={group.id} className="space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                {group.label}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {group.genres.map((genre) => {
+                  const selected = value.genres.some(
+                    (item) => item.toLocaleLowerCase('pt-BR') === genre.toLocaleLowerCase('pt-BR'),
+                  );
+                  return (
+                    <button
+                      key={genre}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => toggleGenre(genre)}
+                      className={[
+                        'px-3 py-1.5 rounded-full text-[12.5px] font-medium border transition-colors cursor-pointer',
+                        selected
+                          ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30 font-semibold'
+                          : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
+                      ].join(' ')}
+                    >
+                      {genre}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           ))}
+
+          {customGenres.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                Personalizados
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {customGenres.map((genre) => (
+                  <button
+                    key={genre}
+                    type="button"
+                    aria-pressed={true}
+                    onClick={() => toggleGenre(genre)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border bg-[var(--accent-tint)] text-[var(--accent-dark)] border-[var(--accent)]/30 cursor-pointer"
+                  >
+                    <span>{genre}</span>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 max-w-md">

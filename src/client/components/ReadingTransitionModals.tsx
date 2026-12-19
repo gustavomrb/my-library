@@ -9,6 +9,7 @@ import {
   type AbandonmentReason,
   type Book,
 } from '@shared/books';
+import { DatePickerInput } from './DatePickerInput';
 import { ProgressRing } from './ProgressRing';
 import { FavoriteTogglePill } from './ReadingSummaryCards';
 import { StarRatingInput } from './StarRatingInput';
@@ -318,7 +319,7 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
   const [ratingHalfStars, setRatingHalfStars] = useState<number | null>(book.ratingHalfStars);
   const [isFavorite, setIsFavorite] = useState<boolean>(book.isFavorite);
   const [impressionText, setImpressionText] = useState<string>(book.impressionText ?? '');
-  const [finishedAt, setFinishedAt] = useState<string>(book.finishedAt ?? '');
+  const [finishedAt, setFinishedAt] = useState<string | null>(book.finishedAt);
 
   return (
     <ModalShell
@@ -376,19 +377,20 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
             {finishedAt && (
               <button
                 type="button"
-                onClick={() => setFinishedAt('')}
+                onClick={() => setFinishedAt(null)}
                 className="text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
               >
                 Remover data
               </button>
             )}
           </div>
-          <input
+          <DatePickerInput
             id="closure-finished-at"
-            type="date"
+            disabled={busy}
             value={finishedAt}
-            onChange={(e) => setFinishedAt(e.target.value)}
-            className="soft-input"
+            onChange={setFinishedAt}
+            calendarAriaLabel="Calendário de data de término"
+            openCalendarAriaLabel="Abrir calendário de data de término"
           />
         </div>
       </div>
@@ -410,7 +412,7 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
               ratingHalfStars,
               isFavorite,
               impressionText: impressionText.trim() ? impressionText.trim() : null,
-              finishedAt: finishedAt.trim() ? finishedAt.trim() : null,
+              finishedAt,
             })
           }
           className="flex-[1.3] soft-btn-primary px-4 py-2.5 text-[13.5px] cursor-pointer"

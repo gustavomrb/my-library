@@ -106,12 +106,16 @@ export function getLocalTodayIsoDate(now: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-function isValidIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [yearStr, monthStr, dayStr] = value.split('-');
-  const year = Number(yearStr);
-  const month = Number(monthStr);
-  const day = Number(dayStr);
+export interface IsoDateParts {
+  year: number;
+  month: number; // 1..12
+  day: number; // 1..31
+}
+
+export function isRealCalendarDate(year: number, month: number, day: number): boolean {
+  if (year < 1000 || year > 9999) return false;
+  if (month < 1 || month > 12) return false;
+  if (day < 1 || day > 31) return false;
   const date = new Date(Date.UTC(year, month - 1, day));
   return (
     date.getUTCFullYear() === year &&
@@ -120,27 +124,65 @@ function isValidIsoDate(value: string): boolean {
   );
 }
 
-export const BASE_GENRES = [
+export function parseIsoDateParts(iso: string | null | undefined): IsoDateParts | null {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const [yearStr, monthStr, dayStr] = iso.split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+  if (!isRealCalendarDate(year, month, day)) return null;
+  return { year, month, day };
+}
+
+function isValidIsoDate(value: string): boolean {
+  return parseIsoDateParts(value) !== null;
+}
+
+export const FICTION_BASE_GENRES = [
   'Romance',
   'Fantasia',
   'Ficção científica',
+  'Aventura',
   'Suspense e Mistério',
   'Terror',
+  'Ficção histórica',
   'Ficção literária',
   'Clássico',
+  'Humor',
   'Jovem adulto (YA)',
-  'Infantojuvenil',
+  'Infanto Juvenil',
+  'LGBTQ+',
   'Contos e Crônicas',
   'Poesia',
-  'Biografia e Memórias',
-  'História',
-  'Autoajuda',
-  'Psicologia',
-  'Negócios e Finanças',
-  'Ciência e Sociedade',
   'Quadrinhos e Mangás',
 ] as const;
+
+export const NONFICTION_BASE_GENRES = [
+  'Não-ficção',
+  'Biografia e Memórias',
+  'História',
+  'True Crime',
+  'Ciência',
+  'Filosofia',
+  'Política e Sociedade',
+  'Psicologia',
+  'Autoajuda',
+  'Negócios e Finanças',
+  'Tecnologia',
+  'Religião e Espiritualidade',
+  'Artes e Cultura',
+] as const;
+
+export const BASE_GENRES = [
+  ...FICTION_BASE_GENRES,
+  ...NONFICTION_BASE_GENRES,
+] as const;
 export type BaseGenre = (typeof BASE_GENRES)[number];
+
+export const BASE_GENRE_GROUPS = [
+  { id: 'fiction', label: 'Ficção', genres: FICTION_BASE_GENRES },
+  { id: 'nonfiction', label: 'Não-ficção', genres: NONFICTION_BASE_GENRES },
+] as const;
 
 export function deduplicateStrings(values: string[]): string[] {
   const seen = new Set<string>();

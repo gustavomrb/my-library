@@ -166,7 +166,7 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(allBody.lang).toBe('all');
     expect(allBody.results).toHaveLength(2);
     expect(allBody.results[1]?.language).toBe('Inglês');
-    expect(allBody.results[1]?.genres).toEqual(['Fantasia', 'Ficção científica']);
+    expect(allBody.results[1]?.genres).toEqual(['Ficção científica', 'Fantasia']);
   });
 
   it('faz fallback para Open Library em GET /api/books/search quando Google Books falha ou retorna vazio, e retorna 502 quando todos falham', async () => {
@@ -234,7 +234,7 @@ describe('API de busca externa de metadados e enriquecimento', () => {
       provider: 'open_library',
       title: 'A Casa no Mar Cerúleo',
       language: 'Português',
-      genres: ['Romance', 'Fantasia'],
+      genres: ['Fantasia', 'Romance'],
       externalRating: 4.57,
       externalRatingsCount: 2810,
     });
@@ -535,7 +535,7 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(foreignBody.result).toMatchObject({
       title: 'Pachinko',
       language: 'Inglês',
-      genres: ['Ficção literária'],
+      genres: ['Ficção histórica', 'Ficção literária'],
       externalRating: 4.3,
       externalRatingsCount: 4100,
     });
@@ -2666,6 +2666,80 @@ describe('API de busca externa de metadados e enriquecimento', () => {
       { title: 'Harry Potter e a Pedra Filosofal', vol: 1 },
       { title: 'Harry Potter: The Prequel', vol: 0.5 },
       { title: 'Harry Potter and the Cursed Child', vol: null },
+    ]);
+  });
+
+  it('prioriza ISBN brasileiro acima de country e language inconsistentes na Hardcover', async () => {
+    const fetchMock = vi.fn(async (_input: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { query?: string };
+      if (body.query?.includes('HardcoverSearchBooks')) {
+        return new Response(JSON.stringify({ data: { search: { ids: ['5001'] } } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+
+      return new Response(
+        JSON.stringify({
+          data: {
+            books: [
+              {
+                id: 5001,
+                title: 'Dune',
+                cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                editions: [
+                  {
+                    id: 1,
+                    title: 'Duna (sem ISBN BR mas marcada pb + br)',
+                    isbn_13: null,
+                    isbn_10: null,
+                    pages: 680,
+                    release_date: '2017-01-01',
+                    cached_image: { url: 'https://assets.hardcover.app/duna-pb-no-isbn.jpg' },
+                    publisher: { name: 'Editora Genérica' },
+                    country: { code2: 'br', code3: 'bra', name: 'Brazil' },
+                    language: { code2: 'pb', code3: 'pob', language: 'Portuguese (BR)' },
+                  },
+                  {
+                    id: 2,
+                    title: 'Duna (ISBN BR com country/language inconsistentes)',
+                    isbn_13: '9788576573135',
+                    isbn_10: null,
+                    pages: 680,
+                    release_date: '2017-01-01',
+                    cached_image: { url: 'https://assets.hardcover.app/duna-aleph.jpg' },
+                    publisher: { name: 'Aleph' },
+                    country: { code2: 'pt', code3: 'prt', name: 'Portugal' },
+                    language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                  },
+                ],
+                book_series: [],
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    const httpClient = createHttpBookMetadataClient({
+      hardcoverApiToken: 'hc-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const results = await httpClient.searchHardcover('Duna', 'pt');
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      title: 'Duna (ISBN BR com country/language inconsistentes)',
+      isbn: '9788576573135',
+      publisher: 'Aleph',
+      coverUrl: 'https://assets.hardcover.app/duna-aleph.jpg',
+    });
+
+    const covers = await httpClient.searchHardcoverCovers('Duna');
+    expect(covers.map((c) => c.coverUrl)).toEqual([
+      'https://assets.hardcover.app/duna-aleph.jpg',
+      'https://assets.hardcover.app/duna-pb-no-isbn.jpg',
     ]);
   });
 });

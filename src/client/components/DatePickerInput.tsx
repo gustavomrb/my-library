@@ -1,0 +1,464 @@
+import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { getLocalTodayIsoDate } from '@shared/books';
+import {
+  PT_BR_MONTHS,
+  PT_BR_WEEKDAYS,
+  buildCalendarMonthGrid,
+  formatIsoDateLongPtBr,
+  formatIsoDateToBr,
+  maskBrDateInput,
+  parseBrDateToIso,
+  parseIsoDateParts,
+} from '../lib/date-br';
+
+export interface DatePickerInputProps {
+  id: string;
+  value: string | null;
+  onChange: (next: string | null) => void;
+  disabled?: boolean;
+  placeholder?: string;
+  calendarAriaLabel?: string;
+  openCalendarAriaLabel?: string;
+}
+
+interface PopoverCoords {
+  top: number;
+  left: number;
+  width: number;
+}
+
+const POPOVER_WIDTH = 304;
+const POPOVER_ESTIMATED_HEIGHT = 344;
+const VIEWPORT_MARGIN = 12;
+
+export function DatePickerInput({
+  id,
+  value,
+  onChange,
+  disabled = false,
+  placeholder = 'dd/mm/aaaa',
+  calendarAriaLabel = 'Calendário',
+  openCalendarAriaLabel = 'Abrir calendário',
+}: DatePickerInputProps) {
+  const todayIso = getLocalTodayIsoDate();
+  const todayParts = parseIsoDateParts(todayIso)!;
+
+  const [text, setText] = useState<string>(() => formatIsoDateToBr(value));
+  const [invalid, setInvalid] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  const initialParts = parseIsoDateParts(value) ?? todayParts;
+  const [viewYear, setViewYear] = useState<number>(initialParts.year);
+  const [viewMonth, setViewMonth] = useState<number>(initialParts.month); // 1..12
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<PopoverCoords | null>(null);
+
+  // Mantém o texto sincronizado quando `value` muda externamente (ex.: limpar, hoje, troca de Estado de leitura)
+  useEffect(() => {
+    setText(formatIsoDateToBr(value));
+    setInvalid(false);
+    const parts = parseIsoDateParts(value);
+    if (parts) {
+      setViewYear(parts.year);
+      setViewMonth(parts.month);
+    }
+  }, [value]);
+
+  const updatePopoverPosition = useCallback(() => {
+    const anchor = containerRef.current;
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const width = Math.min(POPOVER_WIDTH, window.innerWidth - VIEWPORT_MARGIN * 2);
+    const popoverHeight = popoverRef.current?.offsetHeight || POPOVER_ESTIMATED_HEIGHT;
+
+    const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_MARGIN;
+    const spaceAbove = rect.top - VIEWPORT_MARGIN;
+    const placeAbove = spaceBelow < popoverHeight && spaceAbove > spaceBelow;
+
+    const rawTop = placeAbove ? rect.top - popoverHeight - 6 : rect.bottom + 6;
+    const top = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(rawTop, window.innerHeight - popoverHeight - VIEWPORT_MARGIN),
+    );
+    const left = Math.max(
+      VIEWPORT_MARGIN,
+      Math.min(rect.left, window.innerWidth - width - VIEWPORT_MARGIN),
+    );
+
+    setCoords({ top, left, width });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updatePopoverPosition();
+  }, [open, updatePopoverPosition, viewYear, viewMonth]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function handlePointerDown(event: MouseEvent) {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (containerRef.current?.contains(target)) return;
+      if (popoverRef.current?.contains(target)) return;
+      setOpen(false);
+    }
+
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        inputRef.current?.focus();
+      }
+    }
+
+    function handleReposition() {
+      updatePopoverPosition();
+    }
+
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown, { capture: true });
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, { capture: true, passive: true });
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown, { capture: true });
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, { capture: true });
+    };
+  }, [open, updatePopoverPosition]);
+
+  useEffect(() => {
+    if (disabled && open) {
+      setOpen(false);
+    }
+  }, [disabled, open]);
+
+  const cells = useMemo(() => buildCalendarMonthGrid(viewYear, viewMonth), [viewYear, viewMonth]);
+
+  const yearOptions = useMemo(() => {
+    const minYear = Math.min(1900, viewYear);
+    const maxYear = Math.max(todayParts.year + 10, viewYear);
+    const list: number[] = [];
+    for (let y = maxYear; y >= minYear; y--) {
+      list.push(y);
+    }
+    return list;
+  }, [todayParts.year, viewYear]);
+
+  function openCalendar() {
+    if (disabled) return;
+    const parts = parseIsoDateParts(value) ?? todayParts;
+    setViewYear(parts.year);
+    setViewMonth(parts.month);
+    setOpen(true);
+  }
+
+  function toggleCalendar() {
+    if (open) {
+      setOpen(false);
+    } else {
+      openCalendar();
+    }
+  }
+
+  function handleInputChange(raw: string) {
+    const masked = maskBrDateInput(raw);
+    setText(masked);
+
+    if (masked === '') {
+      setInvalid(false);
+      if (value !== null) {
+        onChange(null);
+      }
+      return;
+    }
+
+    if (masked.length === 10) {
+      const iso = parseBrDateToIso(masked);
+      if (iso) {
+        setInvalid(false);
+        const parts = parseIsoDateParts(iso);
+        if (parts) {
+          setViewYear(parts.year);
+          setViewMonth(parts.month);
+        }
+        if (iso !== value) {
+          onChange(iso);
+        }
+      } else {
+        setInvalid(true);
+      }
+      return;
+    }
+
+    setInvalid(false);
+  }
+
+  function handleInputBlur() {
+    const trimmed = text.trim();
+    if (trimmed === '') {
+      setInvalid(false);
+      if (value !== null) {
+        onChange(null);
+      }
+      return;
+    }
+
+    const iso = parseBrDateToIso(trimmed);
+    if (iso) {
+      setInvalid(false);
+      if (iso !== value) {
+        onChange(iso);
+      }
+      return;
+    }
+
+    // Reverte para o último valor válido caso a digitação esteja incompleta ou inválida
+    setText(formatIsoDateToBr(value));
+    setInvalid(false);
+  }
+
+  function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'ArrowDown' && !open) {
+      event.preventDefault();
+      openCalendar();
+    }
+  }
+
+  function goToPreviousMonth() {
+    if (viewMonth === 1) {
+      setViewYear((y) => y - 1);
+      setViewMonth(12);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  }
+
+  function goToNextMonth() {
+    if (viewMonth === 12) {
+      setViewYear((y) => y + 1);
+      setViewMonth(1);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  }
+
+  function handleSelectIso(iso: string) {
+    setText(formatIsoDateToBr(iso));
+    setInvalid(false);
+    const parts = parseIsoDateParts(iso);
+    if (parts) {
+      setViewYear(parts.year);
+      setViewMonth(parts.month);
+    }
+    setOpen(false);
+    if (iso !== value) {
+      onChange(iso);
+    }
+  }
+
+  function handleSelectToday() {
+    handleSelectIso(getLocalTodayIsoDate());
+  }
+
+  function handleClearFromCalendar() {
+    setText('');
+    setInvalid(false);
+    setOpen(false);
+    if (value !== null) {
+      onChange(null);
+    }
+  }
+
+  const popover =
+    open && coords
+      ? createPortal(
+          <div
+            ref={popoverRef}
+            role="dialog"
+            aria-modal="false"
+            aria-label={calendarAriaLabel}
+            style={{
+              position: 'fixed',
+              top: `${coords.top}px`,
+              left: `${coords.left}px`,
+              width: `${coords.width}px`,
+            }}
+            className="z-[80] soft-card rounded-[20px] p-3.5 shadow-[0_16px_40px_rgba(60,24,38,0.18)] border border-[var(--border-strong)] select-none"
+          >
+            {/* Cabeçalho de mês/ano */}
+            <div className="flex items-center justify-between gap-1.5 mb-3">
+              <button
+                type="button"
+                aria-label="Mês anterior"
+                onClick={goToPreviousMonth}
+                className="w-8 h-8 rounded-xl bg-[var(--bg)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer shrink-0"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              <div className="flex items-center gap-1.5 min-w-0">
+                <select
+                  aria-label="Mês"
+                  value={viewMonth}
+                  onChange={(e) => setViewMonth(Number(e.target.value))}
+                  className="h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[12.5px] font-display font-semibold text-[var(--ink)] outline-none focus:border-[var(--accent)] cursor-pointer"
+                >
+                  {PT_BR_MONTHS.map((monthName, idx) => (
+                    <option key={monthName} value={idx + 1}>
+                      {monthName}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Ano"
+                  value={viewYear}
+                  onChange={(e) => setViewYear(Number(e.target.value))}
+                  className="h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[12.5px] font-display font-semibold text-[var(--ink)] outline-none focus:border-[var(--accent)] cursor-pointer"
+                >
+                  {yearOptions.map((yearOption) => (
+                    <option key={yearOption} value={yearOption}>
+                      {yearOption}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                type="button"
+                aria-label="Próximo mês"
+                onClick={goToNextMonth}
+                className="w-8 h-8 rounded-xl bg-[var(--bg)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer shrink-0"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Dias da semana (Domingo a Sábado) */}
+            <div className="grid grid-cols-7 gap-1 mb-1">
+              {PT_BR_WEEKDAYS.map((weekday, idx) => (
+                <div
+                  key={`${weekday.full}-${idx}`}
+                  title={weekday.full}
+                  aria-label={weekday.full}
+                  className="h-7 grid place-items-center text-[11px] font-semibold text-[var(--muted)]"
+                >
+                  {weekday.short}
+                </div>
+              ))}
+            </div>
+
+            {/* Grade de dias */}
+            <div className="grid grid-cols-7 gap-1">
+              {cells.map((cell) => {
+                const isSelected = value === cell.iso;
+                const isToday = todayIso === cell.iso;
+                return (
+                  <button
+                    key={cell.iso}
+                    type="button"
+                    aria-label={formatIsoDateLongPtBr(cell.iso)}
+                    aria-pressed={isSelected}
+                    aria-current={isToday ? 'date' : undefined}
+                    onClick={() => handleSelectIso(cell.iso)}
+                    className={[
+                      'h-8 rounded-xl text-[12.5px] transition-colors cursor-pointer grid place-items-center',
+                      isSelected
+                        ? 'bg-[var(--accent)] text-white font-semibold shadow-xs'
+                        : isToday
+                          ? 'bg-[var(--accent-tint)] text-[var(--accent-dark)] font-semibold border border-[var(--accent)]/35 hover:bg-[var(--soft-hover)]'
+                          : cell.inCurrentMonth
+                            ? 'text-[var(--ink)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] font-medium'
+                            : 'text-[var(--muted-soft)] hover:bg-[var(--bg)] hover:text-[var(--ink-2)]',
+                    ].join(' ')}
+                  >
+                    {cell.day}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Rodapé rápido */}
+            <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-[var(--border)]">
+              <button
+                type="button"
+                onClick={handleSelectToday}
+                className="px-2.5 py-1 rounded-lg text-[12px] font-semibold text-[var(--accent-dark)] hover:bg-[var(--soft)] transition-colors cursor-pointer"
+              >
+                Hoje
+              </button>
+              {value !== null && (
+                <button
+                  type="button"
+                  onClick={handleClearFromCalendar}
+                  className="px-2.5 py-1 rounded-lg text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                >
+                  Limpar
+                </button>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )
+      : null;
+
+  return (
+    <div ref={containerRef} className="relative">
+      <div className="relative flex items-center">
+        <input
+          ref={inputRef}
+          id={id}
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={10}
+          disabled={disabled}
+          value={text}
+          placeholder={placeholder}
+          aria-invalid={invalid || undefined}
+          onChange={(e) => handleInputChange(e.target.value)}
+          onBlur={handleInputBlur}
+          onKeyDown={handleInputKeyDown}
+          className={[
+            'soft-input !pr-11 tabular-nums',
+            invalid ? '!border-[var(--danger)]' : '',
+          ].join(' ')}
+        />
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={openCalendarAriaLabel}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          onClick={toggleCalendar}
+          className="absolute right-1.5 w-8 h-8 rounded-lg text-[var(--muted)] hover:text-[var(--accent-dark)] hover:bg-[var(--soft)] disabled:opacity-40 disabled:cursor-not-allowed grid place-items-center transition-colors cursor-pointer"
+        >
+          <Calendar className="w-4 h-4" />
+        </button>
+      </div>
+      {invalid && (
+        <p role="alert" className="mt-1 text-[11.5px] font-medium text-[var(--danger)]">
+          Data inválida. Use o formato dd/mm/aaaa.
+        </p>
+      )}
+      {popover}
+    </div>
+  );
+}

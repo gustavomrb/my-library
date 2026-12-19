@@ -7,6 +7,7 @@ import {
   canRateReadingStatus,
   type Book,
 } from '@shared/books';
+import { DatePickerInput } from './DatePickerInput';
 import { ProgressRing } from './ProgressRing';
 import { StarRatingInput } from './StarRatingInput';
 
@@ -84,16 +85,13 @@ function ReadingDateField({
           </button>
         )}
       </div>
-      <input
+      <DatePickerInput
         id={id}
-        type="date"
         disabled={disabled}
-        value={value ?? ''}
-        onChange={(e) => {
-          const next = e.target.value.trim() || null;
-          onChange(next);
-        }}
-        className="soft-input"
+        value={value}
+        onChange={onChange}
+        calendarAriaLabel={`Calendário de ${label.toLocaleLowerCase('pt-BR')}`}
+        openCalendarAriaLabel={`Abrir calendário de ${label.toLocaleLowerCase('pt-BR')}`}
       />
     </div>
   );

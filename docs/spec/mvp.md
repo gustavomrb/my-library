@@ -185,8 +185,9 @@ Visual **Soft Modern** (somente modo claro, mobile-first, sem clichês de interf
 - **5 ordenações explícitas**: `Adicionados recentemente` *(padrão)*, `Lidos recentemente` (`data_termino` desc), `Melhor avaliados` (estrelas da leitora desc), `Título (A–Z)` e `Autor (A–Z)` (pelo primeiro **Autor**).
 
 ### 4.3 Lista base de Gêneros (PT-BR)
-Lista pré-selecionável em 1 toque (a leitora pode adicionar **Gêneros** personalizados livremente); o backend mapeia termos em inglês vindos do Google Books / Open Library para esta base:
-`Romance`, `Fantasia`, `Ficção científica`, `Suspense e Mistério`, `Terror`, `Ficção literária`, `Clássico`, `Jovem adulto (YA)`, `Infantojuvenil`, `Contos e Crônicas`, `Poesia`, `Biografia e Memórias`, `História`, `Autoajuda`, `Psicologia`, `Negócios e Finanças`, `Ciência e Sociedade`, `Quadrinhos e Mangás`.
+Lista pré-selecionável em 1 toque (a leitora pode adicionar **Gêneros** personalizados livremente), agrupada em **Ficção** e **Não-ficção**; o backend associa os gêneros vindos do Hardcover (`cached_tags.Genre`, ordenados por `count`) e dos provedores de fallback (BrasilAPI, Google Books e Open Library) para esta base:
+- **Ficção (16)**: `Romance`, `Fantasia`, `Ficção científica`, `Aventura`, `Suspense e Mistério`, `Terror`, `Ficção histórica`, `Ficção literária`, `Clássico`, `Humor`, `Jovem adulto (YA)`, `Infanto Juvenil`, `LGBTQ+`, `Contos e Crônicas`, `Poesia`, `Quadrinhos e Mangás`.
+- **Não-ficção (13)**: `Não-ficção`, `Biografia e Memórias`, `História`, `True Crime`, `Ciência`, `Filosofia`, `Política e Sociedade`, `Psicologia`, `Autoajuda`, `Negócios e Finanças`, `Tecnologia`, `Religião e Espiritualidade`, `Artes e Cultura`.
 
 ---
 

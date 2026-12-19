@@ -39,6 +39,7 @@ import {
   type Series,
 } from '@shared/series';
 import type { Shelf } from '@shared/shelves';
+import { formatIsoDateToBr } from '../lib/date-br';
 import { BookCover } from '../components/BookCover';
 import {
   BookMetadataFields,
@@ -1014,7 +1015,8 @@ export function BookDetailPage() {
               Atualizar data de início para a releitura?
             </p>
             <p className="text-[13px] text-[var(--muted)]">
-              A data de início atual está em <strong>{book.startedAt}</strong>. Você pode
+              A data de início atual está em{' '}
+              <strong>{formatIsoDateToBr(book.startedAt) || book.startedAt}</strong>. Você pode
               atualizá-la para hoje ou mantê-la como está.
             </p>
           </div>
