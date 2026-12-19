@@ -122,6 +122,135 @@ export function isBrazilianIsbn(isbn: string): boolean {
   return normalized.startsWith('97885') || normalized.startsWith('97865');
 }
 
+const PT_SYNOPSIS_STOPWORDS = new Set([
+  'de',
+  'da',
+  'do',
+  'das',
+  'dos',
+  'que',
+  'com',
+  'para',
+  'uma',
+  'um',
+  'por',
+  'mais',
+  'como',
+  'mas',
+  'nao',
+  'seu',
+  'sua',
+  'seus',
+  'suas',
+  'entre',
+  'sobre',
+  'pelo',
+  'pela',
+  'historia',
+  'livro',
+  'vida',
+  'mundo',
+  'quando',
+  'onde',
+  'quem',
+  'tambem',
+  'apos',
+  'ate',
+  'em',
+  'no',
+  'na',
+  'nos',
+  'nas',
+  'ao',
+  'aos',
+  'foi',
+  'sao',
+  'esta',
+  'este',
+  'essa',
+  'esse',
+  'num',
+  'numa',
+  'ser',
+  'tem',
+  'muito',
+  'ainda',
+  'depois',
+  'antes',
+  'sem',
+]);
+
+const EN_SYNOPSIS_STOPWORDS = new Set([
+  'the',
+  'and',
+  'of',
+  'to',
+  'in',
+  'is',
+  'that',
+  'for',
+  'with',
+  'from',
+  'this',
+  'his',
+  'her',
+  'their',
+  'which',
+  'who',
+  'into',
+  'about',
+  'when',
+  'where',
+  'what',
+  'they',
+  'them',
+  'have',
+  'has',
+  'was',
+  'were',
+  'will',
+  'would',
+  'book',
+  'story',
+  'world',
+  'life',
+  'not',
+  'but',
+  'are',
+  'been',
+  'an',
+  'by',
+  'on',
+  'at',
+  'as',
+  'it',
+  'its',
+  'he',
+  'she',
+  'you',
+  'your',
+  'our',
+  'out',
+  'one',
+  'all',
+]);
+
+export function looksLikePortugueseSynopsis(synopsis: string | null | undefined): boolean {
+  if (!synopsis) return false;
+  const words = normalizeSearchText(synopsis)
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+  let ptHits = 0;
+  let enHits = 0;
+  for (const word of words) {
+    if (PT_SYNOPSIS_STOPWORDS.has(word)) ptHits += 1;
+    if (EN_SYNOPSIS_STOPWORDS.has(word)) enHits += 1;
+  }
+  if (ptHits > enHits) return true;
+  if (enHits > ptHits) return false;
+  return /[ãõçêôáéíóúà]/i.test(synopsis);
+}
+
 export function formatExternalRating(rating: number): string {
   return rating.toFixed(1).replace('.', ',');
 }

@@ -62,11 +62,14 @@ import {
   createBook,
   fetchBootstrap,
   lookupExternalBookByIsbn,
-  resolveExternalBookSynopsis,
   searchExternalBooks,
 } from '../lib/books-api';
 import type { CompressedCoverResult } from '../lib/cover-compression';
 import { uploadBookCover } from '../lib/covers-api';
+import {
+  getExternalCandidateKey,
+  useExternalCandidateSelection,
+} from '../lib/use-external-candidate-selection';
 import { detectSeries } from '../lib/series-api';
 import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
@@ -181,9 +184,12 @@ export function AddBookPage() {
     scannedDuplicate,
   } = confirmSession;
   const saving = savingAction !== null;
-  const [selectingExternalKey, setSelectingExternalKey] = useState<string | null>(null);
+  const {
+    selectingKey: selectingExternalKey,
+    selectCandidate: selectExternalCandidate,
+    cancelSelection: cancelExternalSelection,
+  } = useExternalCandidateSelection();
   const searchRequestIdRef = useRef(0);
-  const selectRequestIdRef = useRef(0);
 
   useEffect(() => {
     if (pendingCover.kind !== 'upload') return;
@@ -202,7 +208,6 @@ export function AddBookPage() {
   useEffect(() => {
     return () => {
       detectAbortRef.current?.abort();
-      selectRequestIdRef.current += 1;
     };
   }, []);
 
@@ -354,8 +359,7 @@ export function AddBookPage() {
     }
 
     const requestId = ++searchRequestIdRef.current;
-    selectRequestIdRef.current += 1;
-    setSelectingExternalKey(null);
+    cancelExternalSelection();
     setSearching(true);
     setSearchError(null);
     setSearchWarning(null);
@@ -519,47 +523,29 @@ export function AddBookPage() {
     [libraryBooks],
   );
 
-  async function handleSelectExternalResult(candidate: ExternalBookMetadata) {
-    if (selectingExternalKey !== null) return;
+  function handleSelectExternalResult(candidate: ExternalBookMetadata) {
+    void selectExternalCandidate(candidate, (resolvedCandidate) => {
+      const hasHardcoverSeriesContext =
+        resolvedCandidate.provider === 'hardcover' ||
+        resolvedCandidate.providersUsed.includes('hardcover');
 
-    const candidateKey = `${candidate.provider}:${candidate.externalId}`;
-    const requestId = ++selectRequestIdRef.current;
-    setSelectingExternalKey(candidateKey);
-
-    const synopsisRes = await resolveExternalBookSynopsis({
-      title: candidate.title,
-      authors: candidate.authors,
-      isbn: candidate.isbn,
-      synopsis: candidate.synopsis,
+      startConfirmSession(
+        {
+          selectedExternal: resolvedCandidate,
+          pendingCover: resolvedCandidate.coverUrl
+            ? { kind: 'external', url: resolvedCandidate.coverUrl }
+            : { kind: 'typographic' },
+          manualPrefilledIsbn: false,
+          fromScanner: false,
+          scannedDuplicate: null,
+        },
+        externalBookToFormState(resolvedCandidate, initialOwnership),
+        {
+          detectInBackground: !resolvedCandidate.series && !hasHardcoverSeriesContext,
+          prefilledSeries: resolvedCandidate.series ?? null,
+        },
+      );
     });
-    if (requestId !== selectRequestIdRef.current) return;
-
-    setSelectingExternalKey(null);
-
-    const resolvedCandidate: ExternalBookMetadata = synopsisRes.ok
-      ? { ...candidate, synopsis: synopsisRes.data.synopsis }
-      : candidate;
-
-    const hasHardcoverSeriesContext =
-      resolvedCandidate.provider === 'hardcover' ||
-      resolvedCandidate.providersUsed.includes('hardcover');
-
-    startConfirmSession(
-      {
-        selectedExternal: resolvedCandidate,
-        pendingCover: resolvedCandidate.coverUrl
-          ? { kind: 'external', url: resolvedCandidate.coverUrl }
-          : { kind: 'typographic' },
-        manualPrefilledIsbn: false,
-        fromScanner: false,
-        scannedDuplicate: null,
-      },
-      externalBookToFormState(resolvedCandidate, initialOwnership),
-      {
-        detectInBackground: !resolvedCandidate.series && !hasHardcoverSeriesContext,
-        prefilledSeries: resolvedCandidate.series ?? null,
-      },
-    );
   }
 
   function handleBackToSearch() {
@@ -936,7 +922,7 @@ export function AddBookPage() {
 
               <ul aria-label="Resultados da busca externa" className="space-y-3">
                 {results.map((candidate) => {
-                  const candidateKey = `${candidate.provider}:${candidate.externalId}`;
+                  const candidateKey = getExternalCandidateKey(candidate);
                   const isSelectingThis = selectingExternalKey === candidateKey;
                   const existing = findExistingLibraryBook(candidate, libraryBooks);
                   return (

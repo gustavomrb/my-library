@@ -1,6 +1,7 @@
 import {
   isBrazilianIsbn,
   looksLikeIsbnQuery,
+  looksLikePortugueseSynopsis,
   normalizeExternalGenres,
   normalizeExternalRatingFields,
   normalizeIsbn,
@@ -239,139 +240,9 @@ export function normalizeRawExternalBook(
   };
 }
 
-const PT_SYNOPSIS_STOPWORDS = new Set([
-  'de',
-  'da',
-  'do',
-  'das',
-  'dos',
-  'que',
-  'com',
-  'para',
-  'uma',
-  'um',
-  'por',
-  'mais',
-  'como',
-  'mas',
-  'nao',
-  'seu',
-  'sua',
-  'seus',
-  'suas',
-  'entre',
-  'sobre',
-  'pelo',
-  'pela',
-  'historia',
-  'livro',
-  'vida',
-  'mundo',
-  'quando',
-  'onde',
-  'quem',
-  'tambem',
-  'apos',
-  'ate',
-  'em',
-  'no',
-  'na',
-  'nos',
-  'nas',
-  'ao',
-  'aos',
-  'foi',
-  'sao',
-  'esta',
-  'este',
-  'essa',
-  'esse',
-  'num',
-  'numa',
-  'ser',
-  'tem',
-  'muito',
-  'ainda',
-  'depois',
-  'antes',
-  'sem',
-]);
-
-const EN_SYNOPSIS_STOPWORDS = new Set([
-  'the',
-  'and',
-  'of',
-  'to',
-  'in',
-  'is',
-  'that',
-  'for',
-  'with',
-  'from',
-  'this',
-  'his',
-  'her',
-  'their',
-  'which',
-  'who',
-  'into',
-  'about',
-  'when',
-  'where',
-  'what',
-  'they',
-  'them',
-  'have',
-  'has',
-  'was',
-  'were',
-  'will',
-  'would',
-  'book',
-  'story',
-  'world',
-  'life',
-  'not',
-  'but',
-  'are',
-  'been',
-  'an',
-  'by',
-  'on',
-  'at',
-  'as',
-  'it',
-  'its',
-  'he',
-  'she',
-  'you',
-  'your',
-  'our',
-  'out',
-  'one',
-  'all',
-]);
-
-function looksLikePortugueseSynopsis(synopsis: string | null): boolean {
-  if (!synopsis) return false;
-  const words = normalizeSearchText(synopsis)
-    .split(/[^a-z]+/)
-    .filter(Boolean);
-  let ptHits = 0;
-  let enHits = 0;
-  for (const word of words) {
-    if (PT_SYNOPSIS_STOPWORDS.has(word)) ptHits += 1;
-    if (EN_SYNOPSIS_STOPWORDS.has(word)) enHits += 1;
-  }
-  if (ptHits > enHits) return true;
-  if (enHits > ptHits) return false;
-  return /[ãõçêôáéíóúà]/i.test(synopsis);
-}
-
 function mergeExternalBooks(
   primary: ExternalBookMetadata,
   secondary: ExternalBookMetadata,
-  preferPortugueseSynopsis = false,
 ): ExternalBookMetadata {
   const providersUsed = Array.from(new Set([...primary.providersUsed, ...secondary.providersUsed]));
   const genres = normalizeExternalGenres([...primary.genres, ...secondary.genres]);
@@ -381,7 +252,6 @@ function mergeExternalBooks(
   );
 
   const shouldReplaceWithPortugueseSynopsis =
-    preferPortugueseSynopsis &&
     secondary.synopsis !== null &&
     !looksLikePortugueseSynopsis(primary.synopsis) &&
     (secondary.provider === 'brasilapi' || looksLikePortugueseSynopsis(secondary.synopsis));
@@ -408,14 +278,11 @@ function mergeExternalBooks(
   };
 }
 
-function needsEnrichment(
-  book: ExternalBookMetadata,
-  preferPortugueseSynopsis = false,
-): boolean {
+function needsEnrichment(book: ExternalBookMetadata): boolean {
   return (
     !book.coverUrl ||
     !book.synopsis ||
-    (preferPortugueseSynopsis && !looksLikePortugueseSynopsis(book.synopsis)) ||
+    !looksLikePortugueseSynopsis(book.synopsis) ||
     book.totalPages === null ||
     !book.publisher ||
     book.publishedYear === null ||
@@ -479,7 +346,6 @@ export async function lookupBookMetadataByIsbn(
 
   const tracker = createCascadeTracker();
   const brazilianIsbn = isBrazilianIsbn(isbn);
-  const preferPortugueseSynopsis = true;
   let merged: ExternalBookMetadata | null = null;
   let warning: string | undefined;
 
@@ -495,35 +361,29 @@ export async function lookupBookMetadataByIsbn(
   }
 
   // 2. BrasilAPI (?providers=cbl) — acionada apenas para ISBNs brasileiros 97885 / 97865
-  if (brazilianIsbn && (!merged || needsEnrichment(merged, preferPortugueseSynopsis))) {
+  if (brazilianIsbn && (!merged || needsEnrichment(merged))) {
     const brRaw = await tracker.run(() => client.lookupBrasilApiByIsbn(isbn));
     if (brRaw && brRaw.title.trim()) {
       const normalizedBr = normalizeRawExternalBook(brRaw);
-      merged = merged
-        ? mergeExternalBooks(merged, normalizedBr, preferPortugueseSynopsis)
-        : normalizedBr;
+      merged = merged ? mergeExternalBooks(merged, normalizedBr) : normalizedBr;
     }
   }
 
   // 3. Google Books (complementação de campos faltantes e fallback)
-  if (!merged || needsEnrichment(merged, preferPortugueseSynopsis)) {
+  if (!merged || needsEnrichment(merged)) {
     const gbRaw = await tracker.run(() => client.lookupGoogleBooksByIsbn(isbn));
     if (gbRaw && gbRaw.title.trim()) {
       const normalizedGb = normalizeRawExternalBook(gbRaw);
-      merged = merged
-        ? mergeExternalBooks(merged, normalizedGb, preferPortugueseSynopsis)
-        : normalizedGb;
+      merged = merged ? mergeExternalBooks(merged, normalizedGb) : normalizedGb;
     }
   }
 
   // 4. Open Library (fallback final de metadados, capas e média externa)
-  if (!merged || needsEnrichment(merged, preferPortugueseSynopsis)) {
+  if (!merged || needsEnrichment(merged)) {
     const olRaw = await tracker.run(() => client.lookupOpenLibraryByIsbn(isbn));
     if (olRaw && olRaw.title.trim()) {
       const normalizedOl = normalizeRawExternalBook(olRaw);
-      merged = merged
-        ? mergeExternalBooks(merged, normalizedOl, preferPortugueseSynopsis)
-        : normalizedOl;
+      merged = merged ? mergeExternalBooks(merged, normalizedOl) : normalizedOl;
     }
   }
 
@@ -733,9 +593,14 @@ export async function searchBookCovers(
   };
 }
 
-function normalizeBaseTitle(title: string): string {
-  const beforeColon = title.split(/[:\-–—]/)[0] ?? title;
-  return normalizeSearchText(beforeColon);
+function extractBaseTitle(title: string): string {
+  const beforeDelimiter = title.split(/\s*[:]\s*|\s+[-–—]\s+/)[0] ?? title;
+  return normalizeSearchText(beforeDelimiter);
+}
+
+function extractTitleNumbers(title: string): string[] {
+  const matches = normalizeSearchText(title).match(/\b(?:\d+|[ivx]+)\b/g) ?? [];
+  return matches.filter((token) => /^\d+$/.test(token) || /^(?:ii|iii|iv|v|vi|vii|viii|ix|x)$/.test(token));
 }
 
 function titlesMatchForSynopsis(expectedTitle: string, candidateTitle: string): boolean {
@@ -744,16 +609,13 @@ function titlesMatchForSynopsis(expectedTitle: string, candidateTitle: string): 
   if (!expectedFull || !candidateFull) return false;
   if (expectedFull === candidateFull) return true;
 
-  const expectedBase = normalizeBaseTitle(expectedTitle);
-  const candidateBase = normalizeBaseTitle(candidateTitle);
-  if (expectedBase && candidateBase && expectedBase === candidateBase) {
-    return true;
-  }
+  const expectedNums = extractTitleNumbers(expectedTitle).join(',');
+  const candidateNums = extractTitleNumbers(candidateTitle).join(',');
+  if (expectedNums !== candidateNums) return false;
 
-  return (
-    candidateFull.startsWith(`${expectedFull} `) ||
-    expectedFull.startsWith(`${candidateFull} `)
-  );
+  const expectedBase = extractBaseTitle(expectedTitle);
+  const candidateBase = extractBaseTitle(candidateTitle);
+  return Boolean(expectedBase && candidateBase && expectedBase === candidateBase);
 }
 
 function authorsMatchForSynopsis(

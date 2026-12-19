@@ -9,11 +9,11 @@ import {
   type SearchLangFilter,
 } from '@shared/metadata';
 import { useSync } from '../context/SyncContext';
+import { lookupExternalBookByIsbn, searchExternalBooks } from '../lib/books-api';
 import {
-  lookupExternalBookByIsbn,
-  resolveExternalBookSynopsis,
-  searchExternalBooks,
-} from '../lib/books-api';
+  getExternalCandidateKey,
+  useExternalCandidateSelection,
+} from '../lib/use-external-candidate-selection';
 import { BookCover } from './BookCover';
 import {
   ExternalBookResultCard,
@@ -179,11 +179,14 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
   const [selected, setSelected] = useState<ExternalBookMetadata | null>(null);
-  const [selectingCandidateKey, setSelectingCandidateKey] = useState<string | null>(null);
   const [checkedKeys, setCheckedKeys] = useState<Set<EnrichmentFieldKey>>(() => new Set());
+  const {
+    selectingKey: selectingCandidateKey,
+    selectCandidate: selectExternalCandidate,
+    cancelSelection: cancelCandidateSelection,
+  } = useExternalCandidateSelection();
 
   const requestIdRef = useRef(0);
-  const selectRequestIdRef = useRef(0);
 
   const runSearch = useCallback(async (term: string, nextLang: SearchLangFilter) => {
     const trimmed = term.trim();
@@ -193,8 +196,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
     }
 
     const requestId = ++requestIdRef.current;
-    selectRequestIdRef.current += 1;
-    setSelectingCandidateKey(null);
+    cancelCandidateSelection();
     setSearching(true);
     setErrorMessage(null);
     setWarningMessage(null);
@@ -247,7 +249,6 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
     void initialLookup();
     return () => {
       active = false;
-      selectRequestIdRef.current += 1;
     };
   }, [book.isbn, initialQuery, isOnline, runSearch]);
 
@@ -267,32 +268,14 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
     void runSearch(query, nextLang);
   }
 
-  async function handlePickCandidate(candidate: ExternalBookMetadata) {
-    if (selectingCandidateKey !== null) return;
-
-    const candidateKey = `${candidate.provider}:${candidate.externalId}`;
-    const requestId = ++selectRequestIdRef.current;
-    setSelectingCandidateKey(candidateKey);
-
-    const synopsisRes = await resolveExternalBookSynopsis({
-      title: candidate.title,
-      authors: candidate.authors,
-      isbn: candidate.isbn,
-      synopsis: candidate.synopsis,
+  function handlePickCandidate(candidate: ExternalBookMetadata) {
+    void selectExternalCandidate(candidate, (resolvedCandidate) => {
+      const options = buildEnrichmentOptions(book, resolvedCandidate);
+      setSelected(resolvedCandidate);
+      setCheckedKeys(
+        new Set(options.filter((opt) => opt.defaultChecked).map((opt) => opt.key)),
+      );
     });
-    if (requestId !== selectRequestIdRef.current) return;
-
-    setSelectingCandidateKey(null);
-
-    const resolvedCandidate: ExternalBookMetadata = synopsisRes.ok
-      ? { ...candidate, synopsis: synopsisRes.data.synopsis }
-      : candidate;
-
-    const options = buildEnrichmentOptions(book, resolvedCandidate);
-    setSelected(resolvedCandidate);
-    setCheckedKeys(
-      new Set(options.filter((opt) => opt.defaultChecked).map((opt) => opt.key)),
-    );
   }
 
   function toggleOption(key: EnrichmentFieldKey) {
@@ -435,7 +418,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
             ) : (
               <ul aria-label="Correspondências externas" className="space-y-3">
                 {results.map((candidate) => {
-                  const candidateKey = `${candidate.provider}:${candidate.externalId}`;
+                  const candidateKey = getExternalCandidateKey(candidate);
                   const isSelectingThis = selectingCandidateKey === candidateKey;
                   return (
                     <li key={candidateKey}>

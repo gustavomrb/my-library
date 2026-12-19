@@ -2882,6 +2882,22 @@ describe('API de busca externa de metadados e enriquecimento', () => {
       },
       {
         provider: 'google_books' as const,
+        externalId: 'gb-wrong-sequel',
+        title: 'Duna: Livro 2',
+        authors: ['Frank Herbert'],
+        isbn: null,
+        language: 'pt',
+        publisher: 'Aleph',
+        publishedYear: 2018,
+        totalPages: 300,
+        synopsis: 'Sinopse de uma continuação numerada que não deve ser aceita para o primeiro livro.',
+        rawCategories: [],
+        coverUrl: null,
+        externalRating: null,
+        externalRatingsCount: null,
+      },
+      {
+        provider: 'google_books' as const,
         externalId: 'gb-wrong-author',
         title: 'Duna',
         authors: ['Outro Autor'],
@@ -2944,6 +2960,46 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
     expect(lookupGoogleBooksByIsbn).toHaveBeenCalledWith('9780441172719');
     expect(searchGoogleBooks).toHaveBeenCalledWith('Duna Frank Herbert', 'pt');
+
+    // Títulos hifenizados diferentes não devem casar por prefixo antes do hífen
+    searchGoogleBooks.mockResolvedValueOnce([
+      {
+        provider: 'google_books' as const,
+        externalId: 'gb-spider-woman',
+        title: 'Spider-Woman',
+        authors: ['Stan Lee'],
+        isbn: null,
+        language: 'pt',
+        publisher: null,
+        publishedYear: null,
+        totalPages: null,
+        synopsis: 'Sinopse de outro personagem hifenizado que não deve substituir o original.',
+        rawCategories: [],
+        coverUrl: null,
+        externalRating: null,
+        externalRatingsCount: null,
+      },
+    ]);
+
+    const hyphenRes = await app.request('/api/books/synopsis', {
+      method: 'POST',
+      headers: {
+        cookie,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        title: 'Spider-Man',
+        authors: ['Stan Lee'],
+        isbn: null,
+        synopsis: 'With great power comes great responsibility in New York.',
+      }),
+    });
+
+    expect(hyphenRes.status).toBe(200);
+    expect(await hyphenRes.json()).toEqual({
+      synopsis: 'With great power comes great responsibility in New York.',
+      provider: null,
+    });
   });
 
   it('POST /api/books/synopsis faz curto-circuito quando a sinopse já está em português e mantém fallback original em falhas dos provedores', async () => {
