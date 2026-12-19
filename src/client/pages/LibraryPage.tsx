@@ -36,6 +36,7 @@ import {
   type ArrayFilterValue,
 } from '../components/LibraryFiltersPanel';
 import { LibraryViewControls } from '../components/LibraryViewControls';
+import { PagesReadPanel } from '../components/PagesReadPanel';
 import { SeriesSection } from '../components/SeriesSection';
 import { ShelfNameModal } from '../components/ShelfModals';
 import { ShelvesSection } from '../components/ShelvesSection';
@@ -430,6 +431,8 @@ export function LibraryPage() {
           </Link>
         )}
       </header>
+
+      {!loading && <PagesReadPanel books={books} returnTo={currentReturnTo} />}
 
       {feedback && <StatusBanner tone={feedback.tone} message={feedback.message} />}
 

@@ -525,3 +525,75 @@ test('Preserva recorte, busca, filtros, ordenação, modo Lista compacta e posi�
     .poll(async () => page.evaluate(() => window.scrollY), { timeout: 5000 })
     .toBeGreaterThan(150);
 });
+
+test('Exibe painel global de Páginas lidas na Biblioteca, lista excluídos e não muda com aba ou busca', async ({
+  page,
+}) => {
+  await signIn(page);
+
+  await apiCreateBook(page, {
+    title: 'Duna',
+    authors: ['Frank Herbert'],
+    ownershipStatus: 'no_acervo',
+    readingStatus: 'lido',
+    totalPages: 400,
+    currentPage: 400,
+    progressPercent: 100,
+  });
+
+  await apiCreateBook(page, {
+    title: 'Emprestado em Leitura',
+    authors: ['Autora Teste'],
+    ownershipStatus: 'nao_possuo',
+    readingStatus: 'lendo',
+    totalPages: 300,
+    currentPage: 100,
+    progressPercent: 33,
+  });
+
+  await apiCreateBook(page, {
+    title: 'Na Fila do Acervo',
+    authors: ['Autora Fila'],
+    ownershipStatus: 'no_acervo',
+    readingStatus: 'nao_iniciado',
+    totalPages: 500,
+  });
+
+  await apiCreateBook(page, {
+    title: 'Livro Sem Páginas',
+    authors: ['Autora Sem Páginas'],
+    ownershipStatus: 'no_acervo',
+    readingStatus: 'nao_iniciado',
+  });
+
+  await apiCreateBook(page, {
+    title: 'Desejo Fora do Escopo',
+    authors: ['Autora Desejo'],
+    ownershipStatus: 'lista_de_desejos',
+    readingStatus: 'nao_iniciado',
+    totalPages: 600,
+  });
+
+  await page.goto('/biblioteca');
+
+  const panel = page.getByRole('region', { name: 'Páginas lidas' });
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText('500 de 1.200');
+  await expect(panel).toContainText('Lidas: 500');
+  await expect(panel).toContainText('Falta nas leituras em andamento: 200');
+  await expect(panel).toContainText('Ainda não lidas: 500');
+
+  // Aviso expansível com link para o Livro sem número de páginas
+  const excludedToggle = panel.getByRole('button', {
+    name: /1 Livro ficou de fora \(sem nº de páginas\)/,
+  });
+  await expect(excludedToggle).toBeVisible();
+  await excludedToggle.click();
+  await expect(panel.getByRole('link', { name: 'Livro Sem Páginas' })).toBeVisible();
+
+  // Trocar de aba ou filtrar por busca não altera os números globais
+  await page.getByRole('tab', { name: /Lista de desejos/ }).click();
+  await expect(panel).toContainText('500 de 1.200');
+  await page.getByLabel('Buscar na Biblioteca').fill('Desejo');
+  await expect(panel).toContainText('500 de 1.200');
+});

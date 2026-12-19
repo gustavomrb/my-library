@@ -58,6 +58,10 @@ _Evitar_: Status, fase
 O avanço atual da leitora em um **Livro**, expresso por página atual (quando o total de páginas é conhecido) ou percentual direto (0–100%), sempre normalizável para percentual.
 _Evitar_: Andamento, marcador
 
+**Páginas lidas**:
+O total acumulado de páginas lidas pela leitora em toda a **Biblioteca**, refletindo o estado atual de cada **Livro** com número de páginas conhecido: um **Livro** Lido conta todas as suas páginas, um **Livro** em Lendo, Pausado ou Abandonado conta até onde chegou o **Progresso de leitura**, e um **Livro** Não iniciado não conta. Por isso o total pode diminuir quando um **Livro** Lido volta a Lendo.
+_Evitar_: Contador de páginas, páginas totais, total de páginas
+
 **Avaliação**:
 O julgamento opcional (0 ou 1 por **Livro**) atribuído pela leitora a partir do início da leitura (Lendo, Pausado, Lido ou Abandonado), composto por pontuação em estrelas (0,5 a 5,0 com meias estrelas) e/ou texto livre de impressão geral.
 _Evitar_: Nota, review, classificação, resenha
