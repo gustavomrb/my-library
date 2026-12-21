@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T17:11:00-03:00",
+  "title": "Design System: Biblioteca Pessoal",
+  "extensions": {
+    "colorMeta": {
+      "berry-bookmark": {
+        "role": "primary",
+        "displayName": "Berry Bookmark",
+        "canonical": "#C04F6D",
+        "tonalRamp": ["#3B121D", "#5E1E30", "#822C44", "#A03B56", "#C04F6D", "#D67790", "#EBB1C0", "#FBECEF"]
+      },
+      "deep-mulberry": {
+        "role": "primary",
+        "displayName": "Deep Mulberry",
+        "canonical": "#A03B56",
+        "tonalRamp": ["#320E18", "#521928", "#76263C", "#A03B56", "#BD5470", "#D57E95", "#EBB5C3", "#FBF0F3"]
+      },
+      "blush-wash": {
+        "role": "primary",
+        "displayName": "Blush Wash",
+        "canonical": "#FBECEF",
+        "tonalRamp": ["#3A1820", "#5C2A36", "#834252", "#A96374", "#CB8B9B", "#E4B4C0", "#F3D4DC", "#FBECEF"]
+      },
+      "botanical-sage": {
+        "role": "secondary",
+        "displayName": "Botanical Sage",
+        "canonical": "#2B6E54",
+        "tonalRamp": ["#0E291E", "#174030", "#215742", "#2B6E54", "#458A6F", "#72AD95", "#ADD4C4", "#EBF5F0"]
+      },
+      "sage-mist": {
+        "role": "secondary",
+        "displayName": "Sage Mist",
+        "canonical": "#EBF5F0",
+        "tonalRamp": ["#132920", "#224235", "#355E4D", "#4D7C69", "#729E8C", "#9FC2B4", "#CBE1D8", "#EBF5F0"]
+      },
+      "amber-gilt": {
+        "role": "secondary",
+        "displayName": "Amber Gilt",
+        "canonical": "#C9822B",
+        "tonalRamp": ["#3D2407", "#613B0E", "#8A5617", "#B06F21", "#C9822B", "#DCA159", "#ECC696", "#FCF4E7"]
+      },
+      "gilt-cream": {
+        "role": "secondary",
+        "displayName": "Gilt Cream",
+        "canonical": "#FCF4E7",
+        "tonalRamp": ["#3B2B14", "#5C4523", "#816337", "#A78553", "#C7AA7F", "#DFCBAE", "#F0E3CE", "#FCF4E7"]
+      },
+      "wishlist-rose": {
+        "role": "tertiary",
+        "displayName": "Wishlist Rose",
+        "canonical": "#AE3F5D",
+        "tonalRamp": ["#36101B", "#571B2C", "#7C2940", "#AE3F5D", "#C85D7A", "#DD879E", "#EEB9C7", "#FBEBF0"]
+      },
+      "wishlist-blush": {
+        "role": "tertiary",
+        "displayName": "Wishlist Blush",
+        "canonical": "#FBEBF0",
+        "tonalRamp": ["#3A1722", "#5D2838", "#844055", "#AA6177", "#CC899D", "#E4B3C2", "#F3D3DD", "#FBEBF0"]
+      },
+      "crimson-ink": {
+        "role": "tertiary",
+        "displayName": "Crimson Ink",
+        "canonical": "#B4374C",
+        "tonalRamp": ["#390D15", "#5C1723", "#822334", "#B4374C", "#CE586C", "#E18494", "#F0B7C1", "#FCECEF"]
+      },
+      "rose-petal-canvas": {
+        "role": "neutral",
+        "displayName": "Rose-Petal Canvas",
+        "canonical": "#FAF4F6",
+        "tonalRamp": ["#2A2024", "#46373D", "#66535B", "#88737C", "#AA969F", "#CBBCC3", "#E6DCE0", "#FAF4F6"]
+      },
+      "pure-paper": {
+        "role": "neutral",
+        "displayName": "Pure Paper",
+        "canonical": "#FFFFFF",
+        "tonalRamp": ["#241E21", "#40373B", "#5E5458", "#807579", "#A3999D", "#C7BFC2", "#E5DFE2", "#FFFFFF"]
+      },
+      "input-vellum": {
+        "role": "neutral",
+        "displayName": "Input Vellum",
+        "canonical": "#FBF7F9",
+        "tonalRamp": ["#292125", "#45393E", "#64555B", "#85747B", "#A7979E", "#C9BCC2", "#E6DEE1", "#FBF7F9"]
+      },
+      "pressed-petal": {
+        "role": "neutral",
+        "displayName": "Pressed Petal",
+        "canonical": "#F3E5EA",
+        "tonalRamp": ["#301F25", "#4F353E", "#72505C", "#96717E", "#B896A2", "#D5BAC3", "#E9D6DC", "#F3E5EA"]
+      },
+      "petal-hover": {
+        "role": "neutral",
+        "displayName": "Petal Hover",
+        "canonical": "#ECD7DF",
+        "tonalRamp": ["#321D25", "#52323E", "#754C5B", "#9A6C7D", "#BB91A1", "#D6B5C2", "#E6CCD6", "#ECD7DF"]
+      },
+      "slate-mauve": {
+        "role": "tertiary",
+        "displayName": "Slate Mauve",
+        "canonical": "#6A5A61",
+        "tonalRamp": ["#221C1F", "#3B3136", "#55484E", "#6A5A61", "#897A81", "#ABA0A5", "#CFC7CB", "#EFE9EC"]
+      },
+      "muted-stone": {
+        "role": "neutral",
+        "displayName": "Muted Stone",
+        "canonical": "#EFE9EC",
+        "tonalRamp": ["#262023", "#41383C", "#5E5258", "#7E7177", "#9F9399", "#C1B8BC", "#DDD6D9", "#EFE9EC"]
+      },
+      "ink-plum": {
+        "role": "neutral",
+        "displayName": "Ink Plum",
+        "canonical": "#1D1619",
+        "tonalRamp": ["#1D1619", "#34282D", "#504047", "#6E5B63", "#8E7B83", "#B0A0A7", "#D4C9CE", "#F2ECEF"]
+      },
+      "plum-charcoal": {
+        "role": "neutral",
+        "displayName": "Plum Charcoal",
+        "canonical": "#43343A",
+        "tonalRamp": ["#21191C", "#35282D", "#43343A", "#634F57", "#847078", "#A8969D", "#CEC1C6", "#F1EBEE"]
+      },
+      "dusty-mauve": {
+        "role": "neutral",
+        "displayName": "Dusty Mauve",
+        "canonical": "#76646B",
+        "tonalRamp": ["#251E21", "#3E3337", "#594A50", "#76646B", "#94838A", "#B4A6AC", "#D5CBD0", "#F3EEF0"]
+      },
+      "soft-mauve": {
+        "role": "neutral",
+        "displayName": "Soft Mauve",
+        "canonical": "#99878E",
+        "tonalRamp": ["#282124", "#44383D", "#625359", "#806F76", "#99878E", "#B8A9AF", "#D7CDD1", "#F4F0F2"]
+      },
+      "cover-plum": {
+        "role": "neutral",
+        "displayName": "Cover Plum",
+        "canonical": "#3D1C28",
+        "tonalRamp": ["#240E16", "#3D1C28", "#5C2E3F", "#7E455A", "#A1657B", "#C28EA1", "#DFBCC9", "#F6E7EC"]
+      },
+      "cover-author": {
+        "role": "neutral",
+        "displayName": "Cover Author",
+        "canonical": "#753D50",
+        "tonalRamp": ["#2B131B", "#49222F", "#663345", "#753D50", "#995E72", "#BA8798", "#D9B5C1", "#F5E5EA"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Large quiet metrics such as the Páginas lidas counter, always paired with tabular-nums."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Top-level page titles (Olá, Biblioteca, Recomendações)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section headers, empty-state prompts, and modal headings."
+      },
+      "card-title": {
+        "displayName": "Card Title",
+        "purpose": "Book titles in grids, compact lists, and active reading cards."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading impressions, Anotações, empty-state descriptions, and form inputs."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Navigation links, section tab pills, button copy, and form field labels."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Author names, reading status metadata, filter counts, and cover badges."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 6px 24px rgba(96, 44, 64, 0.06), 0 1px 2px rgba(96, 44, 64, 0.04)",
+        "purpose": "Default ambient elevation for .soft-card panels, reading cards, compact lists, and dialogs."
+      },
+      {
+        "name": "sm",
+        "value": "0 2px 8px rgba(96, 44, 64, 0.05)",
+        "purpose": "Low lift for toolbar selects, filter toggles, and mobile icon buttons."
+      },
+      {
+        "name": "cover",
+        "value": "0 8px 20px rgba(34, 20, 26, 0.13)",
+        "purpose": "Crisper physical shadow giving 2:3 book covers tactile weight."
+      },
+      {
+        "name": "cta-desktop",
+        "value": "0 8px 20px rgba(192, 79, 109, 0.25)",
+        "purpose": "Soft berry halo on the desktop sidebar Adicionar Livro CTA."
+      },
+      {
+        "name": "cta-mobile",
+        "value": "0 10px 24px rgba(192, 79, 109, 0.36)",
+        "purpose": "Floating berry halo on the mobile circular + button."
+      },
+      {
+        "name": "dock",
+        "value": "0 10px 30px rgba(60, 24, 38, 0.14)",
+        "purpose": "Floating elevation for the frosted-glass mobile navigation dock."
+      }
+    ],
+    "motion": [
+      {
+        "name": "transition-fast",
+        "value": "140ms ease",
+        "purpose": "Color, border, and background transitions on buttons and inputs."
+      },
+      {
+        "name": "transition-hover",
+        "value": "150ms ease",
+        "purpose": "Subtle vertical lift (-2px) on book covers when hovered."
+      },
+      {
+        "name": "progress-ring",
+        "value": "200ms ease-out",
+        "purpose": "Smooth stroke-dashoffset and progress-bar width updates."
+      },
+      {
+        "name": "pages-bar",
+        "value": "300ms ease",
+        "purpose": "Stacked Páginas lidas bar width transitions."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary Berry Bookmark CTA for cataloging, saving, and milestone confirmations.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\"><svg class=\"ds-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg><span>Adicionar Livro</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background-color: #C04F6D; color: #FFFFFF; font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; font-size: 14px; font-weight: 600; line-height: 1.25; padding: 10px 16px; border: none; border-radius: 12px; cursor: pointer; box-shadow: 0 8px 20px rgba(192, 79, 109, 0.25); transition: background-color 140ms ease, opacity 140ms ease; } .ds-btn-primary:hover { background-color: #A03B56; } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid #C04F6D; outline-offset: 2px; } .ds-icon { width: 16px; height: 16px; flex-shrink: 0; }"
+    },
+    {
+      "name": "Secondary Soft Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Pressed Petal secondary action for updating progress, clearing filters, or opening quick drawers.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\">Atualizar progresso</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background-color: #F3E5EA; color: #A03B56; font-family: 'Inter', -apple-system, sans-serif; font-size: 13px; font-weight: 600; line-height: 1.25; padding: 10px 16px; border: none; border-radius: 12px; cursor: pointer; transition: background-color 140ms ease; } .ds-btn-secondary:hover { background-color: #ECD7DF; } .ds-btn-secondary:active { transform: translateY(1px); } .ds-btn-secondary:focus-visible { outline: 2px solid #C04F6D; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Recessed vellum input field with plum hairline border that brightens to Pure Paper on focus.",
+      "html": "<div class=\"ds-field\"><label class=\"ds-label\" for=\"ds-search\">Buscar na Biblioteca</label><input id=\"ds-search\" type=\"search\" class=\"ds-input\" placeholder=\"Buscar por título, Autor, Série ou ISBN...\" /></div>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 340px; } .ds-label { font-family: 'Inter', -apple-system, sans-serif; font-size: 13px; font-weight: 600; color: #43343A; } .ds-input { width: 100%; box-sizing: border-box; padding: 11.2px 13.6px; border-radius: 12px; border: 1.5px solid rgba(130, 74, 92, 0.18); background-color: #FBF7F9; color: #1D1619; font-family: 'Inter', -apple-system, sans-serif; font-size: 15px; outline: none; transition: border-color 140ms ease, background-color 140ms ease; } .ds-input::placeholder { color: #99878E; } .ds-input:focus { border-color: #C04F6D; background-color: #FFFFFF; }"
+    },
+    {
+      "name": "Section Tab Pill",
+      "kind": "chip",
+      "refersTo": "pill-tab-active",
+      "description": "Pill-shaped Biblioteca section selector with active Pressed Petal fill and count badge.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button type=\"button\" role=\"tab\" aria-selected=\"true\" class=\"ds-tab ds-tab-active\"><span>Acervo</span><span class=\"ds-tab-count ds-tab-count-active\">42</span></button><button type=\"button\" role=\"tab\" aria-selected=\"false\" class=\"ds-tab\"><span>Lista de desejos</span><span class=\"ds-tab-count\">11</span></button></div>",
+      "css": ".ds-tabs { display: inline-flex; align-items: center; gap: 8px; } .ds-tab { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 9999px; font-family: 'Inter', -apple-system, sans-serif; font-size: 13px; font-weight: 600; background-color: #FFFFFF; color: #76646B; border: 1px solid rgba(130, 74, 92, 0.10); cursor: pointer; transition: background-color 140ms ease, color 140ms ease; } .ds-tab:hover { background-color: #FAF4F6; color: #1D1619; } .ds-tab-active { background-color: #F3E5EA; color: #A03B56; border-color: transparent; } .ds-tab-active:hover { background-color: #ECD7DF; color: #A03B56; } .ds-tab:focus-visible { outline: 2px solid #C04F6D; outline-offset: 2px; } .ds-tab-count { font-size: 11.5px; padding: 2px 6px; border-radius: 9999px; background-color: #FAF4F6; color: #76646B; font-variant-numeric: tabular-nums; } .ds-tab-count-active { background-color: rgba(255, 255, 255, 0.75); color: #A03B56; }"
+    },
+    {
+      "name": "Ownership Status Badges",
+      "kind": "chip",
+      "refersTo": "badge-acervo",
+      "description": "Semantic pills distinguishing Acervo, Lista de desejos, and Não possuo.",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge ds-badge-acervo\">No acervo</span><span class=\"ds-badge ds-badge-desejos\">Lista de desejos</span><span class=\"ds-badge ds-badge-naopossuo\">Não possuo</span></div>",
+      "css": ".ds-badges { display: inline-flex; flex-wrap: wrap; gap: 8px; } .ds-badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 9999px; font-family: 'Inter', -apple-system, sans-serif; font-size: 12px; font-weight: 600; line-height: 1.2; border: 1px solid transparent; } .ds-badge-acervo { background-color: #EBF5F0; color: #2B6E54; border-color: rgba(43, 110, 84, 0.25); } .ds-badge-desejos { background-color: #FBEBF0; color: #AE3F5D; border-color: rgba(174, 63, 93, 0.25); } .ds-badge-naopossuo { background-color: #EFE9EC; color: #6A5A61; border-color: rgba(106, 90, 97, 0.25); }"
+    },
+    {
+      "name": "Floating Mobile Dock",
+      "kind": "nav",
+      "refersTo": "nav-dock",
+      "description": "Frosted-glass pill navigation paired with a detached circular Berry Bookmark add button.",
+      "html": "<div class=\"ds-dock-wrap\"><nav class=\"ds-dock\" aria-label=\"Navegação inferior\"><a class=\"ds-dock-item ds-dock-item-active\" href=\"#\"><svg class=\"ds-dock-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg><span>Início</span></a><a class=\"ds-dock-item\" href=\"#\" aria-label=\"Biblioteca\"><svg class=\"ds-dock-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/></svg></a></nav><button type=\"button\" class=\"ds-dock-fab\" aria-label=\"Adicionar Livro\"><svg class=\"ds-fab-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg></button></div>",
+      "css": ".ds-dock-wrap { display: inline-flex; align-items: center; gap: 10px; } .ds-dock { display: inline-flex; align-items: center; gap: 4px; padding: 5px; border-radius: 9999px; background: rgba(255, 255, 255, 0.90); backdrop-filter: blur(18px); border: 1px solid rgba(192, 79, 109, 0.15); box-shadow: 0 10px 30px rgba(60, 24, 38, 0.14); } .ds-dock-item { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 9999px; font-family: 'Inter', -apple-system, sans-serif; font-size: 12.5px; font-weight: 600; color: #76646B; text-decoration: none; transition: color 140ms ease, background-color 140ms ease; } .ds-dock-item:hover { color: #1D1619; } .ds-dock-item-active { background-color: #F3E5EA; color: #A03B56; } .ds-dock-icon { width: 18px; height: 18px; flex-shrink: 0; } .ds-dock-fab { width: 48px; height: 48px; border-radius: 9999px; border: none; background-color: #C04F6D; color: #FFFFFF; display: grid; place-items: center; cursor: pointer; box-shadow: 0 10px 24px rgba(192, 79, 109, 0.36); transition: background-color 140ms ease; } .ds-dock-fab:hover { background-color: #A03B56; } .ds-dock-fab:focus-visible, .ds-dock-item:focus-visible { outline: 2px solid #C04F6D; outline-offset: 2px; } .ds-fab-icon { width: 20px; height: 20px; }"
+    },
+    {
+      "name": "Soft Card",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "Primary Pure Paper container with 22px radius, plum hairline border, and warm ambient shadow.",
+      "html": "<section class=\"ds-card\"><p class=\"ds-card-eyebrow\">Páginas lidas</p><p class=\"ds-card-metric\">1.420 <span class=\"ds-card-sub\">de 3.200</span></p><div class=\"ds-bar\"><div class=\"ds-bar-read\"></div><div class=\"ds-bar-rem\"></div></div></section>",
+      "css": ".ds-card { background-color: #FFFFFF; border: 1px solid rgba(130, 74, 92, 0.10); border-radius: 22px; padding: 20px 24px; box-shadow: 0 6px 24px rgba(96, 44, 64, 0.06), 0 1px 2px rgba(96, 44, 64, 0.04); max-width: 340px; } .ds-card-eyebrow { margin: 0; font-family: 'Inter', -apple-system, sans-serif; font-size: 13px; font-weight: 600; color: #76646B; } .ds-card-metric { margin: 4px 0 0; font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; font-size: 36px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; color: #1D1619; font-variant-numeric: tabular-nums; } .ds-card-sub { font-size: 15px; font-weight: 600; color: #76646B; letter-spacing: 0; } .ds-bar { margin-top: 16px; height: 10px; border-radius: 9999px; background-color: #F3E5EA; overflow: hidden; display: flex; } .ds-bar-read { width: 44%; height: 100%; background-color: #C04F6D; } .ds-bar-rem { width: 18%; height: 100%; background-color: rgba(192, 79, 109, 0.4); }"
+    },
+    {
+      "name": "Typographic Book Cover",
+      "kind": "custom",
+      "refersTo": "book-cover",
+      "description": "2:3 fallback book jacket with soft rose gradient, Berry Bookmark accent rule, and literary plum ink.",
+      "html": "<div class=\"ds-cover\"><div class=\"ds-cover-top\"><div class=\"ds-cover-rule\"></div><div class=\"ds-cover-title\">A Hora da Estrela</div></div><div class=\"ds-cover-author\">Clarice Lispector</div></div>",
+      "css": ".ds-cover { width: 112px; aspect-ratio: 2 / 3; box-sizing: border-box; border-radius: 11px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(160deg, #F3DCE4 0%, #E7C1CE 100%); box-shadow: 0 8px 20px rgba(34, 20, 26, 0.13); transition: transform 150ms ease; } .ds-cover:hover { transform: translateY(-2px); } .ds-cover-rule { width: 22px; height: 3px; border-radius: 9999px; background-color: #C04F6D; margin-bottom: 8px; } .ds-cover-title { font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; font-size: 13px; font-weight: 700; line-height: 1.18; letter-spacing: -0.02em; color: #3D1C28; } .ds-cover-author { font-family: 'Inter', -apple-system, sans-serif; font-size: 10px; font-weight: 600; color: #753D50; }"
+    },
+    {
+      "name": "Progress Ring",
+      "kind": "custom",
+      "refersTo": "progress-ring",
+      "description": "Circular SVG reading progress indicator with Pressed Petal track and Berry Bookmark stroke.",
+      "html": "<div class=\"ds-ring\" aria-label=\"Progresso de leitura: 68%\"><svg width=\"56\" height=\"56\" viewBox=\"0 0 56 56\" class=\"ds-ring-svg\"><circle cx=\"28\" cy=\"28\" r=\"25.75\" fill=\"none\" stroke=\"#F3E5EA\" stroke-width=\"4.5\"/><circle cx=\"28\" cy=\"28\" r=\"25.75\" fill=\"none\" stroke=\"#C04F6D\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-dasharray=\"161.79\" stroke-dashoffset=\"51.77\"/></svg><span class=\"ds-ring-label\">68%</span></div>",
+      "css": ".ds-ring { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; } .ds-ring-svg { transform: rotate(-90deg); } .ds-ring-label { position: absolute; font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; font-size: 12.5px; font-weight: 700; color: #1D1619; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Private Reading Salon",
+    "overview": "Biblioteca Pessoal is designed as a calm, blush-tinted sanctuary built for one reader. Every surface, border, and shadow carries a whisper of plum and rose warmth so the interface feels closer to pressed paper and linen bookmarks than to software. Book covers are the sole visual artwork in the room; navigation, filters, and metadata stay quiet, pillowy, and unobtrusive so checking a title in a bookstore or logging a reading session takes seconds without cognitive friction.\n\nThe aesthetic is light-mode only and strictly personal. It deliberately rejects social-feed chrome, gamified streak counters, trophy badges, loud neon accents, and sterile cold-gray dashboards. Warmth appears gently at real reading milestones—a filled half-star rating, a completed progress ring, a saved note—while everyday utility remains composed and effortless.",
+    "keyCharacteristics": [
+      "Blush-tinted light neutrality: Every neutral surface, ink tone, hairline border, and ambient shadow is subtly steeped in plum and rose rather than pure neutral gray.",
+      "Covers as artwork: Book covers hold the richest color and sharpest physical drop shadow, supported by a composed typographic fallback when artwork is unavailable.",
+      "Softly lifted & pillowy geometry: Pure white cards float over a rose-petal canvas with generous corner radii (18px–24px) and warm ambient elevation.",
+      "Decoupled semantic cues: Distinct, calm color pairings separate ownership (Acervo in Botanical Sage, Lista de desejos in Wishlist Rose, Não possuo in Slate Mauve) from reading progress and Avaliação (Amber Gilt)."
+    ],
+    "rules": [
+      {
+        "name": "The No-Cold-Gray Rule",
+        "body": "Never use pure neutral gray (#808080, Tailwind gray-*, or slate-*) for backgrounds, borders, shadows, or text; every neutral must carry the warm plum undertone defined in :root.",
+        "section": "colors"
+      },
+      {
+        "name": "The Semantic Axis Rule",
+        "body": "Reserve Botanical Sage (#2B6E54) strictly for Acervo and success states, Wishlist Rose (#AE3F5D) for Lista de desejos, and Amber Gilt (#C9822B) for Avaliação—never reuse semantic ownership colors for unrelated decorative accents.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Apply tabular-nums to all live counters, page progress readouts, percentages, and half-star scores so numbers never jitter during updates.",
+        "section": "typography"
+      },
+      {
+        "name": "The Warm Shadow Rule",
+        "body": "Shadows must always be tinted with plum (rgba(96, 44, 64, ...) or rgba(34, 20, 26, ...))—never cold black rgba(0, 0, 0, ...)—so lifted cards never muddy the blush canvas.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do preserve the warm plum-tinted neutral scale (#FAF4F6, #FFFFFF, #F3E5EA, #1D1619, #76646B) and plum-tinted shadows across all new surfaces.",
+      "Do let book covers provide the primary visual color on screen, and fall back to the typographic gradient cover whenever artwork is missing or offline.",
+      "Do keep Plus Jakarta Sans for headings, book titles, buttons, and big metrics, and Inter for body copy, metadata, and form controls.",
+      "Do maintain clear visual separation between personal Avaliação (Amber Gilt / dark glass badge) and Média externa (quiet light glass badge).",
+      "Do ensure comfortable mobile touch targets (at least 36px–48px height on primary/dock actions) and visible 2px Berry Bookmark focus rings (focus-visible:ring-[var(--accent)]) for keyboard navigation.",
+      "Do use exact canonical PT-BR terminology from GLOSSARY.md on every button, tab, badge, and empty state."
+    ],
+    "donts": [
+      "Don't introduce dark mode surfaces, pure black shadows, or cold gray utility classes (gray-*, slate-*, zinc-*).",
+      "Don't add gamification visuals—no streak flames, trophy badges, progress-goal leaderboards, or social-feed avatars.",
+      "Don't overload cards with multiple bright accents; keep Berry Bookmark (#C04F6D) focused on the single primary action per view or card.",
+      "Don't let Média externa badges visually overpower or replace the reader's own half-star Avaliação.",
+      "Don't crowd mobile bottom content behind the floating dock—always preserve bottom clearance (pb-28 + safe-area inset) on scrollable pages."
+    ]
+  }
+}
