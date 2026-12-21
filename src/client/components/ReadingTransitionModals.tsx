@@ -257,7 +257,7 @@ export function ProgressModal({
             type="button"
             disabled={busy}
             onClick={() => void onMarkAsRead()}
-            className="soft-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] shrink-0 cursor-pointer"
+            className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-1.5 text-[12.5px] shrink-0 cursor-pointer"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Marcar como Lido</span>

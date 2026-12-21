@@ -639,3 +639,180 @@ test('DatePickerInput: aria-describedby de erro, grade WAI-ARIA por teclado, tra
   await expect(startDateInput).toHaveValue('16/01/2026');
   await expect(startDateInput).toBeFocused();
 });
+
+test('pointerdown: fecha todos os 5 overlays ao tocar fora e mantém aberto ao tocar dentro', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'DesktopFilterBar só existe em >=768px');
+
+  await login(page);
+
+  const createBookRes = await page.request.post('/api/books', {
+    data: {
+      title: 'Capitães da Areia',
+      authors: ['Jorge Amado'],
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lendo',
+      startedAt: '2026-02-01',
+      seriesName: 'Romances da Bahia',
+      seriesVolume: 1,
+    },
+  });
+  expect(createBookRes.ok()).toBe(true);
+  const { book } = (await createBookRes.json()) as { book: { id: string; seriesId: string } };
+
+  const createShelfRes = await page.request.post('/api/shelves', {
+    data: { name: 'Clássicos BR' },
+  });
+  expect(createShelfRes.ok()).toBe(true);
+  const { shelf } = (await createShelfRes.json()) as { shelf: { id: string } };
+
+  const dispatchPointerDownOutside = () =>
+    page.evaluate(() => {
+      document.body.dispatchEvent(
+        new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'touch' }),
+      );
+    });
+
+  // 1. LibraryFiltersPanel (DesktopFilterBar dropdown)
+  await page.goto('/biblioteca');
+  const filterTrigger = page.getByRole('button', { name: /Situação de posse/ });
+  await filterTrigger.click();
+  const filterGroup = page.getByRole('group', { name: 'Filtrar por Situação de posse' });
+  await expect(filterGroup).toBeVisible();
+  await filterGroup.dispatchEvent('pointerdown', { bubbles: true, pointerType: 'touch' });
+  await expect(filterGroup).toBeVisible();
+  await dispatchPointerDownOutside();
+  await expect(filterGroup).toBeHidden();
+
+  // 2. DatePickerInput popover + 3. BookDetailPage menu
+  await page.goto(`/livros/${book.id}`);
+  await page.getByRole('button', { name: 'Abrir calendário de data de início' }).click();
+  const calendar = page.getByRole('dialog', { name: 'Calendário de data de início' });
+  await expect(calendar).toBeVisible();
+  await calendar.dispatchEvent('pointerdown', { bubbles: true, pointerType: 'touch' });
+  await expect(calendar).toBeVisible();
+  await dispatchPointerDownOutside();
+  await expect(calendar).toBeHidden();
+
+  await page.getByRole('button', { name: 'Mais opções' }).click();
+  const bookMenu = page.getByRole('menu', { name: 'Ações do Livro' });
+  await expect(bookMenu).toBeVisible();
+  await bookMenu.dispatchEvent('pointerdown', { bubbles: true, pointerType: 'touch' });
+  await expect(bookMenu).toBeVisible();
+  await dispatchPointerDownOutside();
+  await expect(bookMenu).toBeHidden();
+
+  // 4. ShelfDetailPage menu
+  await page.goto(`/biblioteca/prateleiras/${shelf.id}`);
+  await page.getByRole('button', { name: 'Mais opções' }).click();
+  const shelfMenu = page.getByRole('menu', { name: 'Ações da Prateleira' });
+  await expect(shelfMenu).toBeVisible();
+  await shelfMenu.dispatchEvent('pointerdown', { bubbles: true, pointerType: 'touch' });
+  await expect(shelfMenu).toBeVisible();
+  await dispatchPointerDownOutside();
+  await expect(shelfMenu).toBeHidden();
+
+  // 5. SeriesDetailPage menu
+  await page.goto(`/biblioteca/series/${book.seriesId}`);
+  await page.getByRole('button', { name: 'Mais opções da Série' }).click();
+  const seriesMenu = page.getByRole('menu', { name: 'Ações da Série' });
+  await expect(seriesMenu).toBeVisible();
+  await seriesMenu.dispatchEvent('pointerdown', { bubbles: true, pointerType: 'touch' });
+  await expect(seriesMenu).toBeVisible();
+  await dispatchPointerDownOutside();
+  await expect(seriesMenu).toBeHidden();
+});
+
+test('mobile: alvos >=44px em links de voltar, Ver todos, Sincronizar e botões de banners inline', async ({
+  page,
+  context,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'Validação exclusiva do viewport mobile');
+
+  await login(page);
+
+  const createBookRes = await page.request.post('/api/books', {
+    data: {
+      title: 'Vidas Secas',
+      authors: ['Graciliano Ramos'],
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lendo',
+      totalPages: 180,
+      currentPage: 180,
+      seriesName: 'Ciclo da Seca',
+      seriesVolume: 1,
+    },
+  });
+  expect(createBookRes.ok()).toBe(true);
+  const { book } = (await createBookRes.json()) as { book: { id: string; seriesId: string } };
+
+  const createShelfRes = await page.request.post('/api/shelves', {
+    data: { name: 'Regionalismo' },
+  });
+  expect(createShelfRes.ok()).toBe(true);
+  const { shelf } = (await createShelfRes.json()) as { shelf: { id: string } };
+
+  const expectMinHeight44 = async (locator: ReturnType<Page['getByRole']>) => {
+    await expect(locator).toBeVisible();
+    const box = await locator.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  };
+
+  // HomePage: "Ver todos"
+  await page.goto('/');
+  await expectMinHeight44(page.getByRole('link', { name: 'Ver todos' }));
+
+  // AddBookPage: "Voltar para Biblioteca"
+  await page.goto('/adicionar');
+  await expectMinHeight44(page.getByRole('link', { name: 'Voltar para Biblioteca' }));
+
+  // BookDetailPage: back link + banner de 100% ("Marcar como Lido")
+  await page.goto(`/livros/${book.id}`);
+  await expectMinHeight44(page.getByRole('link', { name: 'Voltar para Biblioteca' }));
+  await expectMinHeight44(page.getByRole('button', { name: 'Marcar como Lido' }));
+
+  // SeriesDetailPage: "Voltar para Séries"
+  await page.goto(`/biblioteca/series/${book.seriesId}`);
+  await expectMinHeight44(page.getByRole('link', { name: 'Voltar para Séries' }));
+
+  // ShelfDetailPage: "Voltar para Prateleiras"
+  await page.goto(`/biblioteca/prateleiras/${shelf.id}`);
+  await expectMinHeight44(page.getByRole('link', { name: 'Voltar para Prateleiras' }));
+
+  // AppShell: botão "Sincronizar" com item pendente no outbox enquanto online
+  // Navega via link interno a partir de /livros/:id para manter os chunks lazy em memória offline
+  await page.goto(`/livros/${book.id}`);
+  await page.getByRole('link', { name: 'Adicionar Livro' }).click();
+  await page.getByRole('button', { name: /Cadastrar manualmente/ }).click();
+  await context.setOffline(true);
+  await page.getByLabel(/^Título/).fill('Livro Pendente');
+  await page.getByLabel('Autor', { exact: true }).fill('Autora Teste');
+  await page.getByRole('button', { name: 'Salvar Livro' }).click();
+  await expect(page.getByTestId('sync-status-indicator')).toContainText('1 alteração pendente');
+
+  await context.route('**/api/books*', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Servidor indisponível' }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+  await context.setOffline(false);
+  await expect(page.getByTestId('sync-status-indicator')).toContainText('1 alteração pendente');
+  const syncButton = page.getByRole('button', { name: 'Sincronizar' });
+  await expectMinHeight44(syncButton);
+
+  // Sem overflow horizontal em 320px com o indicador de sincronização visível
+  await page.setViewportSize({ width: 320, height: 568 });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  await context.unroute('**/api/books*');
+});

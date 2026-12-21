@@ -70,7 +70,7 @@ export function useMenuButton() {
   useEffect(() => {
     if (!open) return;
 
-    function handleOutsideMouseDown(event: MouseEvent) {
+    function handleOutsidePointerDown(event: PointerEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         closeMenu({ restoreFocus: false });
       }
@@ -84,10 +84,10 @@ export function useMenuButton() {
       }
     }
 
-    document.addEventListener('mousedown', handleOutsideMouseDown);
+    document.addEventListener('pointerdown', handleOutsidePointerDown);
     document.addEventListener('keydown', handleDocumentKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handleOutsideMouseDown);
+      document.removeEventListener('pointerdown', handleOutsidePointerDown);
       document.removeEventListener('keydown', handleDocumentKeyDown);
     };
   }, [closeMenu, open]);

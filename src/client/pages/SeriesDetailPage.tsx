@@ -496,7 +496,7 @@ export function SeriesDetailPage() {
       <div className="space-y-4">
         <Link
           to="/biblioteca?secao=series"
-          className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Séries</span>
@@ -522,7 +522,7 @@ export function SeriesDetailPage() {
       <div className="flex items-center justify-between gap-3">
         <Link
           to="/biblioteca?secao=series"
-          className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Séries</span>

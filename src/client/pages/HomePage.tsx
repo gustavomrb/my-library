@@ -217,7 +217,7 @@ export function HomePage() {
           <button
             type="button"
             onClick={() => void loadData()}
-            className="soft-btn-primary px-4 py-2 text-[13.5px] cursor-pointer"
+            className="soft-btn-primary inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-4 py-2 text-[13.5px] cursor-pointer"
           >
             Tentar novamente
           </button>

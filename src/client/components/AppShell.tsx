@@ -137,7 +137,7 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={() => void syncNow()}
-                  className="ml-1 font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer"
+                  className="ml-1 inline-flex items-center min-h-[44px] md:min-h-0 px-1.5 md:px-0 -my-1.5 md:my-0 font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer shrink-0"
                 >
                   Sincronizar
                 </button>

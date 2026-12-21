@@ -448,7 +448,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
               type="button"
               disabled={busy}
               onClick={() => setSelected(null)}
-              className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Voltar aos resultados</span>

@@ -727,7 +727,7 @@ export function AddBookPage() {
           <button
             type="button"
             onClick={handleBackToSearch}
-            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Voltar para busca</span>
@@ -735,7 +735,7 @@ export function AddBookPage() {
         ) : (
           <Link
             to="/biblioteca"
-            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Voltar para Biblioteca</span>

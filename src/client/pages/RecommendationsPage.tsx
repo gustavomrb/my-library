@@ -259,7 +259,7 @@ export function RecommendationsPage() {
             type="button"
             disabled={generating}
             onClick={() => void handleGenerate()}
-            className="text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-60"
+            className="inline-flex items-center min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-60"
           >
             Atualizar agora
           </button>

@@ -175,7 +175,7 @@ export function DatePickerInput({
   useEffect(() => {
     if (!open) return;
 
-    function handlePointerDown(event: MouseEvent) {
+    function handlePointerDown(event: PointerEvent) {
       const target = event.target as Node | null;
       if (!target) return;
       if (containerRef.current?.contains(target)) return;
@@ -218,13 +218,13 @@ export function DatePickerInput({
       updatePopoverPosition();
     }
 
-    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('pointerdown', handlePointerDown);
     window.addEventListener('keydown', handleKeyDown, { capture: true });
     window.addEventListener('resize', handleReposition);
     window.addEventListener('scroll', handleReposition, { capture: true, passive: true });
 
     return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown, { capture: true });
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, { capture: true });

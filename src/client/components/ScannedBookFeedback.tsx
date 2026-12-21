@@ -37,7 +37,7 @@ export function ScannedDuplicateAlert({ book }: { book: Book }) {
 
         <Link
           to={`/livros/${book.id}`}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors shrink-0"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors shrink-0"
         >
           <ExternalLink className="w-3.5 h-3.5" />
           <span>Abrir na Biblioteca</span>

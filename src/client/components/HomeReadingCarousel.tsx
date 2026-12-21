@@ -96,7 +96,7 @@ export function HomeReadingCarousel({
         </h2>
         <Link
           to="/biblioteca?estado=lendo"
-          className="text-[13px] font-semibold text-[var(--accent-dark)] hover:underline"
+          className="inline-flex items-center min-h-[44px] md:min-h-0 px-1 md:px-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline shrink-0"
         >
           Ver todos
         </Link>

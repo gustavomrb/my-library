@@ -233,7 +233,7 @@ export function ShelfDetailPage() {
       <div className="space-y-5 max-w-[680px]">
         <Link
           to="/biblioteca?secao=prateleiras"
-          className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Prateleiras</span>
@@ -248,7 +248,7 @@ export function ShelfDetailPage() {
           </p>
           <Link
             to="/biblioteca?secao=prateleiras"
-            className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13.5px]"
+            className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px]"
           >
             Voltar para Prateleiras
           </Link>
@@ -263,7 +263,7 @@ export function ShelfDetailPage() {
       <div className="flex items-center justify-between gap-3">
         <Link
           to="/biblioteca?secao=prateleiras"
-          className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Prateleiras</span>

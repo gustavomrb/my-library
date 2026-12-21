@@ -675,7 +675,7 @@ export function BookDetailPage() {
       <div className="space-y-5 max-w-[680px]">
         <Link
           to="/biblioteca"
-          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Biblioteca</span>
@@ -690,7 +690,7 @@ export function BookDetailPage() {
           </p>
           <Link
             to="/biblioteca"
-            className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13.5px]"
+            className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px]"
           >
             Voltar para Biblioteca
           </Link>
@@ -727,7 +727,7 @@ export function BookDetailPage() {
       <div className="flex items-center justify-between gap-3">
         <Link
           to={returnTo}
-          className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{backLabel}</span>
@@ -1025,7 +1025,7 @@ export function BookDetailPage() {
             type="button"
             disabled={updatingBook}
             onClick={() => void handleReadingStatusChange('lido')}
-            className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[13px] cursor-pointer"
+            className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 text-[13px] cursor-pointer"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>Marcar como Lido</span>
@@ -1054,7 +1054,7 @@ export function BookDetailPage() {
               type="button"
               disabled={updatingBook}
               onClick={() => setRereadDateSuggestion(false)}
-              className="px-3 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] cursor-pointer"
             >
               Manter data atual
             </button>
@@ -1062,7 +1062,7 @@ export function BookDetailPage() {
               type="button"
               disabled={updatingBook}
               onClick={() => void handleDateChange('startedAt', getLocalTodayIsoDate())}
-              className="soft-btn-primary px-3.5 py-1.5 text-[12.5px] cursor-pointer"
+              className="soft-btn-primary inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3.5 py-1.5 text-[12.5px] cursor-pointer"
             >
               Atualizar para hoje
             </button>
