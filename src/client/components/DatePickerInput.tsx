@@ -111,7 +111,11 @@ export function DatePickerInput({
       Math.min(rect.left, window.innerWidth - width - VIEWPORT_MARGIN),
     );
 
-    setCoords({ top, left, width });
+    setCoords((prev) =>
+      prev && prev.top === top && prev.left === left && prev.width === width
+        ? prev
+        : { top, left, width },
+    );
   }, []);
 
   useLayoutEffect(() => {
@@ -214,8 +218,14 @@ export function DatePickerInput({
       }
     }
 
+    let rafId: number | null = null;
+
     function handleReposition() {
-      updatePopoverPosition();
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        updatePopoverPosition();
+      });
     }
 
     document.addEventListener('pointerdown', handlePointerDown);
@@ -224,6 +234,9 @@ export function DatePickerInput({
     window.addEventListener('scroll', handleReposition, { capture: true, passive: true });
 
     return () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
       document.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown, { capture: true });
       window.removeEventListener('resize', handleReposition);

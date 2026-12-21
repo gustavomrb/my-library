@@ -111,7 +111,7 @@ export function HomeReadingCarousel({
             : 'flex gap-3.5 overflow-x-auto pb-1.5 -mx-1 px-1 snap-x snap-mandatory'
         }
       >
-        {readingBooks.map((book) => {
+        {readingBooks.map((book, index) => {
           const noteCount = noteCountsByBookId.get(book.id) ?? 0;
           const isBusy = busyBookId === book.id;
 
@@ -138,6 +138,7 @@ export function HomeReadingCarousel({
                     authors={book.authors}
                     coverUrl={book.coverUrl}
                     coverSource={book.coverSource}
+                    priority={index === 0}
                   />
                 </div>
 

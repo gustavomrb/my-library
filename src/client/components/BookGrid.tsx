@@ -94,8 +94,10 @@ export function BookGrid({ books, ariaLabel, returnTo, onBookOpen }: BookGridPro
                     className="absolute bottom-0 inset-x-0 h-[4px] bg-[var(--cover-progress-track)]"
                   >
                     <div
-                      className="progress-transition h-full bg-[var(--accent)] transition-[width] duration-200"
-                      style={{ width: `${book.progressPercent}%` }}
+                      className="progress-transition h-full w-full origin-left bg-[var(--accent)] transition-transform duration-200"
+                      style={{
+                        transform: `scaleX(${Math.max(0, Math.min(100, book.progressPercent)) / 100})`,
+                      }}
                     />
                   </div>
                 )}

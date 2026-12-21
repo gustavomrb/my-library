@@ -7,6 +7,7 @@ interface BookCoverProps {
   coverUrl: string | null;
   coverSource?: CoverSource;
   compact?: boolean;
+  priority?: boolean;
   className?: string;
 }
 
@@ -16,6 +17,7 @@ export function BookCover({
   coverUrl,
   coverSource = 'typographic',
   compact = false,
+  priority = false,
   className = '',
 }: BookCoverProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -34,7 +36,9 @@ export function BookCover({
         <img
           src={coverUrl}
           alt={`Capa de ${title}`}
-          loading="lazy"
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          fetchPriority={priority ? 'high' : undefined}
           onError={() => setFailedUrl(coverUrl)}
           className="h-full w-full object-cover"
         />

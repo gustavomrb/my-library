@@ -352,7 +352,7 @@ export function ChangeCoverModal({
                       aria-label={`Escolher capa de ${option.title} (${METADATA_PROVIDER_LABELS[option.provider]})`}
                       onClick={() => void handleSelectExternal(option.coverUrl)}
                       className={[
-                        'group w-full text-left rounded-xl p-1.5 transition-all cursor-pointer disabled:opacity-60',
+                        'group w-full text-left rounded-xl p-1.5 transition-[background-color,box-shadow,opacity] cursor-pointer disabled:opacity-60',
                         isSelected
                           ? 'ring-2 ring-[var(--accent)] bg-[var(--accent-tint)]/50'
                           : 'hover:bg-[var(--soft)]/60',

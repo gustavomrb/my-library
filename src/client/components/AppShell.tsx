@@ -172,7 +172,7 @@ export function AppShell() {
               end={end}
               className={({ isActive }) =>
                 [
-                  'flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] rounded-full text-[12.5px] font-semibold transition-all',
+                  'flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] rounded-full text-[12.5px] font-semibold transition-colors',
                   isActive
                     ? 'bg-[var(--soft)] text-[var(--accent-dark)] px-2.5 sm:px-3.5 min-w-0'
                     : 'text-[var(--muted)] px-2.5 sm:px-3 hover:text-[var(--ink)] shrink-0',

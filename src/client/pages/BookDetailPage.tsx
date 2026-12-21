@@ -825,6 +825,7 @@ export function BookDetailPage() {
               authors={book.authors}
               coverUrl={book.coverUrl}
               coverSource={book.coverSource}
+              priority
             />
           </div>
 
