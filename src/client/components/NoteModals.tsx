@@ -212,7 +212,7 @@ export function NoteFormModal({
                   aria-pressed={selected}
                   onClick={() => setType(noteType)}
                   className={[
-                    'inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold border transition-colors cursor-pointer',
+                    'inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold border transition-colors cursor-pointer',
                     selected
                       ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30'
                       : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border)] hover:bg-[var(--bg)]',
@@ -263,7 +263,7 @@ export function NoteFormModal({
             <div
               role="group"
               aria-label="Unidade da referência de progresso"
-              className="inline-flex items-center gap-1"
+              className="inline-flex items-center gap-1.5 md:gap-1"
             >
               <button
                 type="button"
@@ -271,7 +271,7 @@ export function NoteFormModal({
                 aria-pressed={refMode === 'page'}
                 onClick={() => handleRefModeChange('page')}
                 className={[
-                  'px-2.5 py-1 rounded-full text-[12px] font-semibold border transition-colors cursor-pointer',
+                  'min-h-[44px] md:min-h-0 px-3.5 md:px-2.5 py-2 md:py-1 rounded-full text-[12px] font-semibold border transition-colors cursor-pointer',
                   refMode === 'page'
                     ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-transparent'
                     : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--ink)]',
@@ -285,7 +285,7 @@ export function NoteFormModal({
                 aria-pressed={refMode === 'percent'}
                 onClick={() => handleRefModeChange('percent')}
                 className={[
-                  'px-2.5 py-1 rounded-full text-[12px] font-semibold border transition-colors cursor-pointer',
+                  'min-h-[44px] md:min-h-0 px-3.5 md:px-2.5 py-2 md:py-1 rounded-full text-[12px] font-semibold border transition-colors cursor-pointer',
                   refMode === 'percent'
                     ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-transparent'
                     : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--ink)]',
@@ -331,7 +331,7 @@ export function NoteFormModal({
                   setPrefillTouched(true);
                   if (localError) setLocalError(null);
                 }}
-                className="px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--muted)] border border-[var(--border)] hover:text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors cursor-pointer shrink-0"
+                className="min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--muted)] border border-[var(--border)] hover:text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors cursor-pointer shrink-0"
               >
                 Limpar
               </button>
@@ -350,14 +350,14 @@ export function NoteFormModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+            className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={busy}
-            className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] cursor-pointer"
+            className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer"
           >
             <Check className="w-4 h-4" strokeWidth={2.5} />
             <span>{submitLabel}</span>
@@ -407,7 +407,7 @@ export function DeleteNoteModal({ note, busy, onCancel, onConfirm }: DeleteNoteM
           type="button"
           disabled={busy}
           onClick={onCancel}
-          className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Cancelar
         </button>
@@ -415,7 +415,7 @@ export function DeleteNoteModal({ note, busy, onCancel, onConfirm }: DeleteNoteM
           type="button"
           disabled={busy}
           onClick={() => void onConfirm()}
-          className="px-4 py-2.5 rounded-xl text-[13px] font-display font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+          className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-display font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
         >
           {busy ? 'Excluindo...' : 'Confirmar exclusão'}
         </button>

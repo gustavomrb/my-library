@@ -456,12 +456,12 @@ export function MobileFiltersSheet({
           )}
         </div>
 
-        <div className="px-5 py-3.5 border-t border-[var(--border)] bg-[var(--surface)] flex items-center gap-2.5 shrink-0">
+        <div className="px-5 pt-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] border-t border-[var(--border)] bg-[var(--surface)] flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             disabled={activeFilterCount === 0}
             onClick={onClearFilters}
-            className="px-3.5 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] bg-[var(--bg)] hover:bg-[var(--soft)] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] bg-[var(--bg)] hover:bg-[var(--soft)] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             Limpar filtros
           </button>
@@ -469,7 +469,7 @@ export function MobileFiltersSheet({
           <button
             type="button"
             onClick={onClose}
-            className="soft-btn-primary flex-1 py-2.5 px-4 text-[14px] cursor-pointer"
+            className="soft-btn-primary flex-1 min-h-[44px] py-2.5 px-4 text-[14px] cursor-pointer"
           >
             Ver {formatBookCount(resultCount)}
           </button>

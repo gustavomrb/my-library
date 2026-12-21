@@ -230,7 +230,7 @@ export function ChangeCoverModal({
                 type="button"
                 disabled={isBusy || !isOnline}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] border border-[var(--border-strong)] text-[var(--ink)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] border border-[var(--border-strong)] text-[var(--ink)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
               >
                 {compressing || applyingAction === 'upload' ? (
                   <>
@@ -268,7 +268,7 @@ export function ChangeCoverModal({
                 type="button"
                 disabled={isBusy || currentCoverSource === 'typographic'}
                 onClick={() => void handleSelectTypographic()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] border border-[var(--border-strong)] text-[var(--ink)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] border border-[var(--border-strong)] text-[var(--ink)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
               >
                 {applyingAction === 'typographic' ? (
                   <>
@@ -318,7 +318,7 @@ export function ChangeCoverModal({
             <button
               type="submit"
               disabled={searching || isBusy}
-              className="soft-btn-primary px-4 py-2 text-[13px] shrink-0 cursor-pointer disabled:opacity-60"
+              className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2 text-[13px] shrink-0 cursor-pointer disabled:opacity-60"
             >
               {searching ? 'Buscando...' : 'Buscar'}
             </button>

@@ -247,7 +247,7 @@ export function HomePage() {
           <div className="flex flex-wrap items-center gap-3">
             <Link
               to="/adicionar"
-              className="soft-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-[14px]"
+              className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-5 py-2.5 text-[14px]"
             >
               <Plus className="w-4 h-4" strokeWidth={2.4} />
               <span>Adicionar primeiro Livro</span>
@@ -340,7 +340,7 @@ export function HomePage() {
               </h2>
               <Link
                 to="/biblioteca"
-                className="text-[13px] font-semibold text-[var(--accent-dark)] hover:underline"
+                className="inline-flex items-center min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline"
               >
                 Abrir Biblioteca
               </Link>

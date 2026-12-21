@@ -118,14 +118,14 @@ export function BarcodeScannerModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
               >
                 Fechar
               </button>
               <button
                 type="button"
                 onClick={onFallbackManual}
-                className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[13px] cursor-pointer"
+                className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 text-[13px] cursor-pointer"
               >
                 <PenLine className="w-4 h-4" />
                 <span>Cadastrar manualmente</span>
@@ -173,7 +173,7 @@ export function BarcodeScannerModal({
                 type="button"
                 onClick={onClose}
                 disabled={Boolean(busyIsbn)}
-                className="px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-50"
               >
                 Cancelar
               </button>

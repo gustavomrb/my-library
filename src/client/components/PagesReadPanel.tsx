@@ -86,7 +86,7 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
             type="button"
             aria-expanded={excludedOpen}
             onClick={() => setExcludedOpen((open) => !open)}
-            className="inline-flex items-center gap-1 text-[13px] text-[var(--muted)] hover:text-[var(--ink-2)] transition-colors cursor-pointer tabular-nums"
+            className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 text-left text-[13px] text-[var(--muted)] hover:text-[var(--ink-2)] transition-colors cursor-pointer tabular-nums"
           >
             <Info className="w-3.5 h-3.5 shrink-0" />
             <span>
@@ -102,13 +102,13 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
           </button>
 
           {excludedOpen && (
-            <ul className="mt-2 space-y-1 pl-5 list-disc text-[13px] text-[var(--muted)]">
+            <ul className="mt-1 md:mt-2 space-y-0 md:space-y-1 pl-5 list-disc text-[13px] text-[var(--muted)]">
               {summary.excludedBooks.map((book) => (
                 <li key={book.id}>
                   <Link
                     to={`/livros/${book.id}`}
                     state={returnTo ? { returnTo } : undefined}
-                    className="text-[var(--accent-dark)] hover:underline"
+                    className="inline-flex items-center min-h-[44px] md:min-h-0 text-[var(--accent-dark)] hover:underline"
                   >
                     {book.title}
                   </Link>

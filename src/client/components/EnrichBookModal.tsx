@@ -362,7 +362,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
               <button
                 type="submit"
                 disabled={searching}
-                className="soft-btn-primary px-4 py-2 text-[13px] shrink-0 cursor-pointer"
+                className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2 text-[13px] shrink-0 cursor-pointer"
               >
                 {searching ? 'Buscando...' : 'Buscar'}
               </button>
@@ -409,7 +409,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
                   <button
                     type="button"
                     onClick={() => handleChangeLang('all')}
-                    className="text-[13px] font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer"
+                    className="inline-flex items-center min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer"
                   >
                     Tentar em Todos os idiomas
                   </button>
@@ -429,7 +429,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
                             type="button"
                             disabled={selectingCandidateKey !== null || busy}
                             onClick={() => void handlePickCandidate(candidate)}
-                            className="soft-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                            className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 text-[13px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                           >
                             <Check className="w-3.5 h-3.5" strokeWidth={2.4} />
                             <span>{isSelectingThis ? 'Carregando...' : 'Selecionar'}</span>
@@ -524,7 +524,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
           type="button"
           disabled={busy}
           onClick={onClose}
-          className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Cancelar
         </button>
@@ -533,7 +533,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
             type="button"
             disabled={busy || !hasAnySelectedField}
             onClick={() => void handleConfirmApply()}
-            className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] cursor-pointer disabled:opacity-50"
+            className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer disabled:opacity-50"
           >
             <Check className="w-4 h-4" strokeWidth={2.5} />
             <span>{busy ? 'Aplicando...' : 'Aplicar dados'}</span>

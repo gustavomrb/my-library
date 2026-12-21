@@ -869,7 +869,7 @@ export function AddBookPage() {
                 <button
                   type="button"
                   onClick={() => openManualForm(lastSearchedQuery || query)}
-                  className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13px] cursor-pointer"
+                  className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer"
                 >
                   <PenLine className="w-4 h-4" />
                   <span>Cadastrar manualmente</span>
@@ -898,7 +898,7 @@ export function AddBookPage() {
                   <button
                     type="button"
                     onClick={() => handleChangeLang('all')}
-                    className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
+                    className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
                   >
                     Tentar em Todos os idiomas
                   </button>
@@ -906,7 +906,7 @@ export function AddBookPage() {
                 <button
                   type="button"
                   onClick={() => openManualForm(lastSearchedQuery)}
-                  className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13px] cursor-pointer"
+                  className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer"
                 >
                   <PenLine className="w-4 h-4" />
                   <span>Cadastrar manualmente</span>
@@ -960,7 +960,7 @@ export function AddBookPage() {
                             <>
                               <Link
                                 to={`/livros/${existing.id}`}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
+                                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                                 <span>Abrir na Biblioteca</span>
@@ -969,7 +969,7 @@ export function AddBookPage() {
                                 type="button"
                                 disabled={selectingExternalKey !== null}
                                 onClick={() => void handleSelectExternalResult(candidate)}
-                                className="px-3 py-1.5 rounded-xl text-[13px] font-semibold text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                                className="min-h-[44px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                               >
                                 {isSelectingThis ? 'Carregando...' : 'Escolher mesmo assim'}
                               </button>
@@ -979,7 +979,7 @@ export function AddBookPage() {
                               type="button"
                               disabled={selectingExternalKey !== null}
                               onClick={() => void handleSelectExternalResult(candidate)}
-                              className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                              className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 md:py-1.5 text-[13px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                             >
                               <Check className="w-3.5 h-3.5" strokeWidth={2.4} />
                               <span>{isSelectingThis ? 'Carregando...' : 'Escolher'}</span>
@@ -1043,7 +1043,7 @@ export function AddBookPage() {
                 type="button"
                 disabled={saving}
                 onClick={() => setChangeCoverOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
               >
                 <ImageIcon className="w-3.5 h-3.5" />
                 <span>Trocar capa</span>
@@ -1089,7 +1089,7 @@ export function AddBookPage() {
               type="button"
               onClick={handleBackToSearch}
               disabled={saving}
-              className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
+              className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
             >
               Cancelar
             </button>
@@ -1099,7 +1099,7 @@ export function AddBookPage() {
                 type="button"
                 onClick={() => void saveBook({ scanNext: true })}
                 disabled={saving}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
               >
                 <ScanBarcode className="w-4 h-4" />
                 <span>
@@ -1113,7 +1113,7 @@ export function AddBookPage() {
             <button
               type="submit"
               disabled={saving}
-              className="soft-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-[14px] cursor-pointer"
+              className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-5 py-2.5 text-[14px] cursor-pointer"
             >
               <Check className="w-4 h-4" strokeWidth={2.5} />
               <span>{savingAction === 'save' ? 'Salvando...' : 'Salvar Livro'}</span>

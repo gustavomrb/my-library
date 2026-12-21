@@ -149,7 +149,7 @@ export function ProgressModal({
             onClick={() => setMode('page')}
             aria-pressed={mode === 'page'}
             className={[
-              'px-3.5 py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
+              'min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
               mode === 'page'
                 ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-transparent'
                 : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--ink)]',
@@ -162,7 +162,7 @@ export function ProgressModal({
             onClick={() => setMode('percent')}
             aria-pressed={mode === 'percent'}
             className={[
-              'px-3.5 py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
+              'min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
               mode === 'percent'
                 ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-transparent'
                 : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--ink)]',
@@ -270,7 +270,7 @@ export function ProgressModal({
           type="button"
           disabled={busy}
           onClick={onClose}
-          className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Cancelar
         </button>
@@ -278,7 +278,7 @@ export function ProgressModal({
           type="button"
           disabled={busy}
           onClick={() => void handleSubmit()}
-          className="soft-btn-primary px-5 py-2.5 text-[13px] cursor-pointer"
+          className="soft-btn-primary min-h-[44px] md:min-h-0 px-5 py-2.5 text-[13px] cursor-pointer"
         >
           {busy ? 'Salvando...' : 'Salvar progresso'}
         </button>
@@ -362,7 +362,7 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
               <button
                 type="button"
                 onClick={() => setFinishedAt(null)}
-                className="text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
+                className="inline-flex items-center min-h-[44px] md:min-h-0 text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
               >
                 Remover data
               </button>
@@ -384,7 +384,7 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
           type="button"
           disabled={busy}
           onClick={onSkip}
-          className="flex-1 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="flex-1 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Agora não
         </button>
@@ -399,7 +399,7 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
               finishedAt,
             })
           }
-          className="flex-[1.3] soft-btn-primary px-4 py-2.5 text-[13px] cursor-pointer"
+          className="flex-[1.3] soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer"
         >
           {busy ? 'Salvando...' : 'Salvar fechamento'}
         </button>
@@ -507,7 +507,7 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
           type="button"
           disabled={busy}
           onClick={onSkip}
-          className="flex-1 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="flex-1 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Agora não
         </button>
@@ -521,7 +521,7 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
               ratingHalfStars,
             })
           }
-          className="flex-[1.3] soft-btn-primary px-4 py-2.5 text-[13px] cursor-pointer"
+          className="flex-[1.3] soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer"
         >
           {busy ? 'Salvando...' : 'Salvar motivo'}
         </button>
@@ -562,7 +562,7 @@ export function ConfirmResetModal({
           type="button"
           disabled={busy}
           onClick={onCancel}
-          className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Cancelar
         </button>
@@ -570,7 +570,7 @@ export function ConfirmResetModal({
           type="button"
           disabled={busy}
           onClick={() => void onConfirm()}
-          className="px-4 py-2.5 rounded-xl text-[13px] font-display font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+          className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-display font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
         >
           {busy ? 'Limpando...' : 'Limpar e voltar'}
         </button>

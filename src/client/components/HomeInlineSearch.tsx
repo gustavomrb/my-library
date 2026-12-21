@@ -57,13 +57,13 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
           aria-label="Resultados da busca rápida"
           className="soft-card rounded-[20px] overflow-hidden"
         >
-          <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[var(--bg)]/60 border-b border-[var(--border)] text-[12px]">
+          <div className="flex items-center justify-between gap-2 px-4 py-1 md:py-2.5 bg-[var(--bg)]/60 border-b border-[var(--border)] text-[12px]">
             <span className="font-semibold text-[var(--ink-2)] tabular-nums">
               Na sua Biblioteca ({totalCount})
             </span>
             <Link
               to={`/biblioteca?q=${encodeURIComponent(trimmed)}`}
-              className="font-semibold text-[var(--accent-dark)] hover:underline"
+              className="inline-flex items-center min-h-[44px] md:min-h-0 font-semibold text-[var(--accent-dark)] hover:underline"
             >
               Ver na Biblioteca
             </Link>
@@ -164,7 +164,7 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
               </p>
               <Link
                 to={`/adicionar?q=${encodeURIComponent(trimmed)}`}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
               >
                 <Plus className="w-4 h-4" strokeWidth={2.4} />
                 <span>Adicionar “{trimmed}” à Biblioteca</span>
