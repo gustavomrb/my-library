@@ -48,11 +48,11 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
         className="mt-4 h-2.5 rounded-full bg-[var(--soft)] overflow-hidden flex"
       >
         <div
-          className="h-full bg-[var(--accent)] transition-[width] duration-300"
+          className="progress-transition h-full bg-[var(--accent)] transition-[width] duration-300"
           style={{ width: `${readPct}%` }}
         />
         <div
-          className="h-full bg-[var(--accent)]/40 transition-[width] duration-300"
+          className="progress-transition h-full bg-[var(--accent)]/40 transition-[width] duration-300"
           style={{ width: `${remainingPct}%` }}
         />
       </div>

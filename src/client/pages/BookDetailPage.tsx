@@ -438,7 +438,13 @@ export function BookDetailPage() {
   function handleQuickEvaluate() {
     setActiveTab('resumo');
     requestAnimationFrame(() => {
-      evaluationSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      evaluationSectionRef.current?.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'center',
+      });
     });
   }
 

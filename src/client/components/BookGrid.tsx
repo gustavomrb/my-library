@@ -34,7 +34,7 @@ export function BookGrid({ books, ariaLabel, returnTo, onBookOpen }: BookGridPro
               onClick={onBookOpen}
               className="group block space-y-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-2xl"
             >
-              <div className="relative transition-transform duration-150 group-hover:-translate-y-0.5 rounded-[var(--radius-cover)] overflow-hidden">
+              <div className="relative book-cover-lift rounded-[var(--radius-cover)] overflow-hidden">
                 <BookCover
                   title={book.title}
                   authors={book.authors}
@@ -94,7 +94,7 @@ export function BookGrid({ books, ariaLabel, returnTo, onBookOpen }: BookGridPro
                     className="absolute bottom-0 inset-x-0 h-[4px] bg-[var(--cover-progress-track)]"
                   >
                     <div
-                      className="h-full bg-[var(--accent)] transition-[width] duration-200"
+                      className="progress-transition h-full bg-[var(--accent)] transition-[width] duration-200"
                       style={{ width: `${book.progressPercent}%` }}
                     />
                   </div>

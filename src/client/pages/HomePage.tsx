@@ -360,7 +360,7 @@ export function HomePage() {
                     state={{ returnTo: '/' }}
                     className="group block space-y-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-2xl"
                   >
-                    <div className="transition-transform duration-150 group-hover:-translate-y-0.5">
+                    <div className="book-cover-lift">
                       <BookCover
                         title={book.title}
                         authors={book.authors}

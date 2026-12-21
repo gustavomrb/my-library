@@ -214,3 +214,122 @@ test('mobile: StarRatingInput >=24x44 sem sobreposição, dock z-30 abaixo de me
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('prefers-reduced-motion: substitui animate-spin, remove lift no hover de capas e zera transições de progresso', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Validação de hover e estilos computados no desktop');
+
+  await login(page);
+
+  const createRes = await page.request.post('/api/books', {
+    data: {
+      title: 'A Hora da Estrela',
+      authors: ['Clarice Lispector'],
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lendo',
+      totalPages: 200,
+      currentPage: 50,
+    },
+  });
+  expect(createRes.ok()).toBe(true);
+
+  await page.goto('/biblioteca');
+  const coverLink = page.getByRole('link', { name: /A Hora da Estrela/ }).first();
+  const coverLift = coverLink.locator('.book-cover-lift');
+  await expect(coverLift).toBeVisible();
+
+  // Normal motion: hover eleva a capa (-2px) e barra de progresso tem transição ativa
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await coverLink.hover();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const lift = document.querySelector('.book-cover-lift');
+        return lift ? getComputedStyle(lift).transform : null;
+      }),
+    )
+    .toBe('matrix(1, 0, 0, 1, 0, -2)');
+
+  const normalStyles = await page.evaluate(() => {
+    const bar = document.querySelector('[data-badge="reading-progress"] > div');
+    const probe = document.createElement('span');
+    probe.className = 'animate-spin';
+    document.body.appendChild(probe);
+    const spinAnim = getComputedStyle(probe).animationName;
+    probe.remove();
+    return {
+      barDuration: bar ? getComputedStyle(bar).transitionDuration : null,
+      spinAnim,
+    };
+  });
+  expect(normalStyles.barDuration).not.toBe('0s');
+  expect(normalStyles.spinAnim).toBe('spin');
+
+  // Reduced motion: sem translate (usa opacidade sutil), sem spin (pulso suave), sem sweep de progresso
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await coverLink.hover();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const lift = document.querySelector('.book-cover-lift');
+        return lift ? getComputedStyle(lift).opacity : null;
+      }),
+    )
+    .toBe('0.88');
+
+  const reducedStyles = await page.evaluate(() => {
+    const lift = document.querySelector('.book-cover-lift');
+    const bar = document.querySelector('[data-badge="reading-progress"] > div');
+    const pagesBar = document.querySelector(
+      'section[aria-label="Páginas lidas"] .progress-transition',
+    );
+    const probe = document.createElement('span');
+    probe.className = 'animate-spin';
+    document.body.appendChild(probe);
+    const spinAnim = getComputedStyle(probe).animationName;
+    probe.remove();
+    return {
+      transform: lift ? getComputedStyle(lift).transform : null,
+      liftTransition: lift ? getComputedStyle(lift).transitionProperty : null,
+      barTransition: bar ? getComputedStyle(bar).transitionProperty : null,
+      barDuration: bar ? getComputedStyle(bar).transitionDuration : null,
+      pagesTransition: pagesBar ? getComputedStyle(pagesBar).transitionProperty : null,
+      pagesDuration: pagesBar ? getComputedStyle(pagesBar).transitionDuration : null,
+      spinAnim,
+    };
+  });
+  expect(reducedStyles.transform).toBe('none');
+  expect(reducedStyles.liftTransition).toBe('opacity');
+  expect(reducedStyles.barTransition).toBe('none');
+  expect(reducedStyles.barDuration).toBe('0s');
+  expect(reducedStyles.pagesTransition).toBe('none');
+  expect(reducedStyles.pagesDuration).toBe('0s');
+  expect(reducedStyles.spinAnim).toBe('reduced-motion-pulse');
+
+  // Confirma ProgressRing (stroke-dashoffset) na Home e utilitários de transição
+  await page.goto('/');
+  await expect(page.getByRole('progressbar', { name: 'Progresso de leitura: 25%' })).toBeVisible();
+  const homeReduced = await page.evaluate(() => {
+    const ringCircle = document.querySelector('[role="progressbar"] circle.progress-transition');
+    const transformProbe = document.createElement('span');
+    transformProbe.className = 'transition-transform';
+    const allProbe = document.createElement('span');
+    allProbe.className = 'transition-all';
+    document.body.append(transformProbe, allProbe);
+    const transformTransition = getComputedStyle(transformProbe).transitionProperty;
+    const allTransition = getComputedStyle(allProbe).transitionProperty;
+    transformProbe.remove();
+    allProbe.remove();
+    return {
+      ringTransition: ringCircle ? getComputedStyle(ringCircle).transitionProperty : null,
+      ringDuration: ringCircle ? getComputedStyle(ringCircle).transitionDuration : null,
+      transformTransition,
+      allTransition,
+    };
+  });
+  expect(homeReduced.ringTransition).toBe('none');
+  expect(homeReduced.ringDuration).toBe('0s');
+  expect(homeReduced.transformTransition).toBe('none');
+  expect(homeReduced.allTransition).toBe('color, background-color, border-color, opacity, box-shadow');
+});

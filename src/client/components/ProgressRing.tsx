@@ -52,7 +52,7 @@ export function ProgressRing({
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
-          className="transition-[stroke-dashoffset] duration-200 ease-out"
+          className="progress-transition transition-[stroke-dashoffset] duration-200 ease-out"
         />
       </svg>
       <span
