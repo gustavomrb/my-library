@@ -2,14 +2,11 @@ import crypto from 'node:crypto';
 import { desc, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import {
-  bookIdSchema,
   canFavoriteReadingStatus,
   canRateReadingStatus,
-  createBookSchema,
   getLocalTodayIsoDate,
   normalizeProgressFromPage,
   normalizeProgressFromPercent,
-  updateBookSchema,
   type Book,
   type BookResponse,
   type BootstrapResponse,
@@ -18,8 +15,11 @@ import {
   type ReadingStatus,
 } from '../../shared/books.js';
 import {
-  bookSearchQuerySchema,
-  bookSynopsisRequestSchema,
+  bookIdSchema,
+  createBookSchema,
+  updateBookSchema,
+} from '../../shared/books.schemas.js';
+import {
   normalizeExternalRatingFields,
   normalizeIsbn,
   resolvePatchedExternalRatingFields,
@@ -27,7 +27,12 @@ import {
   type BookSearchResponse,
   type BookSynopsisResponse,
 } from '../../shared/metadata.js';
-import { bookCoversQuerySchema, type BookCoversResponse } from '../../shared/covers.js';
+import {
+  bookSearchQuerySchema,
+  bookSynopsisRequestSchema,
+} from '../../shared/metadata.schemas.js';
+import type { BookCoversResponse } from '../../shared/covers.js';
+import { bookCoversQuerySchema } from '../../shared/covers.schemas.js';
 import type { AppVariables } from '../app.js';
 import { deleteUploadedCoverBlob, type CoverStorage } from '../covers/types.js';
 import type { AppDatabase } from '../db/client.js';

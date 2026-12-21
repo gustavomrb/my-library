@@ -4,9 +4,9 @@ import type { Book } from '@shared/books';
 import {
   NOTE_TYPES,
   NOTE_TYPE_LABELS,
-  createNoteSchema,
   getDefaultNoteProgressRefMode,
   getInitialNoteProgressRef,
+  validateNoteDraft,
   type Note,
   type NoteType,
 } from '@shared/notes';
@@ -127,23 +127,23 @@ export function NoteFormModal({
       }
     }
 
-    const parsed = createNoteSchema.safeParse({
+    const validated = validateNoteDraft({
       type,
       content,
       progressRefPage,
       progressRefPercent,
     });
-    if (!parsed.success) {
-      setLocalError(parsed.error.issues[0]?.message ?? 'Dados da Anotação inválidos.');
+    if (!validated.ok) {
+      setLocalError(validated.message);
       return;
     }
 
     setLocalError(null);
     await onSubmit({
-      type: parsed.data.type,
-      content: parsed.data.content,
-      progressRefPage: parsed.data.progressRefPage ?? null,
-      progressRefPercent: parsed.data.progressRefPercent ?? null,
+      type: validated.data.type,
+      content: validated.data.content,
+      progressRefPage: validated.data.progressRefPage,
+      progressRefPercent: validated.data.progressRefPercent,
     });
   }
 

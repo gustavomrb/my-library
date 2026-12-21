@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { bookIdSchema, type BookResponse } from '../../shared/books.js';
+import type { BookResponse } from '../../shared/books.js';
+import { bookIdSchema } from '../../shared/books.schemas.js';
 import {
   COVER_EXTENSION_BY_CONTENT_TYPE,
   MAX_COVER_UPLOAD_BYTES,

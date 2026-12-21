@@ -1,15 +1,14 @@
-import { z } from 'zod';
 import { BASE_GENRES, type BaseGenre, type Book } from './books.js';
 import {
   METADATA_PROVIDERS,
   METADATA_PROVIDER_LABELS,
   formatMetadataProviderLabel,
   normalizeExternalRatingFields,
-  optionalExternalRatingSourceSchema,
   resolvePatchedExternalRatingFields,
   type ExternalRatingFields,
   type MetadataProvider,
 } from './metadata-providers.js';
+import type { BookSynopsisRequest } from './metadata.schemas.js';
 import type { DetectedKnownVolume } from './series.js';
 import { normalizeSearchText } from './text.js';
 
@@ -18,23 +17,14 @@ export {
   METADATA_PROVIDER_LABELS,
   formatMetadataProviderLabel,
   normalizeExternalRatingFields,
-  optionalExternalRatingSourceSchema,
   resolvePatchedExternalRatingFields,
+  type BookSynopsisRequest,
   type ExternalRatingFields,
   type MetadataProvider,
 };
 
 export const SEARCH_LANG_FILTERS = ['pt', 'all'] as const;
 export type SearchLangFilter = (typeof SEARCH_LANG_FILTERS)[number];
-
-export const bookSearchQuerySchema = z.object({
-  q: z
-    .string()
-    .trim()
-    .min(1, 'Informe um título, Autor ou ISBN para buscar.')
-    .max(200, 'O termo de busca pode ter no máximo 200 caracteres.'),
-  lang: z.enum(SEARCH_LANG_FILTERS).default('pt'),
-});
 
 export interface ExternalBookSeriesMetadata {
   seriesName: string;
@@ -76,19 +66,6 @@ export interface BookIsbnResponse {
   providersUsed: MetadataProvider[];
   warning?: string;
 }
-
-export const bookSynopsisRequestSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(1, 'Informe o título do Livro.')
-    .max(300, 'O título pode ter no máximo 300 caracteres.'),
-  authors: z.array(z.string().trim().min(1).max(200)).max(20).default([]),
-  isbn: z.string().trim().max(40).nullable().optional(),
-  synopsis: z.string().max(10_000).nullable().optional(),
-});
-
-export type BookSynopsisRequest = z.infer<typeof bookSynopsisRequestSchema>;
 
 export interface BookSynopsisResponse {
   synopsis: string | null;

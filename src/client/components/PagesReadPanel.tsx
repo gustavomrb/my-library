@@ -21,11 +21,19 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
     return null;
   }
 
-  const readPct =
-    summary.totalMeasuredPages > 0 ? (summary.pagesRead / summary.totalMeasuredPages) * 100 : 0;
-  const remainingPct =
+  const readRatio =
     summary.totalMeasuredPages > 0
-      ? (summary.inProgressRemainingPages / summary.totalMeasuredPages) * 100
+      ? Math.max(0, Math.min(1, summary.pagesRead / summary.totalMeasuredPages))
+      : 0;
+  const coveredRatio =
+    summary.totalMeasuredPages > 0
+      ? Math.max(
+          0,
+          Math.min(
+            1,
+            (summary.pagesRead + summary.inProgressRemainingPages) / summary.totalMeasuredPages,
+          ),
+        )
       : 0;
   const excludedCount = summary.excludedBooks.length;
 
@@ -45,15 +53,15 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
 
       <div
         aria-hidden="true"
-        className="mt-4 h-2.5 rounded-full bg-[var(--soft)] overflow-hidden flex"
+        className="relative mt-4 h-2.5 rounded-full bg-[var(--soft)] overflow-hidden"
       >
         <div
-          className="progress-transition h-full bg-[var(--accent)] transition-[width] duration-300"
-          style={{ width: `${readPct}%` }}
+          className="progress-transition absolute inset-0 h-full w-full origin-left bg-[var(--accent)]/40 transition-transform duration-300"
+          style={{ transform: `scaleX(${coveredRatio})` }}
         />
         <div
-          className="progress-transition h-full bg-[var(--accent)]/40 transition-[width] duration-300"
-          style={{ width: `${remainingPct}%` }}
+          className="progress-transition absolute inset-0 h-full w-full origin-left bg-[var(--accent)] transition-transform duration-300"
+          style={{ transform: `scaleX(${readRatio})` }}
         />
       </div>
 

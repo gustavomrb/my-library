@@ -6,8 +6,6 @@ import {
   MIN_BOOKS_WITH_SIGNAL,
   buildRecommendationKey,
   countBooksWithRecommendationSignal,
-  dismissRecommendationSchema,
-  updateRecommendationItemSchema,
   type DismissRecommendationResponse,
   type DismissedRecommendation,
   type GenerateRecommendationsResponse,
@@ -16,6 +14,10 @@ import {
   type RecommendationsPayload,
   type UpdateRecommendationItemResponse,
 } from '../../shared/recommendations.js';
+import {
+  dismissRecommendationSchema,
+  updateRecommendationItemSchema,
+} from '../../shared/recommendations.schemas.js';
 import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
 import {

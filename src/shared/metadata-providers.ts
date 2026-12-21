@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 export const METADATA_PROVIDERS = [
   'hardcover',
   'google_books',
@@ -22,15 +20,6 @@ export function formatMetadataProviderLabel(
   if (!provider) return null;
   return METADATA_PROVIDER_LABELS[provider] ?? null;
 }
-
-export const optionalExternalRatingSourceSchema = z
-  .union([
-    z.enum(METADATA_PROVIDERS, {
-      error: 'Informe uma fonte de Média externa válida.',
-    }),
-    z.null(),
-  ])
-  .optional();
 
 export interface ExternalRatingFields<TRating extends number | string = number> {
   externalRating: TRating | null;

@@ -122,7 +122,7 @@ export default defineConfig(({ mode }) => {
             },
             {
               urlPattern:
-                /^https:\/\/(books\.googleusercontent\.com|books\.google\.com|covers\.openlibrary\.org|[^/]+\.public\.blob\.vercel-storage\.com)\//i,
+                /^https:\/\/(assets\.hardcover\.app|books\.googleusercontent\.com|books\.google\.com|covers\.openlibrary\.org|[^/]+\.public\.blob\.vercel-storage\.com)\//i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'book-covers-cache',

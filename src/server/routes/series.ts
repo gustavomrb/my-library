@@ -3,15 +3,17 @@ import { Hono, type Context } from 'hono';
 import { normalizeExternalRatingFields } from '../../shared/metadata-providers.js';
 import {
   compareSeriesVolumes,
-  detectSeriesSchema,
   normalizeSeriesName,
-  renameSeriesSchema,
-  seriesIdSchema,
-  seriesKnownVolumeIdSchema,
   type DismissKnownVolumeResponse,
   type RefreshSeriesResponse,
   type RenameSeriesResponse,
 } from '../../shared/series.js';
+import {
+  detectSeriesSchema,
+  renameSeriesSchema,
+  seriesIdSchema,
+  seriesKnownVolumeIdSchema,
+} from '../../shared/series.schemas.js';
 import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
 import { books, series, seriesKnownVolumes } from '../db/schema/index.js';

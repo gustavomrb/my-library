@@ -1,15 +1,17 @@
 import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { bookIdSchema } from '../../shared/books.js';
+import { bookIdSchema } from '../../shared/books.schemas.js';
 import {
-  createNoteSchema,
-  noteIdSchema,
-  updateNoteSchema,
   type DeleteNoteResponse,
   type Note,
   type NoteResponse,
 } from '../../shared/notes.js';
+import {
+  createNoteSchema,
+  noteIdSchema,
+  updateNoteSchema,
+} from '../../shared/notes.schemas.js';
 import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
 import { books, notes, type NoteRow } from '../db/schema/index.js';

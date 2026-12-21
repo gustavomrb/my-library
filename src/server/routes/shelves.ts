@@ -2,17 +2,19 @@ import crypto from 'node:crypto';
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import {
-  createShelfSchema,
   normalizeShelfName,
-  setShelfBooksSchema,
-  shelfIdSchema,
-  updateShelfSchema,
   type BookShelf,
   type DeleteShelfResponse,
   type Shelf,
   type ShelfBooksResponse,
   type ShelfResponse,
 } from '../../shared/shelves.js';
+import {
+  createShelfSchema,
+  setShelfBooksSchema,
+  shelfIdSchema,
+  updateShelfSchema,
+} from '../../shared/shelves.schemas.js';
 import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
 import { bookShelves, books, shelves, type BookShelfRow, type ShelfRow } from '../db/schema/index.js';

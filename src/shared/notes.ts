@@ -1,5 +1,7 @@
-import { z } from 'zod';
 import type { ReadingStatus } from './books.js';
+import type { CreateNoteInput, UpdateNoteInput } from './notes.schemas.js';
+
+export type { CreateNoteInput, UpdateNoteInput };
 
 export const NOTE_TYPES = ['pensamento', 'citacao'] as const;
 export type NoteType = (typeof NOTE_TYPES)[number];
@@ -9,39 +11,13 @@ export const NOTE_TYPE_LABELS: Record<NoteType, string> = {
   citacao: 'Citação',
 };
 
+export const NOTE_CONTENT_MAX_LENGTH = 10000;
+export const NOTE_PROGRESS_REF_MAX_PAGE = 100000;
+export const NOTE_PROGRESS_REF_MAX_PERCENT = 100;
+
 export type NoteFilter = 'todas' | NoteType;
 
-export const noteIdSchema = z.uuid('Identificador de Anotação inválido.');
-
-export const noteContentSchema = z
-  .string()
-  .trim()
-  .min(1, 'Escreva o texto da Anotação.')
-  .max(10000, 'A Anotação pode ter no máximo 10.000 caracteres.');
-
-const optionalProgressRefPageSchema = z
-  .union([
-    z
-      .number()
-      .int('A página de referência deve ser um número inteiro.')
-      .min(0, 'A página de referência não pode ser negativa.')
-      .max(100000, 'A página de referência é inválida.'),
-    z.null(),
-  ])
-  .optional();
-
-const optionalProgressRefPercentSchema = z
-  .union([
-    z
-      .number()
-      .int('O percentual de referência deve ser um número inteiro.')
-      .min(0, 'O percentual de referência deve estar entre 0 e 100.')
-      .max(100, 'O percentual de referência deve estar entre 0 e 100.'),
-    z.null(),
-  ])
-  .optional();
-
-function hasExclusiveProgressRef(data: {
+export function hasExclusiveNoteProgressRef(data: {
   progressRefPage?: number | null;
   progressRefPercent?: number | null;
 }): boolean {
@@ -53,42 +29,61 @@ function hasExclusiveProgressRef(data: {
   );
 }
 
-const EXCLUSIVE_PROGRESS_REF_MESSAGE =
-  'Informe a referência de progresso em página ou percentual, não ambos.';
+export interface ValidatedNoteDraft {
+  type: NoteType;
+  content: string;
+  progressRefPage: number | null;
+  progressRefPercent: number | null;
+}
 
-export const createNoteSchema = z
-  .object({
-    id: noteIdSchema.optional(),
-    type: z
-      .enum(NOTE_TYPES, {
-        error: 'Informe um tipo válido de Anotação (Pensamento ou Citação).',
-      })
-      .optional()
-      .default('pensamento'),
-    content: noteContentSchema,
-    progressRefPage: optionalProgressRefPageSchema,
-    progressRefPercent: optionalProgressRefPercentSchema,
-    createdAt: z.iso.datetime({ offset: true }).optional(),
-    updatedAt: z.iso.datetime({ offset: true }).optional(),
-  })
-  .refine(hasExclusiveProgressRef, { message: EXCLUSIVE_PROGRESS_REF_MESSAGE });
-
-export const updateNoteSchema = z
-  .object({
-    type: z
-      .enum(NOTE_TYPES, {
-        error: 'Informe um tipo válido de Anotação (Pensamento ou Citação).',
-      })
-      .optional(),
-    content: noteContentSchema.optional(),
-    progressRefPage: optionalProgressRefPageSchema,
-    progressRefPercent: optionalProgressRefPercentSchema,
-    updatedAt: z.iso.datetime({ offset: true }).optional(),
-  })
-  .refine(hasExclusiveProgressRef, { message: EXCLUSIVE_PROGRESS_REF_MESSAGE });
-
-export type CreateNoteInput = z.input<typeof createNoteSchema>;
-export type UpdateNoteInput = z.input<typeof updateNoteSchema>;
+export function validateNoteDraft(input: {
+  type: NoteType;
+  content: string;
+  progressRefPage: number | null;
+  progressRefPercent: number | null;
+}): { ok: true; data: ValidatedNoteDraft } | { ok: false; message: string } {
+  const trimmedContent = input.content.trim();
+  if (trimmedContent.length === 0) {
+    return { ok: false, message: 'Escreva o texto da Anotação.' };
+  }
+  if (trimmedContent.length > NOTE_CONTENT_MAX_LENGTH) {
+    return { ok: false, message: 'A Anotação pode ter no máximo 10.000 caracteres.' };
+  }
+  if (!hasExclusiveNoteProgressRef(input)) {
+    return {
+      ok: false,
+      message: 'Informe a referência de progresso em página ou percentual, não ambos.',
+    };
+  }
+  if (input.progressRefPage !== null) {
+    if (!Number.isInteger(input.progressRefPage)) {
+      return { ok: false, message: 'A página de referência deve ser um número inteiro.' };
+    }
+    if (input.progressRefPage < 0) {
+      return { ok: false, message: 'A página de referência não pode ser negativa.' };
+    }
+    if (input.progressRefPage > NOTE_PROGRESS_REF_MAX_PAGE) {
+      return { ok: false, message: 'A página de referência é inválida.' };
+    }
+  }
+  if (input.progressRefPercent !== null) {
+    if (!Number.isInteger(input.progressRefPercent)) {
+      return { ok: false, message: 'O percentual de referência deve ser um número inteiro.' };
+    }
+    if (input.progressRefPercent < 0 || input.progressRefPercent > NOTE_PROGRESS_REF_MAX_PERCENT) {
+      return { ok: false, message: 'O percentual de referência deve estar entre 0 e 100.' };
+    }
+  }
+  return {
+    ok: true,
+    data: {
+      type: input.type,
+      content: trimmedContent,
+      progressRefPage: input.progressRefPage,
+      progressRefPercent: input.progressRefPercent,
+    },
+  };
+}
 
 export interface Note {
   id: string;

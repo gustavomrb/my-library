@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { updateProfileSchema, type AccountProfileResponse } from '../../shared/account.js';
+import type { AccountProfileResponse } from '../../shared/account.js';
+import { updateProfileSchema } from '../../shared/account.schemas.js';
 import type { AppVariables } from '../app.js';
 import type { AppDatabase } from '../db/client.js';
 import { user } from '../db/schema/index.js';
