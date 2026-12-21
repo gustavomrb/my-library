@@ -816,7 +816,7 @@ export function AddBookPage() {
                 <button
                   type="button"
                   onClick={() => openManualForm()}
-                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--accent-dark)] hover:text-[var(--accent)] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
                 >
                   <PenLine className="w-3.5 h-3.5" />
                   <span>Cadastrar manualmente</span>

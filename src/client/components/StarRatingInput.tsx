@@ -76,7 +76,7 @@ export function StarRatingInput({
                 <path
                   d={STAR_PATH}
                   fill="var(--soft)"
-                  stroke="rgba(192, 79, 109, 0.22)"
+                  stroke="var(--accent-ring)"
                   strokeWidth="1.2"
                   strokeLinejoin="round"
                 />

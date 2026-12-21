@@ -7,10 +7,10 @@ export interface StatusBannerProps {
 export function StatusBanner({ tone, message, className = '' }: StatusBannerProps) {
   const toneClass =
     tone === 'success'
-      ? 'bg-[var(--acervo-bg)] text-[var(--acervo-fg)] border-[rgba(43,110,84,0.16)]'
+      ? 'bg-[var(--acervo-bg)] text-[var(--acervo-fg)] border-[var(--border-success)]'
       : tone === 'info'
         ? 'bg-[var(--soft)] text-[var(--ink-2)] border-[var(--border-strong)]'
-        : 'bg-[var(--accent-tint)] text-[var(--danger)] border-[rgba(180,55,76,0.16)]';
+        : 'bg-[var(--accent-tint)] text-[var(--danger)] border-[var(--border-danger)]';
 
   return (
     <div

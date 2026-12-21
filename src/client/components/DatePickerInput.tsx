@@ -300,7 +300,7 @@ export function DatePickerInput({
               left: `${coords.left}px`,
               width: `${coords.width}px`,
             }}
-            className="z-[80] soft-card rounded-[20px] p-3.5 shadow-[0_16px_40px_rgba(60,24,38,0.18)] border border-[var(--border-strong)] select-none"
+            className="z-[80] soft-card rounded-[20px] p-3.5 shadow-[var(--shadow-popover)] border border-[var(--border-strong)] select-none"
           >
             {/* Cabeçalho de mês/ano */}
             <div className="flex items-center justify-between gap-1.5 mb-3">
@@ -381,7 +381,7 @@ export function DatePickerInput({
                     className={[
                       'h-8 rounded-xl text-[12.5px] transition-colors cursor-pointer grid place-items-center',
                       isSelected
-                        ? 'bg-[var(--accent)] text-white font-semibold shadow-xs'
+                        ? 'bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-sm)]'
                         : isToday
                           ? 'bg-[var(--accent-tint)] text-[var(--accent-dark)] font-semibold border border-[var(--accent)]/35 hover:bg-[var(--soft-hover)]'
                           : cell.inCurrentMonth

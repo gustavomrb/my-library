@@ -8,6 +8,7 @@ colors:
   botanical-sage: "#2B6E54"
   sage-mist: "#EBF5F0"
   amber-gilt: "#C9822B"
+  amber-gilt-text: "#8A5612"
   gilt-cream: "#FCF4E7"
   wishlist-rose: "#AE3F5D"
   wishlist-blush: "#FBEBF0"
@@ -22,9 +23,14 @@ colors:
   ink-plum: "#1D1619"
   plum-charcoal: "#43343A"
   dusty-mauve: "#76646B"
-  soft-mauve: "#99878E"
+  soft-mauve: "#7C6A71"
+  cover-from: "#F3DCE4"
+  cover-to: "#E7C1CE"
   cover-plum: "#3D1C28"
   cover-author: "#753D50"
+  badge-favorite-heart: "#FF85A5"
+  badge-star-gold: "#FFD166"
+  camera-surface: "#191417"
 typography:
   display:
     fontFamily: "Plus Jakarta Sans, -apple-system, sans-serif"
@@ -169,13 +175,13 @@ The aesthetic is light-mode only and strictly personal. It deliberately rejects 
 A warm, literary light-mode palette anchored by rose-berry accents over blush-tinted paper neutrals, paired with restrained botanical and gilt semantic tones.
 
 ### Primary
-- **Berry Bookmark** (`#C04F6D` / `--accent`): Primary calls to action, active progress rings and bars, favorite hearts, and focus indicators.
-- **Deep Mulberry** (`#A03B56` / `--accent-dark`): Hover state for primary actions, active navigation and tab text, and high-contrast interactive links.
+- **Berry Bookmark** (`#C04F6D` / `--accent`): Primary calls to action (white text, 4.58:1), active progress rings and bars, favorite hearts, and focus indicators (`--accent-ring`: `rgba(192, 79, 109, 0.22)`).
+- **Deep Mulberry** (`#A03B56` / `--accent-dark`): Hover state for primary actions, active navigation and tab text, and all small interactive text links over `--bg`, `--surface`, `--soft`, and `--desejos-bg` (5.29:1–6.45:1 contrast).
 - **Blush Wash** (`#FBECEF` / `--accent-tint`): Soft background tint for active favorite pills and subtle error banners.
 
 ### Secondary
 - **Botanical Sage** (`#2B6E54` / `--acervo-fg`) & **Sage Mist** (`#EBF5F0` / `--acervo-bg`): Exclusively marks books in **Acervo** (owned) and positive confirmation banners.
-- **Amber Gilt** (`#C9822B` / `--star`) & **Gilt Cream** (`#FCF4E7` / `--star-bg`): Reserved for personal half-star **Avaliação** fills and compact rating badges.
+- **Amber Gilt** (`#C9822B` / `--star`), **Amber Gilt Text** (`#8A5612` / `--star-fg`), & **Gilt Cream** (`#FCF4E7` / `--star-bg`): Reserved for personal half-star **Avaliação** fills (`--star` on white, 3.13:1) and high-contrast compact rating badges (`--star-fg` on `--star-bg`, 5.62:1).
 
 ### Tertiary
 - **Wishlist Rose** (`#AE3F5D` / `--desejos-fg`) & **Wishlist Blush** (`#FBEBF0` / `--desejos-bg`): Marks books in **Lista de desejos** (distinct from primary action buttons).
@@ -185,12 +191,13 @@ A warm, literary light-mode palette anchored by rose-berry accents over blush-ti
 ### Neutral
 - **Rose-Petal Canvas** (`#FAF4F6` / `--bg`): Global page background and PWA theme color.
 - **Pure Paper** (`#FFFFFF` / `--surface`): Primary elevated card, sidebar, dialog, and control surface.
-- **Input Vellum** (`#FBF7F9`): Resting fill for form inputs before focus lifts them to Pure Paper.
+- **Input Vellum** (`#FBF7F9` / `--surface-input`): Resting fill for form inputs before focus lifts them to Pure Paper.
 - **Pressed Petal** (`#F3E5EA` / `--soft`) & **Petal Hover** (`#ECD7DF` / `--soft-hover`): Active navigation pills, secondary soft buttons, progress ring tracks, icon wells, and skeleton placeholders.
 - **Ink Plum** (`#1D1619` / `--ink`) & **Plum Charcoal** (`#43343A` / `--ink-2`): Primary headings, titles, and secondary strong body text.
-- **Dusty Mauve** (`#76646B` / `--muted`) & **Soft Mauve** (`#99878E` / `--muted-soft`): Author names, subtitles, inactive nav items, and tertiary timestamps.
-- **Cover Plum** (`#3D1C28`) & **Cover Author** (`#753D50`): High-contrast literary ink tones used exclusively on typographic fallback book covers (`linear-gradient(160deg, #F3DCE4 0%, #E7C1CE 100%)`).
-- **Plum Hairlines** (`rgba(130, 74, 92, 0.10)` / `--border` and `rgba(130, 74, 92, 0.18)` / `--border-strong`): Subtle structural dividers and input outlines.
+- **Dusty Mauve** (`#76646B` / `--muted`) & **Soft Mauve** (`#7C6A71` / `--muted-soft`): Author names, subtitles, inactive nav items, and tertiary calendar/disabled metadata (≥ 4.65:1 on Rose-Petal Canvas and ≥ 5.05:1 on Pure Paper).
+- **Typographic Cover Palette**: Gradient from `--cover-from` (`#F3DCE4`) to `--cover-to` (`#E7C1CE`), paired with **Cover Plum** (`#3D1C28` / `--cover-ink`) titles and **Cover Author** (`#753D50` / `--cover-author`) attributions.
+- **Overlay & Camera Tokens**: Dark badge glass (`--badge-dark-bg`: `rgba(29, 22, 25, 0.78)` with `--badge-star-fg`: `#FFD166`), favorite badge glass (`--badge-favorite-bg`: `rgba(29, 22, 25, 0.68)` with `--badge-favorite-fg`: `#FF85A5`), light badge/dock glass (`--badge-light-bg`: `rgba(255, 255, 255, 0.90)`), cover progress track (`--cover-progress-track`: `rgba(29, 22, 25, 0.32)`), and barcode scanner viewport (**Camera Surface** `#191417` / `--camera-surface`, `--camera-scrim`: `rgba(25, 20, 23, 0.75)`, `--camera-frame-mask`: `rgba(25, 20, 23, 0.38)`).
+- **Plum Hairlines & Scrims**: Subtle structural dividers (`rgba(130, 74, 92, 0.10)` / `--border` and `rgba(130, 74, 92, 0.18)` / `--border-strong`), semantic banner borders (`--border-success`: `rgba(43, 110, 84, 0.16)`, `--border-danger`: `rgba(180, 55, 76, 0.16)`), dock border (`--border-dock`: `rgba(192, 79, 109, 0.15)`), and warm plum modal scrims (`--scrim`: `rgba(29, 22, 25, 0.35)` and `--scrim-strong`: `rgba(29, 22, 25, 0.60)`).
 
 ### Named Rules
 **The No-Cold-Gray Rule.** Never use pure neutral gray (`#808080`, Tailwind `gray-*`, or `slate-*`) for backgrounds, borders, shadows, or text; every neutral must carry the warm plum undertone defined in `:root`.
@@ -225,10 +232,13 @@ Surfaces are **softly lifted & pillowy**: pure white cards float gently above th
 
 ### Shadow Vocabulary
 - **Card Ambient (`--shadow-card`):** `0 6px 24px rgba(96, 44, 64, 0.06), 0 1px 2px rgba(96, 44, 64, 0.04)` — Default elevation for `.soft-card` sections, reading cards, compact list containers, and modals.
-- **Control Subtle (`--shadow-sm`):** `0 2px 8px rgba(96, 44, 64, 0.05)` — Low lift for toolbar selects, filter toggles, and mobile utility icon buttons.
+- **Control Subtle (`--shadow-sm`):** `0 2px 8px rgba(96, 44, 64, 0.05)` — Low lift for toolbar selects, filter toggles, sync pill, active calendar day, and mobile utility icon buttons.
+- **Badge Subtle (`--shadow-badge`):** `0 2px 6px rgba(34, 20, 26, 0.16)` — Crisp warm shadow for cover overlay chips instead of default Tailwind `shadow-sm`.
+- **Popover Lift (`--shadow-popover`):** `0 14px 36px rgba(60, 24, 38, 0.16), 0 2px 6px rgba(60, 24, 38, 0.06)` — Floating menus and calendar popovers.
+- **Modal Lift (`--shadow-modal`):** `0 20px 50px rgba(34, 20, 26, 0.22), 0 4px 12px rgba(34, 20, 26, 0.08)` — Deep warm shadow for high-focus modal surfaces such as the barcode scanner.
 - **Book Cover Physical (`--shadow-cover`):** `0 8px 20px rgba(34, 20, 26, 0.13)` — Stronger, deeper plum-black shadow giving every 2:3 book cover tactile weight off the page.
-- **Primary Action Glow:** `0 8px 20px rgba(192, 79, 109, 0.25)` (desktop sidebar CTA) and `0 10px 24px rgba(192, 79, 109, 0.36)` (mobile floating `+` button) — Soft berry halo reserved strictly for the primary "Adicionar Livro" trigger.
-- **Floating Glass Dock (`.soft-dock`):** `0 10px 30px rgba(60, 24, 38, 0.14)` combined with `rgba(255, 255, 255, 0.90)` and `backdrop-filter: blur(18px)` — Keeps mobile navigation hovering cleanly above scrolling covers.
+- **Primary Action Glow (`--shadow-accent` / `--shadow-accent-strong`):** `0 8px 20px rgba(192, 79, 109, 0.25)` (desktop sidebar CTA & skip link) and `0 10px 24px rgba(192, 79, 109, 0.36)` (mobile floating `+` button) — Soft berry halo reserved strictly for the primary "Adicionar Livro" trigger.
+- **Floating Glass Dock (`--shadow-dock` / `.soft-dock`):** `0 10px 30px rgba(60, 24, 38, 0.14)` combined with `--badge-light-bg` (`rgba(255, 255, 255, 0.90)`) and `backdrop-filter: blur(18px)` — Keeps mobile navigation hovering cleanly above scrolling covers.
 
 ### Named Rules
 **The Warm Shadow Rule.** Shadows must always be tinted with plum (`rgba(96, 44, 64, ...)` or `rgba(34, 20, 26, ...)`)—never cold black `rgba(0, 0, 0, ...)`—so lifted cards never muddy the blush canvas.
@@ -267,7 +277,7 @@ Compact, pill-shaped (`9999px`) selectors for **Biblioteca** sections (`Todos`, 
 ### Ownership & Rating Badges
 Scannable semantic pills and cover overlays that keep ownership, personal rating, and external rating visually distinct.
 - **Ownership Pills:** Full pill (`9999px`) with `25%`-opacity matching border—**Acervo** in Sage Mist / Botanical Sage, **Lista de desejos** in Wishlist Blush / Wishlist Rose, **Não possuo** in Muted Stone / Slate Mauve.
-- **Cover Overlay Badges:** Compact `9999px` frosted chips floating at cover corners—personal rating in dark plum glass (`rgba(29, 22, 25, 0.75)` with `#FFD166` star), favorite heart in `rgba(29, 22, 25, 0.60)` with `#FF85A5` fill, and **Média externa** in quiet light glass (`rgba(255, 255, 255, 0.82)` with Dusty Mauve text) so it never competes with personal ratings.
+- **Cover Overlay Badges:** Compact `9999px` frosted chips floating at cover corners with `--shadow-badge`—personal rating in dark plum glass (`--badge-dark-bg`) with `--badge-star-fg` (`#FFD166`) star, favorite heart in `--badge-favorite-bg` with `--badge-favorite-fg` (`#FF85A5`) fill, and **Média externa** in quiet light glass (`--badge-light-bg`, `--border-strong`) with Dusty Mauve text so it never competes with personal ratings. Reading progress bar tracks on covers use `--cover-progress-track`.
 
 ### Status Banner (`StatusBanner`)
 Calm, inline feedback strip (`12px` radius, `10px 14px` padding, `13px` `500` text, `1px` tinted border) with three semantic tones: `success` (Sage Mist / Botanical Sage), `info` (Pressed Petal / Plum Charcoal), and `error` (Blush Wash / Crimson Ink).
@@ -278,10 +288,10 @@ Dual-mode navigation tailored to desktop browsing and one-handed mobile use.
 - **Mobile Floating Dock:** Centered `.soft-dock` frosted-glass pill (`5px` inner padding, `backdrop-filter: blur(18px)`) showing icon + label only for the active route, paired alongside a detached `48px` circular Berry Bookmark `+` button with soft berry glow.
 
 ### Signature Components
-- **Book Cover (`BookCover`):** `2:3` aspect ratio, `11px` radius, `--shadow-cover`. When no image exists or loading fails, renders a typographic book jacket on a soft rose gradient (`linear-gradient(160deg, #F3DCE4 0%, #E7C1CE 100%)`) topped by a `22px × 3px` Berry Bookmark accent rule, `Plus Jakarta Sans` bold title in Cover Plum (`#3D1C28`), and author in Cover Author (`#753D50`).
+- **Book Cover (`BookCover`):** `2:3` aspect ratio, `11px` radius, `--shadow-cover`. When no image exists or loading fails, renders a typographic book jacket on a soft rose gradient (`linear-gradient(160deg, var(--cover-from) 0%, var(--cover-to) 100%)`) topped by a `22px × 3px` Berry Bookmark accent rule, `Plus Jakarta Sans` bold title in Cover Plum (`var(--cover-ink)`), and author in Cover Author (`var(--cover-author)`).
 - **Progress Ring (`ProgressRing`):** Circular SVG ring (`50px–58px`, `4.2px–4.5px` rounded stroke) with Pressed Petal track, Berry Bookmark progress arc (`200ms ease-out` stroke transition), and centered `Plus Jakarta Sans` `tabular-nums` percentage.
 - **Half-Star Rating (`StarRatingInput`):** Five `24px–28px` custom SVG stars split into left/right half-star hit targets, filling from Pressed Petal to Amber Gilt (`#C9822B`) with live hover preview and one-tap clear.
-- **Modal / Bottom Sheet (`ModalShell`):** Responsive dialog that slides up as a bottom sheet (`26px` top radius) on mobile and centers (`24px` radius, `460px` max-width) on `sm+` over a `rgba(0, 0, 0, 0.35)` `blur(2px)` scrim.
+- **Modal / Bottom Sheet (`Dialog`):** Responsive dialog that slides up as a bottom sheet (`26px` top radius) on mobile and centers (`24px` radius, `460px` max-width) on `sm+` over a warm plum `var(--scrim)` (`rgba(29, 22, 25, 0.35)`) `blur(2px)` scrim (or `var(--scrim-strong)` for the barcode scanner).
 
 ## Do's and Don'ts
 

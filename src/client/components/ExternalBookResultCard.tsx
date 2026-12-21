@@ -50,12 +50,12 @@ export function ExternalRatingBadge({
       aria-label={resolvedAriaLabel}
       title={titleText}
       className={[
-        'inline-flex items-center rounded-full font-semibold bg-[var(--star-bg)] text-[var(--star)] shrink-0',
+        'inline-flex items-center rounded-full font-semibold bg-[var(--star-bg)] text-[var(--star-fg)] shrink-0',
         textClass,
         className,
       ].join(' ')}
     >
-      <Star className={iconClass} fill="var(--star)" stroke="var(--star)" />
+      <Star className={iconClass} fill="currentColor" stroke="currentColor" />
       <span>
         {prefix ? `${prefix}: ` : ''}
         {formatExternalRating(rating)}

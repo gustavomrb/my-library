@@ -812,7 +812,7 @@ export function BookDetailPage() {
                 {linkedSeries && (
                   <Link
                     to={`/biblioteca/series/${linkedSeries.id}`}
-                    className="inline-flex items-center gap-1.5 mt-1.5 text-[13px] font-semibold text-[var(--accent-dark)] hover:text-[var(--accent)] transition-colors"
+                    className="inline-flex items-center gap-1.5 mt-1.5 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors"
                   >
                     <LibraryBig className="w-3.5 h-3.5 shrink-0" />
                     <span>
@@ -960,7 +960,7 @@ export function BookDetailPage() {
             <Star
               className="w-4 h-4 shrink-0"
               fill={book.ratingHalfStars ? 'var(--star)' : 'none'}
-              stroke={book.ratingHalfStars ? 'var(--star)' : 'currentColor'}
+              stroke={book.ratingHalfStars ? 'var(--star-fg)' : 'currentColor'}
             />
             <span className="truncate">
               {book.ratingHalfStars ? `★ ${formatHalfStars(book.ratingHalfStars)}` : 'Avaliar'}

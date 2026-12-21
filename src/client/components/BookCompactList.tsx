@@ -68,7 +68,7 @@ export function BookCompactList({
                   <p className="text-[12px] sm:text-[12.5px] text-[var(--muted)] truncate">
                     {book.authors.join(', ')}
                   </p>
-                  <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[var(--muted-soft)]">
+                  <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[var(--muted)]">
                     <span>{readingLabel}</span>
                     {book.readingStatus === 'lendo' && (
                       <span className="font-semibold text-[var(--accent-dark)]">
@@ -95,7 +95,7 @@ export function BookCompactList({
                       data-badge="user-rating"
                       aria-label={`Avaliação ${formatHalfStars(book.ratingHalfStars)} estrelas`}
                       title="Sua Avaliação"
-                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--star-bg)] text-[var(--star)] text-[11px] font-bold"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--star-bg)] text-[var(--star-fg)] text-[11px] font-bold"
                     >
                       <Star className="w-3 h-3 fill-current" strokeWidth={2} />
                       <span>{formatHalfStars(book.ratingHalfStars)}</span>

@@ -550,7 +550,7 @@ export function SeriesDetailPage() {
           {menuOpen && (
             <div
               role="menu"
-              className="absolute right-0 mt-1.5 w-60 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-lg py-1.5 z-30"
+              className="absolute right-0 mt-1.5 w-60 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)] py-1.5 z-30"
             >
               <button
                 type="button"

@@ -44,11 +44,11 @@ export function BookCover({
           data-cover-type="typographic"
           aria-label={`Capa tipográfica de ${title}`}
           className={[
-            'h-full w-full flex flex-col justify-between text-left text-[#3D1C28]',
+            'h-full w-full flex flex-col justify-between text-left text-[var(--cover-ink)]',
             compact ? 'p-1.5' : 'p-3 sm:p-3.5',
           ].join(' ')}
           style={{
-            background: 'linear-gradient(160deg, #F3DCE4 0%, #E7C1CE 100%)',
+            background: 'linear-gradient(160deg, var(--cover-from) 0%, var(--cover-to) 100%)',
           }}
         >
           <div aria-hidden="true" className="min-w-0">
@@ -72,7 +72,7 @@ export function BookCover({
           {!compact && (
             <div
               aria-hidden="true"
-              className="text-[9.5px] sm:text-[10px] font-semibold text-[#753D50] line-clamp-2 break-words"
+              className="text-[9.5px] sm:text-[10px] font-semibold text-[var(--cover-author)] line-clamp-2 break-words"
             >
               {authorLabel}
             </div>

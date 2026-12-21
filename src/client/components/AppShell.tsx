@@ -31,7 +31,7 @@ export function AppShell() {
     <div className="min-h-screen flex bg-[var(--bg)] text-[var(--ink)]">
       <a
         href="#conteudo-principal"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[var(--accent)] focus:text-white focus:font-display focus:font-semibold focus:text-[13.5px] focus:shadow-[0_8px_20px_rgba(192,79,109,0.3)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--accent-dark)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[var(--accent)] focus:text-white focus:font-display focus:font-semibold focus:text-[13.5px] focus:shadow-[var(--shadow-accent)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--accent-dark)]"
       >
         Pular para o conteúdo principal
       </a>
@@ -75,7 +75,7 @@ export function AppShell() {
         <div className="mt-auto flex flex-col gap-3 pt-6">
           <Link
             to="/adicionar"
-            className="soft-btn-primary flex items-center justify-center gap-2 px-4 py-3 text-[14px] rounded-[14px] shadow-[0_8px_20px_rgba(192,79,109,0.25)]"
+            className="soft-btn-primary flex items-center justify-center gap-2 px-4 py-3 text-[14px] rounded-[14px] shadow-[var(--shadow-accent)]"
           >
             <Plus className="w-[18px] h-[18px]" strokeWidth={2.4} />
             <span>Adicionar Livro</span>
@@ -109,7 +109,7 @@ export function AppShell() {
             role="status"
             aria-live="polite"
             data-testid="sync-status-indicator"
-            className="mb-4 inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-[12.5px] font-medium text-[var(--ink-2)] shadow-[0_2px_10px_rgba(61,34,44,0.05)]"
+            className="mb-4 inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-[12.5px] font-medium text-[var(--ink-2)] shadow-[var(--shadow-sm)]"
           >
             {!isOnline ? (
               <>
@@ -136,7 +136,7 @@ export function AppShell() {
                 <button
                   type="button"
                   onClick={() => void syncNow()}
-                  className="ml-1 font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                  className="ml-1 font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer"
                 >
                   Sincronizar
                 </button>
@@ -185,7 +185,7 @@ export function AppShell() {
           aria-label="Adicionar Livro"
           aria-current={isAddRoute ? 'page' : undefined}
           className={[
-            'pointer-events-auto w-12 h-12 rounded-full grid place-items-center text-white transition-colors shadow-[0_10px_24px_rgba(192,79,109,0.36)]',
+            'pointer-events-auto w-12 h-12 rounded-full grid place-items-center text-white transition-colors shadow-[var(--shadow-accent-strong)]',
             isAddRoute ? 'bg-[var(--accent-dark)]' : 'bg-[var(--accent)] hover:bg-[var(--accent-dark)]',
           ].join(' ')}
         >

@@ -65,7 +65,7 @@ export function RecommendationCardItem({
                       : `Média externa ${formatted}`
                   }
                   title={titleText}
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold bg-[var(--star-bg)] text-[var(--star)] shrink-0"
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold bg-[var(--star-bg)] text-[var(--star-fg)] shrink-0"
                 >
                   <Star className="w-3 h-3 fill-current" />
                   {formatted}
@@ -103,7 +103,7 @@ export function RecommendationCardItem({
             type="button"
             onClick={() => setSynopsisExpanded((prev) => !prev)}
             aria-expanded={synopsisExpanded}
-            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--accent)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
           >
             {synopsisExpanded ? (
               <>
@@ -136,7 +136,7 @@ export function RecommendationCardItem({
             {card.savedBookId && (
               <Link
                 to={`/livros/${card.savedBookId}`}
-                className="text-[12.5px] font-semibold text-[var(--accent)] hover:underline"
+                className="text-[12.5px] font-semibold text-[var(--accent-dark)] hover:underline"
               >
                 Abrir ficha
               </Link>

@@ -164,7 +164,7 @@ export function Dialog({
   return createPortal(
     <div
       className={[
-        'fixed inset-0 z-[60] flex justify-center bg-[#1D1619]/35 backdrop-blur-[2px]',
+        'fixed inset-0 z-[60] flex justify-center bg-[var(--scrim)] backdrop-blur-[2px]',
         bottomSheet
           ? 'items-end p-0'
           : sheetOnMobile

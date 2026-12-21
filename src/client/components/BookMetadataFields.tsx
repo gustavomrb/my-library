@@ -283,7 +283,7 @@ export function BookMetadataFields({
             htmlFor={`${idPrefix}-title`}
             className="block text-[13px] font-semibold text-[var(--ink-2)] mb-1.5"
           >
-            Título <span className="text-[var(--accent)]">*</span>
+            Título <span className="text-[var(--accent-dark)]">*</span>
           </label>
           <input
             id={`${idPrefix}-title`}
@@ -302,12 +302,12 @@ export function BookMetadataFields({
               htmlFor={`${idPrefix}-author-0`}
               className="block text-[13px] font-semibold text-[var(--ink-2)]"
             >
-              Autor <span className="text-[var(--accent)]">*</span>
+              Autor <span className="text-[var(--accent-dark)]">*</span>
             </label>
             <button
               type="button"
               onClick={addAuthorField}
-              className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--accent-dark)] hover:text-[var(--accent)] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={2.4} />
               <span>Adicionar outro Autor</span>
