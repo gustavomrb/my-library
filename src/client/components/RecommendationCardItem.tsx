@@ -4,14 +4,13 @@ import {
   BookmarkPlus,
   ChevronDown,
   ChevronUp,
-  Star,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { formatExternalRating, formatMetadataProviderLabel } from '@shared/metadata';
 import type { RecommendationCard } from '@shared/recommendations';
 import { BookCover } from './BookCover';
+import { ExternalRatingBadge } from './ExternalBookResultCard';
 
 interface RecommendationCardItemProps {
   card: RecommendationCard;
@@ -50,28 +49,12 @@ export function RecommendationCardItem({
             <h3 className="font-display text-[15px] font-bold leading-snug tracking-[-0.015em] text-[var(--ink)] break-words">
               {card.title}
             </h3>
-            {card.externalRating !== null && (() => {
-              const sourceLabel = formatMetadataProviderLabel(card.externalRatingSource);
-              const formatted = formatExternalRating(card.externalRating);
-              const baseTitle = card.externalRatingsCount
-                ? `Média externa baseada em ${card.externalRatingsCount.toLocaleString('pt-BR')} votos`
-                : 'Média externa';
-              const titleText = sourceLabel ? `${baseTitle} · ${sourceLabel}` : baseTitle;
-              return (
-                <span
-                  aria-label={
-                    sourceLabel
-                      ? `Média externa ${formatted} · ${sourceLabel}`
-                      : `Média externa ${formatted}`
-                  }
-                  title={titleText}
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold bg-[var(--star-bg)] text-[var(--star-fg)] shrink-0 tabular-nums"
-                >
-                  <Star className="w-3 h-3 fill-current" />
-                  {formatted}
-                </span>
-              );
-            })()}
+            {card.externalRating !== null && (
+              <ExternalRatingBadge
+                rating={card.externalRating}
+                source={card.externalRatingSource}
+              />
+            )}
           </div>
 
           <p className="text-[13px] font-medium text-[var(--muted)] leading-snug">
@@ -163,7 +146,7 @@ export function RecommendationCardItem({
               type="button"
               disabled={busy}
               onClick={() => onSaveWishlist(card)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 rounded-full bg-[var(--accent)] text-white px-4 md:px-3.5 py-2 text-[12.5px] font-semibold hover:bg-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
+              className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 md:px-3.5 py-2 text-[12.5px] cursor-pointer"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
               Quero ler
@@ -173,7 +156,7 @@ export function RecommendationCardItem({
               type="button"
               disabled={busy}
               onClick={() => onOpenAlreadyRead(card)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 rounded-full bg-[var(--soft)] text-[var(--ink-2)] px-4 md:px-3.5 py-2 text-[12.5px] font-semibold hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 rounded-xl bg-[var(--soft)] text-[var(--accent-dark)] px-4 md:px-3.5 py-2 text-[12.5px] font-semibold hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
             >
               <BookCheck className="w-3.5 h-3.5" />
               Já li
@@ -183,7 +166,7 @@ export function RecommendationCardItem({
               type="button"
               disabled={busy}
               onClick={() => onDismiss(card)}
-              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 rounded-full px-3 md:px-2.5 py-2 text-[12px] font-medium text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 ml-auto"
+              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 rounded-xl px-3 md:px-2.5 py-2 text-[12px] font-medium text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 ml-auto"
             >
               <X className="w-3.5 h-3.5" />
               Não tenho interesse

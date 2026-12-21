@@ -154,10 +154,12 @@ export function HomeReadingCarousel({
                   <div className="flex items-center gap-3">
                     <ProgressRing percent={book.progressPercent} size={50} strokeWidth={4.2} />
                     <div className="min-w-0 text-[12.5px] leading-snug">
-                      <p className="font-semibold text-[var(--ink)] truncate">
+                      <p className="font-semibold text-[var(--ink)] truncate tabular-nums">
                         {formatProgressMeta(book)}
                       </p>
-                      <p className="text-[var(--muted)] mt-0.5">{formatNotesCount(noteCount)}</p>
+                      <p className="text-[var(--muted)] mt-0.5 tabular-nums">
+                        {formatNotesCount(noteCount)}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -169,7 +171,7 @@ export function HomeReadingCarousel({
                     type="button"
                     disabled={isBusy}
                     onClick={() => onMarkAsRead(book)}
-                    className="soft-btn-primary w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-[13px] cursor-pointer"
+                    className="soft-btn-primary w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 text-[13px] cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={2.2} />
                     <span>Marcar como Lido</span>

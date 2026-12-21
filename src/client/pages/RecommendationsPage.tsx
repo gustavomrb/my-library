@@ -225,7 +225,7 @@ export function RecommendationsPage() {
             type="button"
             disabled={generating}
             onClick={() => void handleGenerate()}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-white px-4 py-2.5 text-[13.5px] font-semibold hover:bg-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60 self-start sm:self-auto"
+            className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px] cursor-pointer self-start sm:self-auto"
           >
             <RefreshCw className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
             {generating
@@ -267,8 +267,23 @@ export function RecommendationsPage() {
       )}
 
       {loading ? (
-        <div className="soft-card rounded-[22px] p-8 text-center text-[14px] text-[var(--muted)]">
-          Carregando Recomendações...
+        <div aria-busy="true" className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="soft-card rounded-[22px] p-4 sm:p-5 space-y-3.5 animate-pulse"
+            >
+              <div className="flex gap-3.5">
+                <div className="w-[74px] sm:w-[82px] aspect-[2/3] rounded-[var(--radius-cover)] bg-[var(--soft)] shrink-0" />
+                <div className="flex-1 space-y-2 py-1">
+                  <div className="h-4 w-3/4 rounded bg-[var(--soft)]" />
+                  <div className="h-3.5 w-1/2 rounded bg-[var(--soft)]/70" />
+                  <div className="h-5 w-20 rounded-full bg-[var(--soft)]/60" />
+                </div>
+              </div>
+              <div className="h-14 rounded-[14px] bg-[var(--bg)]" />
+            </div>
+          ))}
         </div>
       ) : !hasEnoughSignal && !hasCards ? (
         <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
@@ -287,20 +302,20 @@ export function RecommendationsPage() {
             <strong className="text-[var(--ink-2)]">Avaliação</strong>).
           </p>
 
-          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--soft)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--ink-2)]">
+          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--soft)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--ink-2)] tabular-nums">
             {signalCount} de {MIN_BOOKS_WITH_SIGNAL} Livros com sinal
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <Link
               to="/adicionar"
-              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 rounded-full bg-[var(--accent)] text-white px-4 py-2 text-[13px] font-semibold hover:bg-[var(--accent-dark)] transition-colors"
+              className="soft-btn-primary inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px]"
             >
               Adicionar Livro
             </Link>
             <Link
               to="/biblioteca"
-              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 rounded-full bg-[var(--soft)] text-[var(--ink-2)] px-4 py-2 text-[13px] font-semibold hover:bg-[var(--soft-hover)] transition-colors"
+              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 rounded-xl bg-[var(--soft)] text-[var(--accent-dark)] px-4 py-2.5 text-[13.5px] font-semibold hover:bg-[var(--soft-hover)] transition-colors"
             >
               Ir para Biblioteca
             </Link>
@@ -326,7 +341,7 @@ export function RecommendationsPage() {
             type="button"
             disabled={generating}
             onClick={() => void handleGenerate()}
-            className="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--accent)] text-white px-5 py-2.5 text-[13.5px] font-semibold hover:bg-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
+            className="soft-btn-primary mt-5 inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-5 py-2.5 text-[13.5px] cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
             {generating ? 'Gerando recomendações...' : 'Gerar recomendações'}
@@ -343,7 +358,7 @@ export function RecommendationsPage() {
                 >
                   Para você
                 </h2>
-                <span className="text-[12.5px] text-[var(--muted)]">
+                <span className="text-[12.5px] text-[var(--muted)] tabular-nums">
                   {cache.payload.forYou.length}{' '}
                   {cache.payload.forYou.length === 1 ? 'Recomendação' : 'Recomendações'}
                 </span>
@@ -377,7 +392,7 @@ export function RecommendationsPage() {
                 >
                   Porque você leu {group.anchorBookTitle}
                 </h2>
-                <span className="text-[12.5px] text-[var(--muted)]">
+                <span className="text-[12.5px] text-[var(--muted)] tabular-nums">
                   {group.items.length}{' '}
                   {group.items.length === 1 ? 'Recomendação' : 'Recomendações'}
                 </span>

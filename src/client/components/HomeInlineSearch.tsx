@@ -58,7 +58,7 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
           className="soft-card rounded-[20px] overflow-hidden"
         >
           <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[var(--bg)]/60 border-b border-[var(--border)] text-[12.5px]">
-            <span className="font-semibold text-[var(--ink-2)]">
+            <span className="font-semibold text-[var(--ink-2)] tabular-nums">
               Na sua Biblioteca ({totalCount})
             </span>
             <Link

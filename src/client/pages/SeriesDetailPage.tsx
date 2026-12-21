@@ -141,8 +141,17 @@ export function SeriesDetailPage() {
         setMenuOpen(false);
       }
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    }
     document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [menuOpen]);
 
   const missingVolumes = useMemo(
@@ -390,10 +399,14 @@ export function SeriesDetailPage() {
               </div>
 
               {book.ratingHalfStars !== null && (
-                <div className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--accent-dark)] tabular-nums">
-                  <Star className="w-3.5 h-3.5 fill-current" />
+                <span
+                  aria-label={`Avaliação ${formatHalfStars(book.ratingHalfStars)} estrelas`}
+                  title="Sua Avaliação"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--star-bg)] text-[var(--star-fg)] text-[12px] font-bold tabular-nums"
+                >
+                  <Star className="w-3 h-3 fill-current" strokeWidth={2} />
                   <span>{formatHalfStars(book.ratingHalfStars)}</span>
-                </div>
+                </span>
               )}
             </div>
           </Link>
@@ -532,10 +545,10 @@ export function SeriesDetailPage() {
       <div className="flex items-center justify-between gap-3">
         <Link
           to="/biblioteca?secao=series"
-          className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--ink)] transition-colors"
+          className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Séries</span>
+          <span>Voltar para Séries</span>
         </Link>
 
         <div className="relative" ref={menuContainerRef}>
@@ -588,10 +601,7 @@ export function SeriesDetailPage() {
       <header className="soft-card rounded-[22px] p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div>
-            <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--accent-dark)]">
-              Série
-            </p>
-            <h1 className="font-display text-[19px] sm:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)] mt-0.5">
+            <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink)] break-words">
               {series.name}
             </h1>
           </div>
@@ -610,25 +620,25 @@ export function SeriesDetailPage() {
         >
           <div className="rounded-2xl bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2.5">
             <dt className="text-[11.5px] font-medium text-[var(--muted)]">Na Biblioteca</dt>
-            <dd className="font-display text-[19px] font-bold text-[var(--ink)] mt-0.5">
+            <dd className="font-display text-[19px] font-bold text-[var(--ink)] mt-0.5 tabular-nums">
               {summary.totalInLibrary}
             </dd>
           </div>
           <div className="rounded-2xl bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2.5">
             <dt className="text-[11.5px] font-medium text-[var(--muted)]">No acervo</dt>
-            <dd className="font-display text-[19px] font-bold text-[var(--ink)] mt-0.5">
+            <dd className="font-display text-[19px] font-bold text-[var(--ink)] mt-0.5 tabular-nums">
               {summary.ownedCount}
             </dd>
           </div>
           <div className="rounded-2xl bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2.5">
             <dt className="text-[11.5px] font-medium text-[var(--muted)]">Lidos</dt>
-            <dd className="font-display text-[19px] font-bold text-[var(--ink)] mt-0.5">
+            <dd className="font-display text-[19px] font-bold text-[var(--ink)] mt-0.5 tabular-nums">
               {summary.readCount}
             </dd>
           </div>
           <div className="rounded-2xl bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2.5">
             <dt className="text-[11.5px] font-medium text-[var(--muted)]">Faltantes</dt>
-            <dd className="font-display text-[19px] font-bold text-[var(--accent-dark)] mt-0.5">
+            <dd className="font-display text-[19px] font-bold text-[var(--accent-dark)] mt-0.5 tabular-nums">
               {summary.missingCount}
             </dd>
           </div>
@@ -644,7 +654,7 @@ export function SeriesDetailPage() {
               <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
                 Série principal
               </h2>
-              <span className="text-[12.5px] text-[var(--muted)]">
+              <span className="text-[12.5px] text-[var(--muted)] tabular-nums">
                 {mainItems.length} {mainItems.length === 1 ? 'volume' : 'volumes'}
               </span>
             </div>
@@ -661,7 +671,7 @@ export function SeriesDetailPage() {
               <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
                 Extras e derivados
               </h2>
-              <span className="text-[12.5px] text-[var(--muted)]">
+              <span className="text-[12.5px] text-[var(--muted)] tabular-nums">
                 {extraItems.length} {extraItems.length === 1 ? 'volume' : 'volumes'}
               </span>
             </div>

@@ -123,7 +123,7 @@ export function ReadingProgressCard({
             <h2 className="font-display text-[15px] font-bold text-[var(--ink)]">
               Progresso de leitura
             </h2>
-            <p className="text-[13.5px] text-[var(--muted)] mt-0.5">
+            <p className="text-[13.5px] text-[var(--muted)] mt-0.5 tabular-nums">
               {book.totalPages !== null && book.totalPages > 0 ? (
                 book.currentPage !== null ? (
                   <>

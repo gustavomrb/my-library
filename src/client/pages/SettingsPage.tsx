@@ -192,8 +192,8 @@ export function SettingsPage() {
       )}
 
       {/* Bloco 1: Nome da leitora */}
-      <section className="soft-card rounded-[20px] p-5 sm:p-6">
-        <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
+      <section className="soft-card rounded-[22px] p-5 sm:p-6">
+        <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">
           Nome da leitora
         </h2>
         <p className="text-[13px] text-[var(--muted)] mt-1">
@@ -224,7 +224,7 @@ export function SettingsPage() {
           <button
             type="submit"
             disabled={savingName}
-            className="soft-btn-primary px-4 py-2.5 text-[14px] cursor-pointer"
+            className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] cursor-pointer"
           >
             {savingName ? 'Salvando...' : 'Salvar nome'}
           </button>
@@ -232,8 +232,8 @@ export function SettingsPage() {
       </section>
 
       {/* Bloco 2: Alterar senha */}
-      <section className="soft-card rounded-[20px] p-5 sm:p-6">
-        <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
+      <section className="soft-card rounded-[22px] p-5 sm:p-6">
+        <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">
           Alterar senha
         </h2>
         <p className="text-[13px] text-[var(--muted)] mt-1">
@@ -302,7 +302,7 @@ export function SettingsPage() {
           <button
             type="submit"
             disabled={savingPassword}
-            className="soft-btn-primary px-4 py-2.5 text-[14px] cursor-pointer"
+            className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] cursor-pointer"
           >
             {savingPassword ? 'Alterando...' : 'Alterar senha'}
           </button>
@@ -310,8 +310,8 @@ export function SettingsPage() {
       </section>
 
       {/* Bloco 3: Exportar Biblioteca (JSON) */}
-      <section className="soft-card rounded-[20px] p-5 sm:p-6">
-        <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
+      <section className="soft-card rounded-[22px] p-5 sm:p-6">
+        <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">
           Exportar Biblioteca (JSON)
         </h2>
         <p className="text-[13px] text-[var(--muted)] mt-1">
@@ -331,7 +331,7 @@ export function SettingsPage() {
           type="button"
           onClick={handleExportLibrary}
           disabled={exporting}
-          className="mt-4 inline-flex items-center gap-2 soft-btn-primary px-4 py-2.5 text-[14px] cursor-pointer disabled:opacity-60"
+          className="mt-4 inline-flex items-center gap-2 soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] cursor-pointer disabled:opacity-60"
         >
           <Download className="w-4 h-4" strokeWidth={2} />
           <span>{exporting ? 'Exportando...' : 'Exportar Biblioteca (JSON)'}</span>
@@ -339,8 +339,8 @@ export function SettingsPage() {
       </section>
 
       {/* Bloco 4: Sair da conta */}
-      <section className="soft-card rounded-[20px] p-5 sm:p-6">
-        <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
+      <section className="soft-card rounded-[22px] p-5 sm:p-6">
+        <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">
           Sessão
         </h2>
         <p className="text-[13px] text-[var(--muted)] mt-1">
@@ -353,7 +353,7 @@ export function SettingsPage() {
           type="button"
           onClick={handleSignOut}
           disabled={signingOut}
-          className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[14px] font-semibold bg-[var(--accent-tint)] text-[var(--danger)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+          className="mt-4 inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[14px] font-semibold bg-[var(--accent-tint)] text-[var(--danger)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
         >
           <LogOut className="w-4 h-4" strokeWidth={2} />
           <span>{signingOut ? 'Saindo...' : 'Sair da conta'}</span>

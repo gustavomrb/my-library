@@ -419,7 +419,7 @@ export function LibraryPage() {
           <button
             type="button"
             onClick={openCreateShelfModal}
-            className="soft-btn-primary inline-flex items-center justify-center gap-2 px-4 py-2.5 text-[13.5px] self-start sm:self-auto cursor-pointer"
+            className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px] self-start sm:self-auto cursor-pointer"
           >
             <FolderPlus className="w-4 h-4" strokeWidth={2.2} />
             <span>Nova Prateleira</span>
@@ -465,7 +465,7 @@ export function LibraryPage() {
               {count !== null && (
                 <span
                   className={[
-                    'text-[11.5px] px-1.5 py-0.5 rounded-full',
+                    'text-[11.5px] px-1.5 py-0.5 rounded-full tabular-nums',
                     isActive
                       ? 'bg-white/75 text-[var(--accent-dark)]'
                       : 'bg-[var(--bg)] text-[var(--muted)]',
@@ -562,7 +562,7 @@ export function LibraryPage() {
           <DesktopFilterBar {...sharedFilterBarProps} />
 
           {!loading && hasSearchOrFilters && visibleBooks.length > 0 && (
-            <p className="text-[12.5px] text-[var(--muted)]">
+            <p className="text-[12.5px] text-[var(--muted)] tabular-nums">
               Exibindo <strong className="text-[var(--ink-2)]">{formatBookCount(visibleBooks.length)}</strong>
               {trimmedQuery ? ` para "${trimmedQuery}"` : ''}.
             </p>

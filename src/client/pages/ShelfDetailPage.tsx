@@ -146,8 +146,17 @@ export function ShelfDetailPage() {
         setMenuOpen(false);
       }
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    }
     document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [menuOpen]);
 
   const shelfBookIds = useMemo(() => {
@@ -299,7 +308,7 @@ export function ShelfDetailPage() {
             <div
               role="menu"
               aria-label="Ações da Prateleira"
-              className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-card)] p-1.5 z-40 space-y-0.5"
+              className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-popover)] p-1.5 z-40 space-y-0.5"
             >
               <button
                 type="button"
@@ -337,13 +346,10 @@ export function ShelfDetailPage() {
       {/* Cabeçalho da Prateleira */}
       <header className="soft-card rounded-[22px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="min-w-0">
-          <div className="text-[12px] font-semibold uppercase tracking-wide text-[var(--accent-dark)]">
-            Prateleira
-          </div>
-          <h1 className="font-display text-[19px] sm:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)] mt-0.5 break-words">
+          <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink)] break-words">
             {shelf.name}
           </h1>
-          <p className="text-[13.5px] text-[var(--muted)] mt-1">
+          <p className="text-[13.5px] text-[var(--muted)] mt-1 tabular-nums">
             {formatBookCount(shelfBooks.length)}
           </p>
         </div>
@@ -354,7 +360,7 @@ export function ShelfDetailPage() {
             setManageError(null);
             setManageOpen(true);
           }}
-          className="soft-btn-primary inline-flex items-center justify-center gap-2 px-4 py-2.5 text-[13.5px] self-start sm:self-auto cursor-pointer shrink-0"
+          className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px] self-start sm:self-auto cursor-pointer shrink-0"
         >
           <FolderKanban className="w-4 h-4" strokeWidth={2.2} />
           <span>Gerenciar livros</span>

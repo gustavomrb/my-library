@@ -229,9 +229,16 @@ export function BookDetailPage() {
         setMenuOpen(false);
       }
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    }
     document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [menuOpen]);
 
@@ -757,7 +764,7 @@ export function BookDetailPage() {
             <div
               role="menu"
               aria-label="Ações do Livro"
-              className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-card)] p-1.5 z-40 space-y-0.5"
+              className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-popover)] p-1.5 z-40 space-y-0.5"
             >
               <button
                 type="button"
@@ -827,7 +834,7 @@ export function BookDetailPage() {
           <div className="flex-1 min-w-0 space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h1 className="font-display text-[19px] sm:text-[28px] font-bold tracking-[-0.025em] leading-tight text-[var(--ink)] break-words">
+                <h1 className="font-display text-[22px] sm:text-[28px] font-bold tracking-[-0.025em] leading-tight text-[var(--ink)] break-words">
                   {book.title}
                 </h1>
                 <p className="text-[14px] text-[var(--muted)] mt-1">
@@ -987,7 +994,7 @@ export function BookDetailPage() {
               stroke={book.ratingHalfStars ? 'var(--star-fg)' : 'currentColor'}
             />
             <span className="truncate tabular-nums">
-              {book.ratingHalfStars ? `★ ${formatHalfStars(book.ratingHalfStars)}` : 'Avaliar'}
+              {book.ratingHalfStars ? formatHalfStars(book.ratingHalfStars) : 'Avaliar'}
             </span>
           </button>
 
@@ -1088,7 +1095,7 @@ export function BookDetailPage() {
               aria-selected={selected}
               onClick={() => setActiveTab(tab.key)}
               className={[
-                'flex-1 min-h-[44px] md:min-h-0 px-3 py-2 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer',
+                'flex-1 min-h-[44px] md:min-h-0 px-3 py-2 rounded-xl text-[13px] font-semibold tabular-nums transition-colors cursor-pointer',
                 selected
                   ? 'bg-[var(--soft)] text-[var(--accent-dark)]'
                   : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--bg)]',
@@ -1135,7 +1142,7 @@ export function BookDetailPage() {
               <h2 className="font-display text-[15px] font-bold text-[var(--ink)]">
                 Prateleiras
               </h2>
-              <span className="text-[12px] text-[var(--muted)]">
+              <span className="text-[12px] text-[var(--muted)] tabular-nums">
                 {bookShelfIds.length === 0
                   ? 'Nenhuma vinculada'
                   : bookShelfIds.length === 1
