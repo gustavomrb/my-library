@@ -367,7 +367,7 @@ export function ChangeCoverModal({
                           compact
                         />
                         {isSelected && (
-                          <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[var(--accent)] text-white grid place-items-center shadow">
+                          <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[var(--accent)] text-[var(--surface)] grid place-items-center shadow-[var(--shadow-badge)]">
                             <Check className="w-3 h-3" strokeWidth={3} />
                           </span>
                         )}

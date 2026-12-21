@@ -32,7 +32,7 @@ export function AppShell() {
     <div className="min-h-screen flex bg-[var(--bg)] text-[var(--ink)]">
       <a
         href="#conteudo-principal"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[var(--accent)] focus:text-white focus:font-display focus:font-semibold focus:text-[13px] focus:shadow-[var(--shadow-accent)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--accent-dark)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[var(--accent)] focus:text-[var(--surface)] focus:font-display focus:font-semibold focus:text-[13px] focus:shadow-[var(--shadow-accent)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--accent-dark)]"
       >
         Pular para o conteúdo principal
       </a>
@@ -194,7 +194,7 @@ export function AppShell() {
           aria-label="Adicionar Livro"
           aria-current={isAddRoute ? 'page' : undefined}
           className={[
-            'pointer-events-auto w-12 h-12 shrink-0 rounded-full grid place-items-center text-white transition-colors shadow-[var(--shadow-accent-strong)]',
+            'pointer-events-auto w-12 h-12 shrink-0 rounded-full grid place-items-center text-[var(--surface)] transition-colors shadow-[var(--shadow-accent-strong)]',
             isAddRoute ? 'bg-[var(--accent-dark)]' : 'bg-[var(--accent)] hover:bg-[var(--accent-dark)]',
           ].join(' ')}
         >

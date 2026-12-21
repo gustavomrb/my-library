@@ -109,7 +109,7 @@ function DesktopFilterDropdown<T extends string>({
       >
         <span>{label}</span>
         {count > 0 && (
-          <span className="px-1.5 py-0.5 rounded-full text-[12px] leading-none tabular-nums bg-white/80 text-[var(--accent-dark)]">
+          <span className="px-1.5 py-0.5 rounded-full text-[12px] leading-none tabular-nums bg-[var(--surface)]/80 text-[var(--accent-dark)]">
             {count}
           </span>
         )}

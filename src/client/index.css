@@ -17,13 +17,26 @@
   --scrim: rgba(29, 22, 25, 0.35);
   --scrim-strong: rgba(29, 22, 25, 0.60);
 
-  /* Texto */
+  /* Texto
+   * Guardrails de contraste (WCAG AA 4.5:1 para texto normal):
+   * - --muted (#76646B): seguro sobre --surface (5.52:1), --bg (5.05:1) e --soft (4.52:1).
+   * - --muted-soft (#7C6A71): restrito a --surface (5.05:1) e --bg (4.65:1); não usar texto
+   *   normal sobre --soft (4.14:1) — prefira --muted.
+   */
   --ink: #1D1619;
   --ink-2: #43343A;
   --muted: #76646B;
   --muted-soft: #7C6A71;
 
-  /* Acento e semântica */
+  /* Acento e semântica
+   * Guardrails de contraste (WCAG AA):
+   * - --accent (#C04F6D): apenas preenchimentos com texto --surface (4.58:1), bordas, anéis
+   *   de foco e ícones (≥ 3:1); não usar como texto normal sobre --bg (4.22:1) ou --accent-tint (4.01:1).
+   * - --accent-dark (#A03B56): obrigatório para texto/links de acento sobre --surface, --bg,
+   *   --soft e --desejos-bg (5.29:1–6.45:1).
+   * - --star (#C9822B): apenas preenchimento de ícones/estrelas sobre --surface (3.13:1);
+   *   para texto/badges numéricos de Avaliação, use --star-fg sobre --star-bg (5.62:1).
+   */
   --accent: #C04F6D;
   --accent-dark: #A03B56;
   --accent-tint: #FBECEF;

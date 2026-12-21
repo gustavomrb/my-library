@@ -97,7 +97,7 @@ export function RecommendationAlreadyReadModal({
             type="button"
             disabled={busy}
             onClick={() => void onConfirm({ ratingHalfStars, isFavorite })}
-            className="min-h-[44px] md:min-h-0 rounded-full px-4 py-2 text-[13px] font-semibold bg-[var(--accent)] text-white hover:bg-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
+            className="min-h-[44px] md:min-h-0 rounded-full px-4 py-2 text-[13px] font-semibold bg-[var(--accent)] text-[var(--surface)] hover:bg-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
           >
             {busy ? 'Salvando...' : 'Salvar como Lido'}
           </button>

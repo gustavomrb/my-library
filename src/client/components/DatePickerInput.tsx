@@ -600,7 +600,7 @@ export function DatePickerInput({
                             className={[
                               'w-full h-11 md:h-8 rounded-xl text-[13px] transition-colors cursor-pointer grid place-items-center',
                               isSelected
-                                ? 'bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-sm)]'
+                                ? 'bg-[var(--accent)] text-[var(--surface)] font-semibold shadow-[var(--shadow-sm)]'
                                 : isToday
                                   ? 'bg-[var(--accent-tint)] text-[var(--accent-dark)] font-semibold border border-[var(--accent)]/35 hover:bg-[var(--soft-hover)]'
                                   : cell.inCurrentMonth

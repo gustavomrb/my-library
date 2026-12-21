@@ -459,7 +459,7 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
                   className={[
                     'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
                     selected
-                      ? 'bg-[var(--accent)] text-white border-transparent'
+                      ? 'bg-[var(--accent)] text-[var(--surface)] border-transparent'
                       : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border-strong)] hover:bg-[var(--soft)]',
                   ].join(' ')}
                 >
@@ -570,7 +570,7 @@ export function ConfirmResetModal({
           type="button"
           disabled={busy}
           onClick={() => void onConfirm()}
-          className="px-4 py-2.5 rounded-xl text-[13px] font-display font-semibold bg-[var(--danger)] text-white hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+          className="px-4 py-2.5 rounded-xl text-[13px] font-display font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
         >
           {busy ? 'Limpando...' : 'Limpar e voltar'}
         </button>

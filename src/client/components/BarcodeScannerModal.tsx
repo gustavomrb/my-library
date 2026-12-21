@@ -148,13 +148,13 @@ export function BarcodeScannerModal({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 flex items-center justify-center p-6"
               >
-                <div className="relative w-full max-w-[300px] h-[112px] rounded-2xl border-2 border-white/80 shadow-[0_0_0_9999px_var(--camera-frame-mask)]">
+                <div className="relative w-full max-w-[300px] h-[112px] rounded-2xl border-2 border-[var(--surface)]/80 shadow-[0_0_0_9999px_var(--camera-frame-mask)]">
                   <div className="absolute left-3 right-3 top-1/2 -translate-y-1/2 h-[2px] bg-[var(--accent)]/90 rounded-full" />
                 </div>
               </div>
 
               {(starting || busyIsbn) && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--camera-scrim)] text-white px-4 text-center">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--camera-scrim)] text-[var(--surface)] px-4 text-center">
                   <Camera className="w-6 h-6 animate-pulse" />
                   <p className="text-[14px] font-medium">
                     {busyIsbn
