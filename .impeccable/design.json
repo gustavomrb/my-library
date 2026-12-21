@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-21T17:11:00-03:00",
+  "generatedAt": "2026-12-21T18:18:52-03:00",
   "title": "Design System: Biblioteca Pessoal",
   "extensions": {
     "colorMeta": {
@@ -39,6 +39,12 @@
         "displayName": "Amber Gilt",
         "canonical": "#C9822B",
         "tonalRamp": ["#3D2407", "#613B0E", "#8A5617", "#B06F21", "#C9822B", "#DCA159", "#ECC696", "#FCF4E7"]
+      },
+      "amber-gilt-text": {
+        "role": "secondary",
+        "displayName": "Amber Gilt Text",
+        "canonical": "#8A5612",
+        "tonalRamp": ["#2E1B05", "#4D2F09", "#6B420D", "#8A5612", "#AD7122", "#CC944B", "#E3BA82", "#FCF4E7"]
       },
       "gilt-cream": {
         "role": "secondary",
@@ -127,8 +133,20 @@
       "soft-mauve": {
         "role": "neutral",
         "displayName": "Soft Mauve",
-        "canonical": "#99878E",
-        "tonalRamp": ["#282124", "#44383D", "#625359", "#806F76", "#99878E", "#B8A9AF", "#D7CDD1", "#F4F0F2"]
+        "canonical": "#7C6A71",
+        "tonalRamp": ["#261F22", "#3F3438", "#5C4D53", "#7C6A71", "#9B8A90", "#B9ABAF", "#D7CDD1", "#F4F0F2"]
+      },
+      "cover-from": {
+        "role": "neutral",
+        "displayName": "Cover From",
+        "canonical": "#F3DCE4",
+        "tonalRamp": ["#331C24", "#55313E", "#7A4B5C", "#9F6A7D", "#C18FA0", "#D9B1BF", "#E9CBD5", "#F3DCE4"]
+      },
+      "cover-to": {
+        "role": "neutral",
+        "displayName": "Cover To",
+        "canonical": "#E7C1CE",
+        "tonalRamp": ["#341822", "#562B3A", "#7B4255", "#A05E74", "#C28297", "#D9A4B6", "#E7C1CE", "#F7E8ED"]
       },
       "cover-plum": {
         "role": "neutral",
@@ -141,6 +159,24 @@
         "displayName": "Cover Author",
         "canonical": "#753D50",
         "tonalRamp": ["#2B131B", "#49222F", "#663345", "#753D50", "#995E72", "#BA8798", "#D9B5C1", "#F5E5EA"]
+      },
+      "badge-favorite-heart": {
+        "role": "neutral",
+        "displayName": "Badge Favorite Heart",
+        "canonical": "#FF85A5",
+        "tonalRamp": ["#40121E", "#6B1F33", "#992D4A", "#C73E63", "#E86085", "#FF85A5", "#FFB0C5", "#FFE6ED"]
+      },
+      "badge-star-gold": {
+        "role": "neutral",
+        "displayName": "Badge Star Gold",
+        "canonical": "#FFD166",
+        "tonalRamp": ["#3D2D08", "#664B0D", "#946E15", "#C29220", "#E8B339", "#FFD166", "#FFE29E", "#FFF5DB"]
+      },
+      "camera-surface": {
+        "role": "neutral",
+        "displayName": "Camera Surface",
+        "canonical": "#191417",
+        "tonalRamp": ["#191417", "#2E262B", "#483C43", "#64565E", "#84757E", "#A79BA2", "#CEC6CB", "#EFECEF"]
       }
     },
     "typographyMeta": {
@@ -182,7 +218,22 @@
       {
         "name": "sm",
         "value": "0 2px 8px rgba(96, 44, 64, 0.05)",
-        "purpose": "Low lift for toolbar selects, filter toggles, and mobile icon buttons."
+        "purpose": "Low lift for toolbar selects, filter toggles, sync pill, active calendar day, and mobile utility icon buttons."
+      },
+      {
+        "name": "badge",
+        "value": "0 2px 6px rgba(34, 20, 26, 0.16)",
+        "purpose": "Crisp warm shadow for cover overlay chips instead of default Tailwind shadow-sm."
+      },
+      {
+        "name": "popover",
+        "value": "0 14px 36px rgba(60, 24, 38, 0.16), 0 2px 6px rgba(60, 24, 38, 0.06)",
+        "purpose": "Floating menus and calendar popovers."
+      },
+      {
+        "name": "modal",
+        "value": "0 20px 50px rgba(34, 20, 26, 0.22), 0 4px 12px rgba(34, 20, 26, 0.08)",
+        "purpose": "Deep warm shadow for high-focus modal surfaces such as the barcode scanner."
       },
       {
         "name": "cover",
@@ -192,7 +243,7 @@
       {
         "name": "cta-desktop",
         "value": "0 8px 20px rgba(192, 79, 109, 0.25)",
-        "purpose": "Soft berry halo on the desktop sidebar Adicionar Livro CTA."
+        "purpose": "Soft berry halo on the desktop sidebar Adicionar Livro CTA and skip link."
       },
       {
         "name": "cta-mobile",
@@ -257,7 +308,7 @@
       "refersTo": "input-field",
       "description": "Recessed vellum input field with plum hairline border that brightens to Pure Paper on focus.",
       "html": "<div class=\"ds-field\"><label class=\"ds-label\" for=\"ds-search\">Buscar na Biblioteca</label><input id=\"ds-search\" type=\"search\" class=\"ds-input\" placeholder=\"Buscar por título, Autor, Série ou ISBN...\" /></div>",
-      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 340px; } .ds-label { font-family: 'Inter', -apple-system, sans-serif; font-size: 13px; font-weight: 600; color: #43343A; } .ds-input { width: 100%; box-sizing: border-box; padding: 11.2px 13.6px; border-radius: 12px; border: 1.5px solid rgba(130, 74, 92, 0.18); background-color: #FBF7F9; color: #1D1619; font-family: 'Inter', -apple-system, sans-serif; font-size: 15px; outline: none; transition: border-color 140ms ease, background-color 140ms ease; } .ds-input::placeholder { color: #99878E; } .ds-input:focus { border-color: #C04F6D; background-color: #FFFFFF; }"
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 340px; } .ds-label { font-family: 'Inter', -apple-system, sans-serif; font-size: 13px; font-weight: 600; color: #43343A; } .ds-input { width: 100%; box-sizing: border-box; padding: 11.2px 13.6px; border-radius: 12px; border: 1.5px solid rgba(130, 74, 92, 0.18); background-color: #FBF7F9; color: #1D1619; font-family: 'Inter', -apple-system, sans-serif; font-size: 15px; outline: none; transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; } .ds-input::placeholder { color: #7C6A71; } .ds-input:focus { border-color: #C04F6D; background-color: #FFFFFF; box-shadow: 0 0 0 3px rgba(192, 79, 109, 0.22); }"
     },
     {
       "name": "Section Tab Pill",
@@ -281,7 +332,7 @@
       "refersTo": "nav-dock",
       "description": "Frosted-glass pill navigation paired with a detached circular Berry Bookmark add button.",
       "html": "<div class=\"ds-dock-wrap\"><nav class=\"ds-dock\" aria-label=\"Navegação inferior\"><a class=\"ds-dock-item ds-dock-item-active\" href=\"#\"><svg class=\"ds-dock-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg><span>Início</span></a><a class=\"ds-dock-item\" href=\"#\" aria-label=\"Biblioteca\"><svg class=\"ds-dock-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/></svg></a></nav><button type=\"button\" class=\"ds-dock-fab\" aria-label=\"Adicionar Livro\"><svg class=\"ds-fab-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg></button></div>",
-      "css": ".ds-dock-wrap { display: inline-flex; align-items: center; gap: 10px; } .ds-dock { display: inline-flex; align-items: center; gap: 4px; padding: 5px; border-radius: 9999px; background: rgba(255, 255, 255, 0.90); backdrop-filter: blur(18px); border: 1px solid rgba(192, 79, 109, 0.15); box-shadow: 0 10px 30px rgba(60, 24, 38, 0.14); } .ds-dock-item { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 9999px; font-family: 'Inter', -apple-system, sans-serif; font-size: 12.5px; font-weight: 600; color: #76646B; text-decoration: none; transition: color 140ms ease, background-color 140ms ease; } .ds-dock-item:hover { color: #1D1619; } .ds-dock-item-active { background-color: #F3E5EA; color: #A03B56; } .ds-dock-icon { width: 18px; height: 18px; flex-shrink: 0; } .ds-dock-fab { width: 48px; height: 48px; border-radius: 9999px; border: none; background-color: #C04F6D; color: #FFFFFF; display: grid; place-items: center; cursor: pointer; box-shadow: 0 10px 24px rgba(192, 79, 109, 0.36); transition: background-color 140ms ease; } .ds-dock-fab:hover { background-color: #A03B56; } .ds-dock-fab:focus-visible, .ds-dock-item:focus-visible { outline: 2px solid #C04F6D; outline-offset: 2px; } .ds-fab-icon { width: 20px; height: 20px; }"
+      "css": ".ds-dock-wrap { display: inline-flex; align-items: center; gap: 10px; } .ds-dock { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 9999px; background: rgba(255, 255, 255, 0.90); backdrop-filter: blur(18px); border: 1px solid rgba(192, 79, 109, 0.15); box-shadow: 0 10px 30px rgba(60, 24, 38, 0.14); } .ds-dock-item { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 9999px; font-family: 'Inter', -apple-system, sans-serif; font-size: 12.5px; font-weight: 600; color: #76646B; text-decoration: none; transition: color 140ms ease, background-color 140ms ease; } .ds-dock-item:hover { color: #1D1619; } .ds-dock-item-active { background-color: #F3E5EA; color: #A03B56; } .ds-dock-icon { width: 18px; height: 18px; flex-shrink: 0; } .ds-dock-fab { width: 48px; height: 48px; border-radius: 9999px; border: none; background-color: #C04F6D; color: #FFFFFF; display: grid; place-items: center; cursor: pointer; box-shadow: 0 10px 24px rgba(192, 79, 109, 0.36); transition: background-color 140ms ease; } .ds-dock-fab:hover { background-color: #A03B56; } .ds-dock-fab:focus-visible, .ds-dock-item:focus-visible { outline: 2px solid #C04F6D; outline-offset: 2px; } .ds-fab-icon { width: 20px; height: 20px; }"
     },
     {
       "name": "Soft Card",
@@ -320,39 +371,39 @@
     "rules": [
       {
         "name": "The No-Cold-Gray Rule",
-        "body": "Never use pure neutral gray (#808080, Tailwind gray-*, or slate-*) for backgrounds, borders, shadows, or text; every neutral must carry the warm plum undertone defined in :root.",
+        "body": "Never use pure neutral gray (`#808080`, Tailwind `gray-*`, or `slate-*`) for backgrounds, borders, shadows, or text; every neutral must carry the warm plum undertone defined in `:root`.",
         "section": "colors"
       },
       {
         "name": "The Semantic Axis Rule",
-        "body": "Reserve Botanical Sage (#2B6E54) strictly for Acervo and success states, Wishlist Rose (#AE3F5D) for Lista de desejos, and Amber Gilt (#C9822B) for Avaliação—never reuse semantic ownership colors for unrelated decorative accents.",
+        "body": "Reserve Botanical Sage (`#2B6E54`) strictly for **Acervo** and success states, Wishlist Rose (`#AE3F5D`) for **Lista de desejos**, and Amber Gilt (`#C9822B`) for **Avaliação**—never reuse semantic ownership colors for unrelated decorative accents.",
         "section": "colors"
       },
       {
         "name": "The Tabular Figures Rule",
-        "body": "Apply tabular-nums to all live counters, page progress readouts, percentages, and half-star scores so numbers never jitter during updates.",
+        "body": "Apply `tabular-nums` to all live counters, page progress readouts, percentages, and half-star scores so numbers never jitter during updates.",
         "section": "typography"
       },
       {
         "name": "The Warm Shadow Rule",
-        "body": "Shadows must always be tinted with plum (rgba(96, 44, 64, ...) or rgba(34, 20, 26, ...))—never cold black rgba(0, 0, 0, ...)—so lifted cards never muddy the blush canvas.",
+        "body": "Shadows must always be tinted with plum (`rgba(96, 44, 64, ...)` or `rgba(34, 20, 26, ...)`)—never cold black `rgba(0, 0, 0, ...)`—so lifted cards never muddy the blush canvas.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do preserve the warm plum-tinted neutral scale (#FAF4F6, #FFFFFF, #F3E5EA, #1D1619, #76646B) and plum-tinted shadows across all new surfaces.",
+      "Do preserve the warm plum-tinted neutral scale (`#FAF4F6`, `#FFFFFF`, `#F3E5EA`, `#1D1619`, `#76646B`) and plum-tinted shadows across all new surfaces.",
       "Do let book covers provide the primary visual color on screen, and fall back to the typographic gradient cover whenever artwork is missing or offline.",
-      "Do keep Plus Jakarta Sans for headings, book titles, buttons, and big metrics, and Inter for body copy, metadata, and form controls.",
-      "Do maintain clear visual separation between personal Avaliação (Amber Gilt / dark glass badge) and Média externa (quiet light glass badge).",
-      "Do ensure comfortable mobile touch targets (at least 36px–48px height on primary/dock actions) and visible 2px Berry Bookmark focus rings (focus-visible:ring-[var(--accent)]) for keyboard navigation.",
-      "Do use exact canonical PT-BR terminology from GLOSSARY.md on every button, tab, badge, and empty state."
+      "Do keep `Plus Jakarta Sans` for headings, book titles, buttons, and big metrics, and `Inter` for body copy, metadata, and form controls.",
+      "Do maintain clear visual separation between personal **Avaliação** (Amber Gilt / dark glass badge) and **Média externa** (quiet light glass badge).",
+      "Do ensure comfortable mobile touch targets (at least `36px–48px` height on primary/dock actions) and visible `2px` Berry Bookmark focus rings (`focus-visible:ring-[var(--accent)]`) for keyboard navigation.",
+      "Do use exact canonical PT-BR terminology from `GLOSSARY.md` on every button, tab, badge, and empty state."
     ],
     "donts": [
-      "Don't introduce dark mode surfaces, pure black shadows, or cold gray utility classes (gray-*, slate-*, zinc-*).",
+      "Don't introduce dark mode surfaces, pure black shadows, or cold gray utility classes (`gray-*`, `slate-*`, `zinc-*`).",
       "Don't add gamification visuals—no streak flames, trophy badges, progress-goal leaderboards, or social-feed avatars.",
-      "Don't overload cards with multiple bright accents; keep Berry Bookmark (#C04F6D) focused on the single primary action per view or card.",
-      "Don't let Média externa badges visually overpower or replace the reader's own half-star Avaliação.",
-      "Don't crowd mobile bottom content behind the floating dock—always preserve bottom clearance (pb-28 + safe-area inset) on scrollable pages."
+      "Don't overload cards with multiple bright accents; keep Berry Bookmark (`#C04F6D`) focused on the single primary action per view or card.",
+      "Don't let **Média externa** badges visually overpower or replace the reader's own half-star **Avaliação**.",
+      "Don't crowd mobile bottom content behind the floating dock—always preserve bottom clearance (`pb-28` + safe-area inset) on scrollable pages."
     ]
   }
 }
