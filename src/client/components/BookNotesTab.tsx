@@ -99,7 +99,7 @@ export function BookNotesTab({
           type="button"
           disabled={busy}
           onClick={onCreateClick}
-          className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[13.5px] cursor-pointer"
+          className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 text-[13.5px] cursor-pointer"
         >
           <Plus className="w-4 h-4" strokeWidth={2.4} />
           <span>Nova Anotação</span>
@@ -127,7 +127,7 @@ export function BookNotesTab({
                 aria-pressed={active}
                 onClick={() => onFilterChange(option.key)}
                 className={[
-                  'px-3.5 py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
+                  'min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
                   active
                     ? 'bg-[var(--accent)] text-white border-transparent'
                     : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)]',
@@ -183,7 +183,7 @@ export function BookNotesTab({
                       disabled={busy}
                       aria-label="Editar Anotação"
                       onClick={() => onEditClick(note)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] hover:bg-[var(--soft)] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 rounded-lg text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] hover:bg-[var(--soft)] transition-colors cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" strokeWidth={2} />
                       <span>Editar</span>
@@ -193,7 +193,7 @@ export function BookNotesTab({
                       disabled={busy}
                       aria-label="Excluir Anotação"
                       onClick={() => onDeleteClick(note)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 rounded-lg text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
                       <span>Excluir</span>

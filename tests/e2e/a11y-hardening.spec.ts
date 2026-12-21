@@ -109,3 +109,108 @@ test('acessibilidade: skip-to-content, dialog portal z-[60] com focus trap/resto
   const selectFocusBoxShadow = await sortSelect.evaluate((el) => getComputedStyle(el).boxShadow);
   expect(selectFocusBoxShadow).not.toBe('none');
 });
+
+test('mobile: StarRatingInput >=24x44 sem sobreposição, dock z-30 abaixo de menus z-40 e alvos de toque >=44px', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'Validação exclusiva do viewport mobile');
+
+  await login(page);
+
+  const createRes = await page.request.post('/api/books', {
+    data: {
+      title: 'Memórias Póstumas de Brás Cubas',
+      authors: ['Machado de Assis'],
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lendo',
+      totalPages: 240,
+      currentPage: 80,
+      ratingHalfStars: 8,
+    },
+  });
+  expect(createRes.ok()).toBe(true);
+  const { book } = (await createRes.json()) as { book: { id: string } };
+
+  // 1. Dock flutuante e alvos da Biblioteca (>=44px)
+  await page.goto('/biblioteca');
+  const dockLinks = page.locator('nav[aria-label="Navegação inferior"] a');
+  const dockCount = await dockLinks.count();
+  for (let i = 0; i < dockCount; i++) {
+    const box = await dockLinks.nth(i).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+
+  for (const label of ['Favoritos', 'Filtros', 'Grade', 'Lista compacta']) {
+    const box = await page.getByRole('button', { name: label }).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+
+  // 2. Ficha do Livro: dock z-30 < menu z-40 e clearing do <main> >= 120px
+  await page.goto(`/livros/${book.id}`);
+  const moreOptions = page.getByRole('button', { name: 'Mais opções' });
+  const moreBox = await moreOptions.boundingBox();
+  expect(moreBox).not.toBeNull();
+  expect(moreBox!.width).toBeGreaterThanOrEqual(44);
+  expect(moreBox!.height).toBeGreaterThanOrEqual(44);
+
+  await moreOptions.click();
+  const layers = await page.evaluate(() => {
+    const dock = document.querySelector('nav[aria-label="Navegação inferior"]')?.parentElement;
+    const menu = document.querySelector('[role="menu"]');
+    const main = document.querySelector('main');
+    return {
+      dockZ: dock ? Number(getComputedStyle(dock).zIndex) : 0,
+      menuZ: menu ? Number(getComputedStyle(menu).zIndex) : 0,
+      mainPb: main ? parseFloat(getComputedStyle(main).paddingBottom) : 0,
+    };
+  });
+  expect(layers.dockZ).toBe(30);
+  expect(layers.menuZ).toBe(40);
+  expect(layers.menuZ).toBeGreaterThan(layers.dockZ);
+  expect(layers.mainPb).toBeGreaterThanOrEqual(120);
+  await page.keyboard.press('Escape');
+
+  // 3. StarRatingInput: 10 meias estrelas >=24x44 sem sobreposição
+  const starAudit = await page.evaluate(() => {
+    const buttons = Array.from(
+      document.querySelectorAll('[aria-label="Pontuação em estrelas"] button'),
+    );
+    const rects = buttons.map((b) => b.getBoundingClientRect());
+    let overlaps = 0;
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i]!;
+        const b = rects[j]!;
+        const ox = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+        const oy = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+        if (ox > 0.1 && oy > 0.1) overlaps++;
+      }
+    }
+    return {
+      count: rects.length,
+      minW: Math.min(...rects.map((r) => r.width)),
+      minH: Math.min(...rects.map((r) => r.height)),
+      overlaps,
+    };
+  });
+  expect(starAudit.count).toBe(10);
+  expect(starAudit.minW).toBeGreaterThanOrEqual(24);
+  expect(starAudit.minH).toBeGreaterThanOrEqual(44);
+  expect(starAudit.overlaps).toBe(0);
+
+  // 4. Botão de remover estrelas >=44px de altura no mobile
+  const clearStarsBox = await page.getByRole('button', { name: 'Remover estrelas' }).boundingBox();
+  expect(clearStarsBox).not.toBeNull();
+  expect(clearStarsBox!.height).toBeGreaterThanOrEqual(44);
+
+  // 5. Sem overflow horizontal em 320px na rota com rótulo mais longo no dock
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/recomendacoes');
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});

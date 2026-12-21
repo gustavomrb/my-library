@@ -103,7 +103,7 @@ export function RecommendationCardItem({
             type="button"
             onClick={() => setSynopsisExpanded((prev) => !prev)}
             aria-expanded={synopsisExpanded}
-            className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 text-[12.5px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
           >
             {synopsisExpanded ? (
               <>
@@ -163,7 +163,7 @@ export function RecommendationCardItem({
               type="button"
               disabled={busy}
               onClick={() => onSaveWishlist(card)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] text-white px-3.5 py-2 text-[12.5px] font-semibold hover:bg-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 rounded-full bg-[var(--accent)] text-white px-4 md:px-3.5 py-2 text-[12.5px] font-semibold hover:bg-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
               Quero ler
@@ -173,7 +173,7 @@ export function RecommendationCardItem({
               type="button"
               disabled={busy}
               onClick={() => onOpenAlreadyRead(card)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--soft)] text-[var(--ink-2)] px-3.5 py-2 text-[12.5px] font-semibold hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 rounded-full bg-[var(--soft)] text-[var(--ink-2)] px-4 md:px-3.5 py-2 text-[12.5px] font-semibold hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
             >
               <BookCheck className="w-3.5 h-3.5" />
               Já li
@@ -183,7 +183,7 @@ export function RecommendationCardItem({
               type="button"
               disabled={busy}
               onClick={() => onDismiss(card)}
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-2 text-[12px] font-medium text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 ml-auto"
+              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 rounded-full px-3 md:px-2.5 py-2 text-[12px] font-medium text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 ml-auto"
             >
               <X className="w-3.5 h-3.5" />
               Não tenho interesse

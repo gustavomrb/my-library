@@ -102,7 +102,7 @@ export function AppShell() {
       <main
         id="conteudo-principal"
         tabIndex={-1}
-        className="flex-1 min-w-0 px-4 pt-5 pb-28 md:px-10 md:py-8 md:pb-16 max-w-[1120px] focus:outline-none"
+        className="flex-1 min-w-0 px-4 pt-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-10 md:py-8 md:pb-16 max-w-[1120px] focus:outline-none"
       >
         {showSyncIndicator && (
           <div
@@ -149,12 +149,12 @@ export function AppShell() {
 
       {/* Dock flutuante em vidro fosco + botão circular '+' — Celular */}
       <div
-        className="md:hidden fixed inset-x-4 bottom-4 z-50 flex items-center justify-center gap-2.5 pointer-events-none"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        className="md:hidden fixed inset-x-3 sm:inset-x-4 z-30 flex items-center justify-center gap-2 sm:gap-2.5 pointer-events-none"
+        style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
       >
         <nav
           aria-label="Navegação inferior"
-          className="soft-dock pointer-events-auto flex items-center gap-1 p-[5px] rounded-full"
+          className="soft-dock pointer-events-auto flex items-center gap-0.5 sm:gap-1 p-1 rounded-full max-w-full min-w-0"
         >
           {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
             <NavLink
@@ -163,17 +163,17 @@ export function AppShell() {
               end={end}
               className={({ isActive }) =>
                 [
-                  'flex items-center gap-1.5 rounded-full text-[12.5px] font-semibold transition-all',
+                  'flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] rounded-full text-[12.5px] font-semibold transition-all',
                   isActive
-                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] px-3.5 py-2.5'
-                    : 'text-[var(--muted)] px-3.5 py-2.5 hover:text-[var(--ink)]',
+                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] px-2.5 sm:px-3.5 min-w-0'
+                    : 'text-[var(--muted)] px-2.5 sm:px-3 hover:text-[var(--ink)] shrink-0',
                 ].join(' ')
               }
             >
               {({ isActive }) => (
                 <>
                   <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={2.1} />
-                  <span className={isActive ? 'inline' : 'sr-only'}>{label}</span>
+                  <span className={isActive ? 'inline truncate' : 'sr-only'}>{label}</span>
                 </>
               )}
             </NavLink>
@@ -185,7 +185,7 @@ export function AppShell() {
           aria-label="Adicionar Livro"
           aria-current={isAddRoute ? 'page' : undefined}
           className={[
-            'pointer-events-auto w-12 h-12 rounded-full grid place-items-center text-white transition-colors shadow-[var(--shadow-accent-strong)]',
+            'pointer-events-auto w-12 h-12 shrink-0 rounded-full grid place-items-center text-white transition-colors shadow-[var(--shadow-accent-strong)]',
             isAddRoute ? 'bg-[var(--accent-dark)]' : 'bg-[var(--accent)] hover:bg-[var(--accent-dark)]',
           ].join(' ')}
         >

@@ -37,14 +37,14 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           placeholder="Buscar na Biblioteca (título, Autor, ISBN)…"
-          className="soft-input !pl-10 !pr-10 !rounded-2xl"
+          className="soft-input !pl-10 !pr-12 md:!pr-10 !rounded-2xl"
         />
         {query.length > 0 && (
           <button
             type="button"
             aria-label="Limpar busca"
             onClick={() => onQueryChange('')}
-            className="w-7 h-7 rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center absolute right-2 top-1/2 -translate-y-1/2 transition-colors cursor-pointer"
+            className="w-11 h-11 md:w-8 md:h-8 rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center absolute right-0.5 md:right-2 top-1/2 -translate-y-1/2 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

@@ -37,8 +37,8 @@ interface PopoverCoords {
   width: number;
 }
 
-const POPOVER_WIDTH = 304;
-const POPOVER_ESTIMATED_HEIGHT = 344;
+const POPOVER_WIDTH = 340;
+const POPOVER_ESTIMATED_HEIGHT = 432;
 const VIEWPORT_MARGIN = 12;
 
 export function DatePickerInput({
@@ -300,15 +300,15 @@ export function DatePickerInput({
               left: `${coords.left}px`,
               width: `${coords.width}px`,
             }}
-            className="z-[80] soft-card rounded-[20px] p-3.5 shadow-[var(--shadow-popover)] border border-[var(--border-strong)] select-none"
+            className="z-[80] soft-card rounded-[20px] p-2.5 md:p-3.5 shadow-[var(--shadow-popover)] border border-[var(--border-strong)] select-none"
           >
             {/* Cabeçalho de mês/ano */}
-            <div className="flex items-center justify-between gap-1.5 mb-3">
+            <div className="flex items-center justify-between gap-1.5 mb-2.5 md:mb-3">
               <button
                 type="button"
                 aria-label="Mês anterior"
                 onClick={goToPreviousMonth}
-                className="w-8 h-8 rounded-xl bg-[var(--bg)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer shrink-0"
+                className="w-11 h-11 md:w-8 md:h-8 rounded-xl bg-[var(--bg)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -318,7 +318,7 @@ export function DatePickerInput({
                   aria-label="Mês"
                   value={viewMonth}
                   onChange={(e) => setViewMonth(Number(e.target.value))}
-                  className="h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[12.5px] font-display font-semibold text-[var(--ink)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30 cursor-pointer"
+                  className="h-11 md:h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[12.5px] font-display font-semibold text-[var(--ink)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30 cursor-pointer"
                 >
                   {PT_BR_MONTHS.map((monthName, idx) => (
                     <option key={monthName} value={idx + 1}>
@@ -331,7 +331,7 @@ export function DatePickerInput({
                   aria-label="Ano"
                   value={viewYear}
                   onChange={(e) => setViewYear(Number(e.target.value))}
-                  className="h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[12.5px] font-display font-semibold text-[var(--ink)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30 cursor-pointer"
+                  className="h-11 md:h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[12.5px] font-display font-semibold text-[var(--ink)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30 cursor-pointer"
                 >
                   {yearOptions.map((yearOption) => (
                     <option key={yearOption} value={yearOption}>
@@ -345,14 +345,14 @@ export function DatePickerInput({
                 type="button"
                 aria-label="Próximo mês"
                 onClick={goToNextMonth}
-                className="w-8 h-8 rounded-xl bg-[var(--bg)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer shrink-0"
+                className="w-11 h-11 md:w-8 md:h-8 rounded-xl bg-[var(--bg)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer shrink-0"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
             {/* Dias da semana (Domingo a Sábado) */}
-            <div className="grid grid-cols-7 gap-1 mb-1">
+            <div className="grid grid-cols-7 gap-0.5 md:gap-1 mb-1">
               {PT_BR_WEEKDAYS.map((weekday, idx) => (
                 <div
                   key={`${weekday.full}-${idx}`}
@@ -366,7 +366,7 @@ export function DatePickerInput({
             </div>
 
             {/* Grade de dias */}
-            <div className="grid grid-cols-7 gap-1">
+            <div className="grid grid-cols-7 gap-0.5 md:gap-1">
               {cells.map((cell) => {
                 const isSelected = value === cell.iso;
                 const isToday = todayIso === cell.iso;
@@ -379,7 +379,7 @@ export function DatePickerInput({
                     aria-current={isToday ? 'date' : undefined}
                     onClick={() => handleSelectIso(cell.iso)}
                     className={[
-                      'h-8 rounded-xl text-[12.5px] transition-colors cursor-pointer grid place-items-center',
+                      'h-11 md:h-8 rounded-xl text-[12.5px] transition-colors cursor-pointer grid place-items-center',
                       isSelected
                         ? 'bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-sm)]'
                         : isToday
@@ -396,11 +396,11 @@ export function DatePickerInput({
             </div>
 
             {/* Rodapé rápido */}
-            <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-[var(--border)]">
+            <div className="flex items-center justify-between gap-2 mt-2.5 md:mt-3 pt-2 border-t border-[var(--border)]">
               <button
                 type="button"
                 onClick={handleSelectToday}
-                className="px-2.5 py-1 rounded-lg text-[12px] font-semibold text-[var(--accent-dark)] hover:bg-[var(--soft)] transition-colors cursor-pointer"
+                className="min-h-[44px] md:min-h-[32px] inline-flex items-center px-3 rounded-lg text-[12px] font-semibold text-[var(--accent-dark)] hover:bg-[var(--soft)] transition-colors cursor-pointer"
               >
                 Hoje
               </button>
@@ -408,7 +408,7 @@ export function DatePickerInput({
                 <button
                   type="button"
                   onClick={handleClearFromCalendar}
-                  className="px-2.5 py-1 rounded-lg text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                  className="min-h-[44px] md:min-h-[32px] inline-flex items-center px-3 rounded-lg text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
                 >
                   Limpar
                 </button>
@@ -437,7 +437,7 @@ export function DatePickerInput({
           onBlur={handleInputBlur}
           onKeyDown={handleInputKeyDown}
           className={[
-            'soft-input !pr-11 tabular-nums',
+            'soft-input !pr-12 md:!pr-11 tabular-nums',
             invalid ? '!border-[var(--danger)]' : '',
           ].join(' ')}
         />
@@ -448,7 +448,7 @@ export function DatePickerInput({
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={toggleCalendar}
-          className="absolute right-1.5 w-8 h-8 rounded-lg text-[var(--muted)] hover:text-[var(--accent-dark)] hover:bg-[var(--soft)] disabled:opacity-40 disabled:cursor-not-allowed grid place-items-center transition-colors cursor-pointer"
+          className="absolute right-0.5 md:right-1.5 w-11 h-11 md:w-8 md:h-8 rounded-lg text-[var(--muted)] hover:text-[var(--accent-dark)] hover:bg-[var(--soft)] disabled:opacity-40 disabled:cursor-not-allowed grid place-items-center transition-colors cursor-pointer"
         >
           <Calendar className="w-4 h-4" />
         </button>

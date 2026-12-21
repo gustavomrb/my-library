@@ -181,7 +181,7 @@ export function HomeReadingCarousel({
                     type="button"
                     disabled={isBusy}
                     onClick={() => onOpenProgress(book)}
-                    className="inline-flex items-center justify-center px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
                   >
                     Atualizar progresso
                   </button>
@@ -189,7 +189,7 @@ export function HomeReadingCarousel({
                     type="button"
                     disabled={isBusy}
                     onClick={() => onOpenNote(book)}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
                   >
                     <PenLine className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
                     <span>Anotar</span>

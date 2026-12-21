@@ -289,13 +289,13 @@ export function RecommendationsPage() {
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <Link
               to="/adicionar"
-              className="rounded-full bg-[var(--accent)] text-white px-4 py-2 text-[13px] font-semibold hover:bg-[var(--accent-dark)] transition-colors"
+              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 rounded-full bg-[var(--accent)] text-white px-4 py-2 text-[13px] font-semibold hover:bg-[var(--accent-dark)] transition-colors"
             >
               Adicionar Livro
             </Link>
             <Link
               to="/biblioteca"
-              className="rounded-full bg-[var(--soft)] text-[var(--ink-2)] px-4 py-2 text-[13px] font-semibold hover:bg-[var(--soft-hover)] transition-colors"
+              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 rounded-full bg-[var(--soft)] text-[var(--ink-2)] px-4 py-2 text-[13px] font-semibold hover:bg-[var(--soft-hover)] transition-colors"
             >
               Ir para Biblioteca
             </Link>

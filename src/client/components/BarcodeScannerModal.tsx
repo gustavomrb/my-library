@@ -105,7 +105,7 @@ export function BarcodeScannerModal({
             onClick={onClose}
             disabled={Boolean(busyIsbn)}
             aria-label="Fechar leitor"
-            className="p-2 rounded-xl text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-50"
+            className="w-11 h-11 md:w-9 md:h-9 rounded-xl text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>

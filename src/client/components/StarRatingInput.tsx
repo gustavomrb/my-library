@@ -27,7 +27,7 @@ export function StarRatingInput({
   const [hovered, setHovered] = useState<number | null>(null);
   const clipBaseId = useId();
   const displayValue = hovered ?? value ?? 0;
-  const iconPx = size === 'sm' ? 24 : 28;
+  const iconPx = size === 'sm' ? 30 : 34;
 
   function handleSelect(level: number) {
     if (disabled) return;
@@ -35,12 +35,14 @@ export function StarRatingInput({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <div
         role="group"
         aria-label={ariaLabel}
-        onMouseLeave={() => setHovered(null)}
-        className="inline-flex items-center gap-1"
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse') setHovered(null);
+        }}
+        className="inline-flex items-center gap-0.5"
       >
         {[1, 2, 3, 4, 5].map((starIndex) => {
           const leftHalf = starIndex * 2 - 1;
@@ -56,8 +58,7 @@ export function StarRatingInput({
           return (
             <div
               key={starIndex}
-              className="relative inline-flex items-center justify-center"
-              style={{ width: iconPx, height: iconPx }}
+              className="relative inline-flex items-center justify-center w-[48px] h-11 shrink-0"
             >
               <svg
                 width={iconPx}
@@ -106,22 +107,26 @@ export function StarRatingInput({
                 disabled={disabled}
                 aria-label={starLabel(leftHalf)}
                 aria-pressed={value === leftHalf}
-                onMouseEnter={() => !disabled && setHovered(leftHalf)}
+                onPointerEnter={(e) => {
+                  if (!disabled && e.pointerType === 'mouse') setHovered(leftHalf);
+                }}
                 onFocus={() => !disabled && setHovered(leftHalf)}
                 onBlur={() => setHovered(null)}
                 onClick={() => handleSelect(leftHalf)}
-                className="absolute inset-y-0 left-0 w-1/2 cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-l"
+                className="absolute inset-y-0 left-0 w-1/2 min-w-[24px] min-h-[44px] cursor-pointer disabled:cursor-not-allowed active:bg-[var(--accent-tint)]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-l-lg transition-colors"
               />
               <button
                 type="button"
                 disabled={disabled}
                 aria-label={starLabel(rightHalf)}
                 aria-pressed={value === rightHalf}
-                onMouseEnter={() => !disabled && setHovered(rightHalf)}
+                onPointerEnter={(e) => {
+                  if (!disabled && e.pointerType === 'mouse') setHovered(rightHalf);
+                }}
                 onFocus={() => !disabled && setHovered(rightHalf)}
                 onBlur={() => setHovered(null)}
                 onClick={() => handleSelect(rightHalf)}
-                className="absolute inset-y-0 right-0 w-1/2 cursor-pointer disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-r"
+                className="absolute inset-y-0 right-0 w-1/2 min-w-[24px] min-h-[44px] cursor-pointer disabled:cursor-not-allowed active:bg-[var(--accent-tint)]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-r-lg transition-colors"
               />
             </div>
           );
@@ -129,7 +134,7 @@ export function StarRatingInput({
       </div>
 
       {value !== null ? (
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5">
           <span className="text-[13px] font-bold text-[var(--accent-dark)] tabular-nums">
             {formatHalfStars(value)} / 5,0
           </span>
@@ -137,7 +142,7 @@ export function StarRatingInput({
             type="button"
             disabled={disabled}
             onClick={() => onChange(null)}
-            className="text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] transition-colors cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] md:min-h-[32px] inline-flex items-center px-2.5 rounded-lg text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors cursor-pointer disabled:opacity-50"
           >
             Remover estrelas
           </button>

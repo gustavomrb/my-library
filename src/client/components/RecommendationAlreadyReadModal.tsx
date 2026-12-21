@@ -46,7 +46,7 @@ export function RecommendationAlreadyReadModal({
             aria-label="Fechar painel"
             disabled={busy}
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[var(--bg)] text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+            className="w-11 h-11 md:w-8 md:h-8 rounded-full bg-[var(--bg)] text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -89,7 +89,7 @@ export function RecommendationAlreadyReadModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="rounded-full px-4 py-2 text-[13px] font-semibold text-[var(--muted)] hover:bg-[var(--soft)] transition-colors cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] md:min-h-0 rounded-full px-4 py-2 text-[13px] font-semibold text-[var(--muted)] hover:bg-[var(--soft)] transition-colors cursor-pointer disabled:opacity-50"
           >
             Cancelar
           </button>
@@ -97,7 +97,7 @@ export function RecommendationAlreadyReadModal({
             type="button"
             disabled={busy}
             onClick={() => void onConfirm({ ratingHalfStars, isFavorite })}
-            className="rounded-full px-4 py-2 text-[13px] font-semibold bg-[var(--accent)] text-white hover:bg-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
+            className="min-h-[44px] md:min-h-0 rounded-full px-4 py-2 text-[13px] font-semibold bg-[var(--accent)] text-white hover:bg-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
           >
             {busy ? 'Salvando...' : 'Salvar como Lido'}
           </button>

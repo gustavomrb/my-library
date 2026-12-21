@@ -424,7 +424,7 @@ export function LibraryPage() {
         ) : (
           <Link
             to={addBookLink}
-            className="soft-btn-primary inline-flex items-center justify-center gap-2 px-4 py-2.5 text-[13.5px] self-start sm:self-auto"
+            className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px] self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" strokeWidth={2.4} />
             <span>Adicionar Livro</span>
@@ -452,7 +452,7 @@ export function LibraryPage() {
               aria-selected={isActive}
               onClick={() => handleSelectSection(item.key)}
               className={[
-                'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap border transition-colors cursor-pointer',
+                'inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap border transition-colors cursor-pointer',
                 isActive
                   ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-transparent'
                   : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
@@ -492,14 +492,14 @@ export function LibraryPage() {
                   value={query}
                   onChange={(event) => handleQueryChange(event.target.value)}
                   placeholder="Buscar por título, Autor, Série ou ISBN..."
-                  className="soft-input !pl-10 !pr-9 !py-2 text-[14px]"
+                  className="soft-input !pl-10 !pr-12 md:!pr-9 !py-2 text-[14px]"
                 />
                 {query.length > 0 && (
                   <button
                     type="button"
                     aria-label="Limpar busca"
                     onClick={() => handleQueryChange('')}
-                    className="w-6 h-6 rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                    className="w-11 h-11 md:w-7 md:h-7 rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center absolute right-0 md:right-2 top-1/2 -translate-y-1/2 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -512,7 +512,7 @@ export function LibraryPage() {
                 aria-pressed={filters.favoritesOnly}
                 onClick={handleToggleFavorites}
                 className={[
-                  'h-9 px-3 rounded-xl inline-flex items-center gap-1.5 text-[13px] font-semibold border transition-colors shrink-0 cursor-pointer shadow-[var(--shadow-sm)]',
+                  'h-11 min-w-[44px] md:h-9 md:min-w-0 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold border transition-colors shrink-0 cursor-pointer shadow-[var(--shadow-sm)]',
                   filters.favoritesOnly
                     ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/35'
                     : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border-strong)] hover:bg-[var(--bg)]',
@@ -530,7 +530,7 @@ export function LibraryPage() {
                 aria-label="Filtros"
                 onClick={() => setMobileFiltersOpen(true)}
                 className={[
-                  'md:hidden h-9 px-3 rounded-xl inline-flex items-center gap-1.5 text-[13px] font-semibold border transition-colors shrink-0 cursor-pointer shadow-[var(--shadow-sm)]',
+                  'md:hidden h-11 px-3.5 rounded-xl inline-flex items-center gap-1.5 text-[13px] font-semibold border transition-colors shrink-0 cursor-pointer shadow-[var(--shadow-sm)]',
                   activeFilterCount > 0
                     ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/35'
                     : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border-strong)] hover:bg-[var(--bg)]',

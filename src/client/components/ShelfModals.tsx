@@ -78,7 +78,7 @@ export function ShelfNameModal({
           aria-label="Fechar"
           disabled={busy}
           onClick={onClose}
-          className="w-8 h-8 rounded-xl text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center transition-colors cursor-pointer"
+          className="w-11 h-11 md:w-8 md:h-8 rounded-xl text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
@@ -260,7 +260,7 @@ export function ManageShelfBooksModal({
             aria-label="Fechar"
             disabled={busy}
             onClick={onClose}
-            className="w-8 h-8 rounded-xl text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center transition-colors cursor-pointer shrink-0"
+            className="w-11 h-11 md:w-8 md:h-8 rounded-xl text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

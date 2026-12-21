@@ -83,7 +83,9 @@ export function SearchLanguageToggle({
   ariaLabel,
   compact = false,
 }: SearchLanguageToggleProps) {
-  const sizeClass = compact ? 'px-3 py-1 text-[12px]' : 'px-3 py-1.5 text-[12.5px]';
+  const sizeClass = compact
+    ? 'min-h-[44px] md:min-h-0 px-3 py-1 text-[12px]'
+    : 'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-[12.5px]';
   const options: { key: SearchLangFilter; label: string }[] = [
     { key: 'pt', label: 'Português' },
     { key: 'all', label: 'Todos os idiomas' },

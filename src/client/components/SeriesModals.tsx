@@ -63,7 +63,7 @@ export function RenameSeriesModal({
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="w-8 h-8 rounded-lg text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center cursor-pointer"
+            className="w-11 h-11 md:w-8 md:h-8 rounded-lg text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -99,14 +99,14 @@ export function RenameSeriesModal({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="px-4 py-2 rounded-xl text-[13.5px] font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--bg)] cursor-pointer disabled:opacity-60"
+              className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-[13.5px] font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--bg)] cursor-pointer disabled:opacity-60"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="soft-btn-primary px-4 py-2 text-[13.5px] cursor-pointer disabled:opacity-60"
+              className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2 text-[13.5px] cursor-pointer disabled:opacity-60"
             >
               {busy ? 'Salvando...' : 'Salvar nome'}
             </button>
@@ -190,7 +190,7 @@ export function IdentifySeriesModal({
             type="button"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="w-8 h-8 rounded-lg text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center cursor-pointer"
+            className="w-11 h-11 md:w-8 md:h-8 rounded-lg text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -252,14 +252,14 @@ export function IdentifySeriesModal({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="px-4 py-2 rounded-xl text-[13.5px] font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--bg)] cursor-pointer disabled:opacity-60"
+              className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-[13.5px] font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--bg)] cursor-pointer disabled:opacity-60"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="soft-btn-primary px-4 py-2 text-[13.5px] cursor-pointer disabled:opacity-60"
+              className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2 text-[13.5px] cursor-pointer disabled:opacity-60"
             >
               {busy ? 'Vinculando...' : 'Vincular Série'}
             </button>

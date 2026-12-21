@@ -187,7 +187,7 @@ export function ChangeCoverModal({
           onClick={onClose}
           disabled={isBusy}
           aria-label="Fechar"
-          className="w-8 h-8 rounded-xl text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center transition-colors cursor-pointer disabled:opacity-50"
+          className="w-11 h-11 md:w-8 md:h-8 rounded-xl text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
         >
           <X className="w-4 h-4" />
         </button>

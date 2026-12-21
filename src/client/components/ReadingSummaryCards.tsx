@@ -29,7 +29,7 @@ export function FavoriteTogglePill({
       aria-pressed={isFavorite}
       onClick={onClick}
       className={[
-        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer disabled:opacity-50',
+        'inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer disabled:opacity-50',
         isFavorite
           ? 'bg-[var(--accent-tint)] text-[var(--accent-dark)] border-[var(--accent)]/35'
           : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--ink)]',
@@ -78,7 +78,7 @@ function ReadingDateField({
             disabled={disabled}
             aria-label={clearAriaLabel}
             onClick={() => onChange(null)}
-            className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
+            className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-2 -mr-2 md:px-0 md:mr-0 rounded-lg text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
             <span>Limpar</span>
@@ -147,7 +147,7 @@ export function ReadingProgressCard({
             type="button"
             disabled={busy}
             onClick={onOpenProgress}
-            className="px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
+            className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
           >
             Atualizar progresso
           </button>
@@ -175,7 +175,7 @@ export function ReadingProgressCard({
             type="button"
             disabled={busy}
             onClick={onOpenAbandonment}
-            className="px-3 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border-strong)] hover:bg-[var(--soft)] transition-colors cursor-pointer shrink-0"
+            className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border-strong)] hover:bg-[var(--soft)] transition-colors cursor-pointer shrink-0"
           >
             Editar motivo
           </button>
@@ -282,7 +282,7 @@ export function BookEvaluationCard({
                   type="button"
                   disabled={busy}
                   onClick={onClearImpression}
-                  className="px-3.5 py-2 rounded-xl text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
+                  className="min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-xl text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
                 >
                   Limpar impressão
                 </button>
@@ -293,7 +293,7 @@ export function BookEvaluationCard({
                   busy || (impressionDraft.trim() || null) === (book.impressionText ?? null)
                 }
                 onClick={onSaveImpression}
-                className="px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 Salvar impressão
               </button>

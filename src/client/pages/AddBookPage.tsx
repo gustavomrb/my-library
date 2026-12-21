@@ -789,7 +789,7 @@ export function AddBookPage() {
               <button
                 type="submit"
                 disabled={searching}
-                className="soft-btn-primary inline-flex items-center justify-center gap-2 px-5 py-2.5 text-[14px] shrink-0 cursor-pointer"
+                className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-5 py-2.5 text-[14px] shrink-0 cursor-pointer"
               >
                 <Search className="w-4 h-4" strokeWidth={2.2} />
                 <span>{searching ? 'Buscando...' : 'Buscar'}</span>
@@ -803,11 +803,11 @@ export function AddBookPage() {
                 ariaLabel="Idioma da busca"
               />
 
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
                   type="button"
                   onClick={handleOpenScanner}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
                 >
                   <ScanBarcode className="w-4 h-4" />
                   <span>Escanear código de barras</span>
@@ -816,7 +816,7 @@ export function AddBookPage() {
                 <button
                   type="button"
                   onClick={() => openManualForm()}
-                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-2 md:px-0 rounded-xl text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
                 >
                   <PenLine className="w-3.5 h-3.5" />
                   <span>Cadastrar manualmente</span>

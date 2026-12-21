@@ -454,7 +454,7 @@ export function SeriesDetailPage() {
               type="button"
               disabled={isBusy}
               onClick={() => void handleAddMissingToListaDeDesejos(volume)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 rounded-xl text-[12.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
               <span>+ Lista de desejos</span>
@@ -463,7 +463,7 @@ export function SeriesDetailPage() {
               type="button"
               disabled={isBusy}
               onClick={() => handleAddMissingToLibrary(volume)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12.5px] font-semibold border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 rounded-xl text-[12.5px] font-semibold border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>+ Adicionar</span>
@@ -473,7 +473,7 @@ export function SeriesDetailPage() {
               disabled={isBusy}
               onClick={() => void handleDismissKnownVolume(volume)}
               aria-label={`Dispensar ${volume.title}`}
-              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-[12.5px] font-medium text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 rounded-xl text-[12.5px] font-medium text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60"
             >
               <EyeOff className="w-3.5 h-3.5" />
               <span>Dispensar</span>
@@ -542,7 +542,7 @@ export function SeriesDetailPage() {
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="w-9 h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--soft)] grid place-items-center transition-colors cursor-pointer"
+            className="w-11 h-11 md:w-9 md:h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--soft)] grid place-items-center transition-colors cursor-pointer"
           >
             <MoreHorizontal className="w-4 h-4" />
           </button>
@@ -550,7 +550,7 @@ export function SeriesDetailPage() {
           {menuOpen && (
             <div
               role="menu"
-              className="absolute right-0 mt-1.5 w-60 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)] py-1.5 z-30"
+              className="absolute right-0 mt-1.5 w-60 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)] py-1.5 z-40"
             >
               <button
                 type="button"

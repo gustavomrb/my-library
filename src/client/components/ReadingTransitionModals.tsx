@@ -57,7 +57,7 @@ function ModalShell({
           aria-label="Fechar painel"
           disabled={busy}
           onClick={onClose}
-          className="w-8 h-8 rounded-full bg-[var(--bg)] text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+          className="w-11 h-11 md:w-8 md:h-8 rounded-full bg-[var(--bg)] text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
         >
           <X className="w-4 h-4" />
         </button>
@@ -457,7 +457,7 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
                   aria-pressed={selected}
                   onClick={() => setReason((prev) => (prev === code ? null : code))}
                   className={[
-                    'px-3 py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer',
+                    'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer',
                     selected
                       ? 'bg-[var(--accent)] text-white border-transparent'
                       : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border-strong)] hover:bg-[var(--soft)]',

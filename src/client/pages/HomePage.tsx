@@ -194,7 +194,7 @@ export function HomePage() {
         <Link
           to="/configuracoes"
           aria-label="Configurações"
-          className="md:hidden w-10 h-10 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] grid place-items-center shrink-0 hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors"
+          className="md:hidden w-11 h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] grid place-items-center shrink-0 hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <Settings className="w-[18px] h-[18px]" strokeWidth={2} />
         </Link>

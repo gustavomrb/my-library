@@ -83,7 +83,7 @@ export function ShelfSelector({
                 disabled={busy || creating}
                 onClick={() => onToggle(shelf.id)}
                 className={[
-                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] border transition-colors cursor-pointer disabled:opacity-60',
+                  'inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] border transition-colors cursor-pointer disabled:opacity-60',
                   selected
                     ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30 font-semibold'
                     : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] font-medium hover:bg-[var(--bg)] hover:text-[var(--ink)]',
@@ -108,7 +108,7 @@ export function ShelfSelector({
             <Link
               key={shelf.id}
               to={`/biblioteca/prateleiras/${shelf.id}`}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--bg)] border border-[var(--border)] font-semibold text-[var(--accent-dark)] hover:bg-[var(--soft)] transition-colors"
+              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1 rounded-lg bg-[var(--bg)] border border-[var(--border)] font-semibold text-[var(--accent-dark)] hover:bg-[var(--soft)] transition-colors"
             >
               <span>{shelf.name}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -139,7 +139,7 @@ export function ShelfSelector({
               type="button"
               disabled={busy || creating}
               onClick={() => void handleCreate()}
-              className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-60 transition-colors shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-60 transition-colors shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={2.4} />
               <span>{creating ? 'Criando...' : 'Criar Prateleira'}</span>

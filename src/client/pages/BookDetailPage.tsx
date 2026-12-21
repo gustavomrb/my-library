@@ -724,7 +724,7 @@ export function BookDetailPage() {
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="w-9 h-9 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer"
+            className="w-11 h-11 md:w-9 md:h-9 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer"
           >
             <MoreHorizontal className="w-5 h-5" />
           </button>
@@ -839,7 +839,7 @@ export function BookDetailPage() {
                 }
                 onClick={() => void handleToggleFavorite()}
                 className={[
-                  'w-10 h-10 rounded-full border grid place-items-center shrink-0 transition-colors',
+                  'w-11 h-11 md:w-10 md:h-10 rounded-full border grid place-items-center shrink-0 transition-colors',
                   canFavorite
                     ? book.isFavorite
                       ? 'bg-[var(--accent-tint)] border-[var(--accent)]/35 text-[var(--accent)] cursor-pointer'
@@ -870,7 +870,7 @@ export function BookDetailPage() {
                     void handleOwnershipChange(e.target.value as OwnershipStatus);
                   }}
                   className={[
-                    'px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors',
+                    'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors',
                     OWNERSHIP_PILL_STYLE[book.ownershipStatus],
                   ].join(' ')}
                 >
@@ -894,7 +894,7 @@ export function BookDetailPage() {
                   onChange={(e) => {
                     void handleReadingStatusChange(e.target.value as ReadingStatus);
                   }}
-                  className="px-3 py-1.5 rounded-full text-[12.5px] font-semibold border border-[var(--accent)]/25 bg-[var(--soft)] text-[var(--accent-dark)] cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors"
+                  className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[12.5px] font-semibold border border-[var(--accent)]/25 bg-[var(--soft)] text-[var(--accent-dark)] cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors"
                 >
                   {READING_STATUSES.map((status) => (
                     <option key={status} value={status}>
@@ -938,7 +938,7 @@ export function BookDetailPage() {
                 : 'Inicie a leitura para atualizar o Progresso de leitura'
             }
             onClick={() => setActiveModal('progress')}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <Gauge className="w-4 h-4 shrink-0" />
             <span className="truncate">
@@ -955,7 +955,7 @@ export function BookDetailPage() {
                 : 'Inicie a leitura para avaliar este Livro'
             }
             onClick={handleQuickEvaluate}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <Star
               className="w-4 h-4 shrink-0"
@@ -971,7 +971,7 @@ export function BookDetailPage() {
             type="button"
             disabled={bookNotes.busy}
             onClick={bookNotes.openCreateModal}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
           >
             <PenLine className="w-4 h-4 shrink-0" />
             <span className="truncate">Anotar</span>
@@ -1064,7 +1064,7 @@ export function BookDetailPage() {
               aria-selected={selected}
               onClick={() => setActiveTab(tab.key)}
               className={[
-                'flex-1 px-3 py-2 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer',
+                'flex-1 min-h-[44px] md:min-h-0 px-3 py-2 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer',
                 selected
                   ? 'bg-[var(--soft)] text-[var(--accent-dark)]'
                   : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--bg)]',

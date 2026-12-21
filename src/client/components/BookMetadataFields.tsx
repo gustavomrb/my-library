@@ -307,7 +307,7 @@ export function BookMetadataFields({
             <button
               type="button"
               onClick={addAuthorField}
-              className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 text-[12.5px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={2.4} />
               <span>Adicionar outro Autor</span>
@@ -331,7 +331,7 @@ export function BookMetadataFields({
                   type="button"
                   onClick={() => removeAuthorField(index)}
                   aria-label={`Remover Autor ${index + 1}`}
-                  className="w-10 h-10 shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--danger)] grid place-items-center transition-colors cursor-pointer"
+                  className="w-11 h-11 md:w-10 md:h-10 shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--danger)] grid place-items-center transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -454,7 +454,7 @@ export function BookMetadataFields({
                       aria-pressed={selected}
                       onClick={() => toggleGenre(genre)}
                       className={[
-                        'px-3 py-1.5 rounded-full text-[12.5px] font-medium border transition-colors cursor-pointer',
+                        'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[12.5px] font-medium border transition-colors cursor-pointer',
                         selected
                           ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30 font-semibold'
                           : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
@@ -480,7 +480,7 @@ export function BookMetadataFields({
                     type="button"
                     aria-pressed={true}
                     onClick={() => toggleGenre(genre)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12.5px] font-semibold border bg-[var(--accent-tint)] text-[var(--accent-dark)] border-[var(--accent)]/30 cursor-pointer"
+                    className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[12.5px] font-semibold border bg-[var(--accent-tint)] text-[var(--accent-dark)] border-[var(--accent)]/30 cursor-pointer"
                   >
                     <span>{genre}</span>
                     <X className="w-3.5 h-3.5" />
@@ -505,7 +505,7 @@ export function BookMetadataFields({
           <button
             type="button"
             onClick={addCustomGenre}
-            className="px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors shrink-0 cursor-pointer"
+            className="min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors shrink-0 cursor-pointer"
           >
             Adicionar Gênero
           </button>

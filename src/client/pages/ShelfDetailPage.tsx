@@ -285,7 +285,7 @@ export function ShelfDetailPage() {
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="w-9 h-9 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer"
+            className="w-11 h-11 md:w-9 md:h-9 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer"
           >
             <MoreHorizontal className="w-5 h-5" />
           </button>
@@ -370,14 +370,14 @@ export function ShelfDetailPage() {
               value={query}
               onChange={(event) => updateShelfParams({ q: event.target.value })}
               placeholder="Buscar nesta Prateleira..."
-              className="soft-input !pl-10 !pr-9 !py-2 text-[14px]"
+              className="soft-input !pl-10 !pr-12 md:!pr-9 !py-2 text-[14px]"
             />
             {query.length > 0 && (
               <button
                 type="button"
                 aria-label="Limpar busca"
                 onClick={() => updateShelfParams({ q: '' })}
-                className="w-6 h-6 rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                className="w-11 h-11 md:w-7 md:h-7 rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center absolute right-0 md:right-2 top-1/2 -translate-y-1/2 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
