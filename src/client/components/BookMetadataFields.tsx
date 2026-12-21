@@ -439,7 +439,7 @@ export function BookMetadataFields({
         <div className="space-y-2.5">
           {BASE_GENRE_GROUPS.map((group) => (
             <div key={group.id} className="space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--muted)]">
                 {group.label}
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -470,7 +470,7 @@ export function BookMetadataFields({
 
           {customGenres.length > 0 && (
             <div className="space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--muted)]">
                 Personalizados
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -520,7 +520,7 @@ export function BookMetadataFields({
               Série (opcional)
             </span>
             {seriesSuggested && value.seriesName.trim().length > 0 && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
                 <Sparkles className="w-3 h-3" />
                 <span>Sugerido</span>
               </span>

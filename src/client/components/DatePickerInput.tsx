@@ -358,7 +358,7 @@ export function DatePickerInput({
                   key={`${weekday.full}-${idx}`}
                   title={weekday.full}
                   aria-label={weekday.full}
-                  className="h-7 grid place-items-center text-[11px] font-semibold text-[var(--muted)]"
+                  className="h-7 grid place-items-center text-[12px] font-semibold text-[var(--muted)]"
                 >
                   {weekday.short}
                 </div>

@@ -50,7 +50,7 @@ export function RenameSeriesModal({
           <div>
             <h2
               id="rename-series-modal-title"
-              className="font-display text-[18px] font-bold text-[var(--ink)]"
+              className="font-display text-[19px] font-bold text-[var(--ink)]"
             >
               Renomear Série
             </h2>
@@ -178,7 +178,7 @@ export function IdentifySeriesModal({
             </div>
             <h2
               id="identify-series-modal-title"
-              className="font-display text-[18px] font-bold text-[var(--ink)]"
+              className="font-display text-[19px] font-bold text-[var(--ink)]"
             >
               Série identificada
             </h2>

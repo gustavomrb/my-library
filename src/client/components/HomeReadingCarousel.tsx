@@ -44,7 +44,7 @@ export function HomeReadingCarousel({
         <div className="space-y-1">
           <h2
             id="between-reads-heading"
-            className="font-display text-[18px] sm:text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]"
+            className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]"
           >
             Qual será o próximo Livro?
           </h2>
@@ -90,7 +90,7 @@ export function HomeReadingCarousel({
       <div className="flex items-center justify-between gap-3">
         <h2
           id="reading-now-heading"
-          className="font-display text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]"
+          className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]"
         >
           Lendo agora
         </h2>
@@ -143,7 +143,7 @@ export function HomeReadingCarousel({
 
                 <div className="min-w-0 flex-1 space-y-2.5">
                   <div className="min-w-0">
-                    <h3 className="font-display text-[15.5px] sm:text-[16px] font-bold leading-snug text-[var(--ink)] line-clamp-2 group-hover:text-[var(--accent-dark)] transition-colors">
+                    <h3 className="font-display text-[15px] font-bold leading-snug text-[var(--ink)] line-clamp-2 group-hover:text-[var(--accent-dark)] transition-colors">
                       {book.title}
                     </h3>
                     <p className="text-[12.5px] text-[var(--muted)] truncate mt-0.5">

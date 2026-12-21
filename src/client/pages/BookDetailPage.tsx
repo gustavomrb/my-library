@@ -690,7 +690,7 @@ export function BookDetailPage() {
         </Link>
 
         <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center space-y-3">
-          <h1 className="font-display text-[20px] font-bold text-[var(--ink)]">
+          <h1 className="font-display text-[19px] font-bold text-[var(--ink)]">
             Livro não encontrado
           </h1>
           <p className="text-[14px] text-[var(--muted)]">
@@ -827,7 +827,7 @@ export function BookDetailPage() {
           <div className="flex-1 min-w-0 space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h1 className="font-display text-[21px] sm:text-[24px] font-bold tracking-[-0.025em] leading-tight text-[var(--ink)] break-words">
+                <h1 className="font-display text-[19px] sm:text-[28px] font-bold tracking-[-0.025em] leading-tight text-[var(--ink)] break-words">
                   {book.title}
                 </h1>
                 <p className="text-[14px] text-[var(--muted)] mt-1">
@@ -965,7 +965,7 @@ export function BookDetailPage() {
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <Gauge className="w-4 h-4 shrink-0" />
-            <span className="truncate">
+            <span className="truncate tabular-nums">
               {canUpdateProgress ? `${book.progressPercent}% · Progresso` : 'Progresso'}
             </span>
           </button>
@@ -986,7 +986,7 @@ export function BookDetailPage() {
               fill={book.ratingHalfStars ? 'var(--star)' : 'none'}
               stroke={book.ratingHalfStars ? 'var(--star-fg)' : 'currentColor'}
             />
-            <span className="truncate">
+            <span className="truncate tabular-nums">
               {book.ratingHalfStars ? `★ ${formatHalfStars(book.ratingHalfStars)}` : 'Avaliar'}
             </span>
           </button>

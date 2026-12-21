@@ -50,7 +50,7 @@ export function ExternalRatingBadge({
       aria-label={resolvedAriaLabel}
       title={titleText}
       className={[
-        'inline-flex items-center rounded-full font-semibold bg-[var(--star-bg)] text-[var(--star-fg)] shrink-0',
+        'inline-flex items-center rounded-full font-semibold bg-[var(--star-bg)] text-[var(--star-fg)] shrink-0 tabular-nums',
         textClass,
         className,
       ].join(' ')}
@@ -176,7 +176,7 @@ export function ExternalBookResultCard({
             {candidate.genres.slice(0, 4).map((genre) => (
               <span
                 key={genre}
-                className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--soft)]/70 text-[var(--accent-dark)]"
+                className="px-2 py-0.5 rounded-full text-[12px] font-medium bg-[var(--soft)]/70 text-[var(--accent-dark)]"
               >
                 {genre}
               </span>

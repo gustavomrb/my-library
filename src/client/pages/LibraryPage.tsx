@@ -407,7 +407,7 @@ export function LibraryPage() {
     <div className="space-y-5">
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="font-display text-[25px] md:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
+          <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
             Biblioteca
           </h1>
           <p className="text-[13.5px] text-[var(--muted)] mt-1">
@@ -542,7 +542,7 @@ export function LibraryPage() {
                 <SlidersHorizontal className="w-4 h-4" strokeWidth={2} />
                 <span>Filtros</span>
                 {activeFilterCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[11px] leading-none bg-white/80 text-[var(--accent-dark)]">
+                  <span className="px-1.5 py-0.5 rounded-full text-[12px] leading-none tabular-nums bg-white/80 text-[var(--accent-dark)]">
                     {activeFilterCount}
                   </span>
                 )}
@@ -589,7 +589,7 @@ export function LibraryPage() {
           <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
             <BookMarked className="w-5 h-5" strokeWidth={2} />
           </div>
-          <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+          <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             {currentSection.emptyTitle}
           </h2>
           <p className="text-[14px] text-[var(--muted)] mt-1 max-w-[44ch]">
@@ -615,7 +615,7 @@ export function LibraryPage() {
             <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
               <Search className="w-5 h-5" strokeWidth={2} />
             </div>
-            <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+            <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
               Nenhum Livro encontrado
             </h2>
             <p className="text-[14px] text-[var(--muted)] mt-1 max-w-[46ch]">
@@ -661,7 +661,7 @@ export function LibraryPage() {
             <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
               <BookMarked className="w-5 h-5" strokeWidth={2} />
             </div>
-            <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+            <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
               {currentSection.emptyTitle}
             </h2>
             <p className="text-[14px] text-[var(--muted)] mt-1 max-w-[44ch]">

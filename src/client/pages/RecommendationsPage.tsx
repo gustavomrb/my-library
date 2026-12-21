@@ -211,7 +211,7 @@ export function RecommendationsPage() {
     <div className="space-y-6">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[25px] md:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
+          <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
             Recomendações
           </h1>
           <p className="text-[13.5px] text-[var(--muted)] mt-1">
@@ -275,7 +275,7 @@ export function RecommendationsPage() {
           <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
             <BookOpen className="w-5 h-5" strokeWidth={2} />
           </div>
-          <h2 className="font-display text-[18px] font-bold text-[var(--ink)]">
+          <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             Falta pouco para calibrar seu gosto
           </h2>
           <p className="text-[14px] text-[var(--muted)] mt-1.5 max-w-[48ch] leading-relaxed">
@@ -311,7 +311,7 @@ export function RecommendationsPage() {
           <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
             <Compass className="w-5 h-5" strokeWidth={2} />
           </div>
-          <h2 className="font-display text-[18px] font-bold text-[var(--ink)]">
+          <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             Pronto para descobrir novas leituras
           </h2>
           <p className="text-[14px] text-[var(--muted)] mt-1.5 max-w-[48ch] leading-relaxed">
@@ -373,7 +373,7 @@ export function RecommendationsPage() {
               <div className="flex items-baseline justify-between gap-2">
                 <h2
                   id={`group-${group.anchorBookId}`}
-                  className="font-display text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]"
+                  className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]"
                 >
                   Porque você leu {group.anchorBookTitle}
                 </h2>

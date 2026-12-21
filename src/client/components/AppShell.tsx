@@ -44,7 +44,7 @@ export function AppShell() {
       >
         <Link
           to="/"
-          className="flex items-center gap-2.5 px-2.5 pb-6 font-display font-bold text-[16.5px] tracking-[-0.02em] text-[var(--ink)]"
+          className="flex items-center gap-2.5 px-2.5 pb-6 font-display font-bold text-[15px] tracking-[-0.02em] text-[var(--ink)]"
         >
           <span className="w-8 h-8 rounded-[10px] bg-[var(--soft)] text-[var(--accent)] grid place-items-center shrink-0">
             <BookOpen className="w-[18px] h-[18px]" strokeWidth={2.2} />

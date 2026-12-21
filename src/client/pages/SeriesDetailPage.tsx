@@ -365,17 +365,17 @@ export function SeriesDetailPage() {
                   {volumeBadge}
                 </span>
                 <span
-                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${OWNERSHIP_PILL_STYLE[book.ownershipStatus]}`}
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold ${OWNERSHIP_PILL_STYLE[book.ownershipStatus]}`}
                 >
                   {OWNERSHIP_STATUS_LABELS[book.ownershipStatus]}
                 </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]">
                   {book.readingStatus === 'lido' && (
                     <CheckCircle2 className="w-3 h-3 text-[var(--accent)]" />
                   )}
                   <span>{READING_STATUS_LABELS[book.readingStatus]}</span>
                   {book.readingStatus === 'lendo' && book.progressPercent > 0 && (
-                    <span>· {book.progressPercent}%</span>
+                    <span className="tabular-nums">· {book.progressPercent}%</span>
                   )}
                 </span>
               </div>
@@ -390,7 +390,7 @@ export function SeriesDetailPage() {
               </div>
 
               {book.ratingHalfStars !== null && (
-                <div className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--accent-dark)]">
+                <div className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--accent-dark)] tabular-nums">
                   <Star className="w-3.5 h-3.5 fill-current" />
                   <span>{formatHalfStars(book.ratingHalfStars)}</span>
                 </div>
@@ -426,7 +426,7 @@ export function SeriesDetailPage() {
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-bold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]">
                   {volumeBadge}
                 </span>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg)] text-[var(--muted)] border border-dashed border-[var(--border-strong)]">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--bg)] text-[var(--muted)] border border-dashed border-[var(--border-strong)]">
                   Fora da Biblioteca
                 </span>
               </div>
@@ -515,7 +515,7 @@ export function SeriesDetailPage() {
           <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
             <LibraryBig className="w-5 h-5" strokeWidth={2} />
           </div>
-          <h1 className="font-display text-[18px] font-bold text-[var(--ink)]">
+          <h1 className="font-display text-[19px] font-bold text-[var(--ink)]">
             {notFoundError ?? 'Série não encontrada.'}
           </h1>
           <p className="text-[14px] text-[var(--muted)] mt-1">
@@ -591,7 +591,7 @@ export function SeriesDetailPage() {
             <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--accent-dark)]">
               Série
             </p>
-            <h1 className="font-display text-[24px] md:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)] mt-0.5">
+            <h1 className="font-display text-[19px] sm:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)] mt-0.5">
               {series.name}
             </h1>
           </div>
@@ -641,7 +641,7 @@ export function SeriesDetailPage() {
         {mainItems.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+              <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
                 Série principal
               </h2>
               <span className="text-[12.5px] text-[var(--muted)]">
@@ -658,7 +658,7 @@ export function SeriesDetailPage() {
         {extraItems.length > 0 && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+              <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
                 Extras e derivados
               </h2>
               <span className="text-[12.5px] text-[var(--muted)]">

@@ -62,7 +62,7 @@ export function ScanFallbackCard({
       className="soft-card rounded-[22px] p-5 sm:p-6 space-y-4 border border-[var(--accent)]/25"
     >
       <div className="space-y-1.5">
-        <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+        <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
           {fallback.reason === 'network_error'
             ? 'Não foi possível consultar o ISBN agora'
             : 'ISBN não encontrado nas bases externas'}

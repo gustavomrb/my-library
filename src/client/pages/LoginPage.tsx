@@ -57,7 +57,7 @@ export function LoginPage() {
           <div className="w-12 h-12 rounded-[16px] bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-4">
             <BookOpen className="w-6 h-6" strokeWidth={2.1} />
           </div>
-          <h1 className="font-display text-[24px] font-bold tracking-[-0.03em] text-[var(--ink)]">
+          <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
             {appName}
           </h1>
           <p className="text-[14px] text-[var(--muted)] mt-1.5">

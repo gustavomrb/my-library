@@ -59,7 +59,7 @@ export function BookNotesTab({
           <PenLine className="w-5 h-5" strokeWidth={2} />
         </div>
         <div className="space-y-1">
-          <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+          <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             Nenhuma Anotação registrada ainda
           </h2>
           <p className="text-[14px] text-[var(--muted)] max-w-[44ch] mx-auto leading-relaxed">
@@ -87,7 +87,7 @@ export function BookNotesTab({
     <section aria-label="Anotações do Livro" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <h2 className="font-display text-[16px] font-bold text-[var(--ink)]">
+          <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             {notes.length === 1 ? '1 Anotação' : `${notes.length} Anotações`}
           </h2>
           <p className="text-[12.5px] text-[var(--muted)]">

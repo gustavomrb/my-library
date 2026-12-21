@@ -173,7 +173,7 @@ export function ChangeCoverModal({
         <div className="min-w-0">
           <h2
             id="change-cover-modal-title"
-            className="font-display text-[18px] sm:text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]"
+            className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]"
           >
             Trocar capa
           </h2>
@@ -372,10 +372,10 @@ export function ChangeCoverModal({
                           </span>
                         )}
                       </div>
-                      <p className="mt-1.5 text-[11.5px] font-semibold text-[var(--ink)] line-clamp-1">
+                      <p className="mt-1.5 text-[13px] font-semibold text-[var(--ink)] line-clamp-1">
                         {option.title}
                       </p>
-                      <p className="text-[10.5px] text-[var(--muted)] line-clamp-1">
+                      <p className="text-[12px] text-[var(--muted)] line-clamp-1">
                         {METADATA_PROVIDER_LABELS[option.provider]}
                         {option.publishedYear ? ` · ${option.publishedYear}` : ''}
                       </p>

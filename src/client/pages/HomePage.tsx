@@ -194,7 +194,7 @@ export function HomePage() {
     <div className="space-y-6">
       <header className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-display text-[25px] md:text-[28px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink)]">
+          <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink)]">
             Olá, {displayName}
           </h1>
           <p className="text-[13.5px] text-[var(--muted)] mt-1">{headerSubtitle}</p>
@@ -235,7 +235,7 @@ export function HomePage() {
       ) : viewState === 'first_use' ? (
         <section className="soft-card rounded-[22px] p-6 sm:p-7 space-y-5">
           <div className="space-y-1.5">
-            <h2 className="font-display text-[19px] sm:text-[21px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+            <h2 className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]">
               Comece sua Biblioteca
             </h2>
             <p className="text-[14px] text-[var(--muted)] max-w-[52ch] leading-relaxed">
@@ -314,7 +314,7 @@ export function HomePage() {
                   >
                     <Icon className="w-4 h-4" strokeWidth={2.1} />
                   </span>
-                  <span className="font-display text-[20px] sm:text-[22px] font-bold text-[var(--ink)] tabular-nums">
+                  <span className="font-display text-[19px] font-bold text-[var(--ink)] tabular-nums">
                     {count}
                   </span>
                 </div>
@@ -334,7 +334,7 @@ export function HomePage() {
             <div className="flex items-center justify-between gap-3">
               <h2
                 id="recent-books-heading"
-                className="font-display text-[18px] font-bold tracking-[-0.02em] text-[var(--ink)]"
+                className="font-display text-[19px] font-bold tracking-[-0.02em] text-[var(--ink)]"
               >
                 Adicionados recentemente
               </h2>

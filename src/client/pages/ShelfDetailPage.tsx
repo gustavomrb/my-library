@@ -254,7 +254,7 @@ export function ShelfDetailPage() {
         </Link>
 
         <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center space-y-3">
-          <h1 className="font-display text-[20px] font-bold text-[var(--ink)]">
+          <h1 className="font-display text-[19px] font-bold text-[var(--ink)]">
             Prateleira não encontrada
           </h1>
           <p className="text-[14px] text-[var(--muted)]">
@@ -340,7 +340,7 @@ export function ShelfDetailPage() {
           <div className="text-[12px] font-semibold uppercase tracking-wide text-[var(--accent-dark)]">
             Prateleira
           </div>
-          <h1 className="font-display text-[24px] md:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)] mt-0.5 break-words">
+          <h1 className="font-display text-[19px] sm:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)] mt-0.5 break-words">
             {shelf.name}
           </h1>
           <p className="text-[13.5px] text-[var(--muted)] mt-1">
@@ -404,7 +404,7 @@ export function ShelfDetailPage() {
           <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
             <BookMarked className="w-5 h-5" strokeWidth={2} />
           </div>
-          <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+          <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             Nenhum Livro nesta Prateleira ainda
           </h2>
           <p className="text-[14px] text-[var(--muted)] mt-1 max-w-[44ch]">

@@ -68,10 +68,10 @@ export function BookCompactList({
                   <p className="text-[12px] sm:text-[12.5px] text-[var(--muted)] truncate">
                     {book.authors.join(', ')}
                   </p>
-                  <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[var(--muted)]">
+                  <div className="flex items-center gap-1.5 mt-0.5 text-[12px] text-[var(--muted)]">
                     <span>{readingLabel}</span>
                     {book.readingStatus === 'lendo' && (
-                      <span className="font-semibold text-[var(--accent-dark)]">
+                      <span className="font-semibold text-[var(--accent-dark)] tabular-nums">
                         · {book.progressPercent}%
                       </span>
                     )}
@@ -95,7 +95,7 @@ export function BookCompactList({
                       data-badge="user-rating"
                       aria-label={`Avaliação ${formatHalfStars(book.ratingHalfStars)} estrelas`}
                       title="Sua Avaliação"
-                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--star-bg)] text-[var(--star-fg)] text-[11px] font-bold"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--star-bg)] text-[var(--star-fg)] text-[12px] font-bold tabular-nums"
                     >
                       <Star className="w-3 h-3 fill-current" strokeWidth={2} />
                       <span>{formatHalfStars(book.ratingHalfStars)}</span>
@@ -112,7 +112,7 @@ export function BookCompactList({
                         data-badge="external-rating"
                         aria-label={badge.ariaLabel}
                         title={badge.title}
-                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--bg)] text-[var(--muted)] border border-[var(--border)] text-[10.5px] font-semibold"
+                        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--bg)] text-[var(--muted)] border border-[var(--border)] text-[12px] font-semibold tabular-nums"
                       >
                         <Star className="w-2.5 h-2.5" strokeWidth={2} />
                         <span>{badge.formatted}</span>

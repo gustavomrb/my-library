@@ -109,7 +109,7 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
                           <span
                             data-ownership-badge={book.ownershipStatus}
                             className={[
-                              'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border',
+                              'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-semibold border',
                               OWNERSHIP_PILL_STYLE[book.ownershipStatus],
                             ].join(' ')}
                           >
@@ -142,11 +142,11 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
                           )}
 
                           {book.readingStatus === 'lendo' ? (
-                            <span className="text-[11px] font-semibold text-[var(--accent-dark)]">
+                            <span className="text-[12px] font-semibold text-[var(--accent-dark)] tabular-nums">
                               {READING_STATUS_LABELS[book.readingStatus]} · {book.progressPercent}%
                             </span>
                           ) : book.readingStatus === 'lido' ? (
-                            <span className="text-[11px] font-semibold text-[var(--muted)]">
+                            <span className="text-[12px] font-semibold text-[var(--muted)]">
                               {READING_STATUS_LABELS[book.readingStatus]}
                             </span>
                           ) : null}

@@ -47,7 +47,7 @@ export function RecommendationCardItem({
 
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="font-display text-[15.5px] sm:text-[16px] font-bold leading-snug tracking-[-0.015em] text-[var(--ink)] break-words">
+            <h3 className="font-display text-[15px] font-bold leading-snug tracking-[-0.015em] text-[var(--ink)] break-words">
               {card.title}
             </h3>
             {card.externalRating !== null && (() => {
@@ -65,7 +65,7 @@ export function RecommendationCardItem({
                       : `Média externa ${formatted}`
                   }
                   title={titleText}
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold bg-[var(--star-bg)] text-[var(--star-fg)] shrink-0"
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold bg-[var(--star-bg)] text-[var(--star-fg)] shrink-0 tabular-nums"
                 >
                   <Star className="w-3 h-3 fill-current" />
                   {formatted}
@@ -83,7 +83,7 @@ export function RecommendationCardItem({
               {card.genres.slice(0, 2).map((genre) => (
                 <span
                   key={genre}
-                  className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-2)]"
+                  className="rounded-full bg-[var(--soft)] px-2 py-0.5 text-[12px] font-medium text-[var(--ink-2)]"
                 >
                   {genre}
                 </span>

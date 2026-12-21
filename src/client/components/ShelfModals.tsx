@@ -347,7 +347,7 @@ export function ManageShelfBooksModal({
                   <div className="text-[12px] text-[var(--muted)] truncate">
                     {book.authors.join(', ')}
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-[var(--muted)]">
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[12px] text-[var(--muted)]">
                     <span>{OWNERSHIP_STATUS_LABELS[book.ownershipStatus]}</span>
                     <span>·</span>
                     <span>{READING_STATUS_LABELS[book.readingStatus]}</span>

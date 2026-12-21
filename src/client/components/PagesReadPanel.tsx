@@ -35,7 +35,7 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
       className="soft-card rounded-[22px] p-5 sm:p-6"
     >
       <p className="text-[13px] font-semibold text-[var(--muted)]">Páginas lidas</p>
-      <p className="font-display text-[36px] sm:text-[40px] leading-none font-bold tracking-[-0.03em] text-[var(--ink)] mt-1">
+      <p className="font-display text-[40px] leading-none font-bold tracking-[-0.03em] text-[var(--ink)] tabular-nums mt-1">
         {formatNumber(summary.pagesRead)}
         <span className="text-[15px] font-semibold text-[var(--muted)] tracking-normal">
           {' '}
@@ -57,7 +57,7 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
         />
       </div>
 
-      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-[var(--muted)]">
+      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-[var(--muted)] tabular-nums">
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] shrink-0" />
           <span>Lidas: {formatNumber(summary.pagesRead)}</span>
@@ -78,7 +78,7 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
             type="button"
             aria-expanded={excludedOpen}
             onClick={() => setExcludedOpen((open) => !open)}
-            className="inline-flex items-center gap-1 text-[12.5px] text-[var(--muted)] hover:text-[var(--ink-2)] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 text-[12.5px] text-[var(--muted)] hover:text-[var(--ink-2)] transition-colors cursor-pointer tabular-nums"
           >
             <Info className="w-3.5 h-3.5 shrink-0" />
             <span>

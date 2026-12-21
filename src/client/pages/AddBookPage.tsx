@@ -743,7 +743,7 @@ export function AddBookPage() {
         )}
 
         <div>
-          <h1 className="font-display text-[25px] md:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
+          <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
             {mode === 'search'
               ? 'Adicionar Livro'
               : selectedExternal
@@ -884,7 +884,7 @@ export function AddBookPage() {
 
           {!searching && !searchError && hasSearched && results.length === 0 && (
             <section className="soft-card rounded-[22px] p-6 sm:p-7 text-center space-y-3">
-              <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+              <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
                 Nenhum resultado encontrado
               </h2>
               <p className="text-[14px] text-[var(--muted)] max-w-[46ch] mx-auto">

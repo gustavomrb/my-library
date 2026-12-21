@@ -109,7 +109,7 @@ function DesktopFilterDropdown<T extends string>({
       >
         <span>{label}</span>
         {count > 0 && (
-          <span className="px-1.5 py-0.5 rounded-full text-[11px] leading-none bg-white/80 text-[var(--accent-dark)]">
+          <span className="px-1.5 py-0.5 rounded-full text-[12px] leading-none tabular-nums bg-white/80 text-[var(--accent-dark)]">
             {count}
           </span>
         )}
@@ -364,10 +364,10 @@ export function MobileFiltersSheet({
         </div>
 
         <div className="px-5 py-3 flex items-center justify-between border-b border-[var(--border)] shrink-0">
-          <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+          <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             Filtros
             {activeFilterCount > 0 && (
-              <span className="ml-2 text-[12px] font-semibold px-2 py-0.5 rounded-full bg-[var(--soft)] text-[var(--accent-dark)]">
+              <span className="ml-2 text-[12px] font-semibold tabular-nums px-2 py-0.5 rounded-full bg-[var(--soft)] text-[var(--accent-dark)]">
                 {activeFilterCount}
               </span>
             )}

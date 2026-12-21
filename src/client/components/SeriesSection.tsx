@@ -48,7 +48,7 @@ export function SeriesSection({
         <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
           <LibraryBig className="w-5 h-5" strokeWidth={2} />
         </div>
-        <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+        <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
           Nenhuma Série registrada ainda
         </h2>
         <p className="text-[14px] text-[var(--muted)] mt-1 max-w-[46ch]">

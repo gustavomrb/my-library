@@ -176,7 +176,7 @@ export function SettingsPage() {
   return (
     <div className="space-y-6 max-w-[640px]">
       <header>
-        <h1 className="font-display text-[25px] md:text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
+        <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
           Configurações
         </h1>
         <p className="text-[13.5px] text-[var(--muted)] mt-1">
@@ -193,7 +193,7 @@ export function SettingsPage() {
 
       {/* Bloco 1: Nome da leitora */}
       <section className="soft-card rounded-[20px] p-5 sm:p-6">
-        <h2 className="font-display text-[16.5px] font-bold text-[var(--ink)]">
+        <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
           Nome da leitora
         </h2>
         <p className="text-[13px] text-[var(--muted)] mt-1">
@@ -233,7 +233,7 @@ export function SettingsPage() {
 
       {/* Bloco 2: Alterar senha */}
       <section className="soft-card rounded-[20px] p-5 sm:p-6">
-        <h2 className="font-display text-[16.5px] font-bold text-[var(--ink)]">
+        <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
           Alterar senha
         </h2>
         <p className="text-[13px] text-[var(--muted)] mt-1">
@@ -311,7 +311,7 @@ export function SettingsPage() {
 
       {/* Bloco 3: Exportar Biblioteca (JSON) */}
       <section className="soft-card rounded-[20px] p-5 sm:p-6">
-        <h2 className="font-display text-[16.5px] font-bold text-[var(--ink)]">
+        <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
           Exportar Biblioteca (JSON)
         </h2>
         <p className="text-[13px] text-[var(--muted)] mt-1">
@@ -340,7 +340,7 @@ export function SettingsPage() {
 
       {/* Bloco 4: Sair da conta */}
       <section className="soft-card rounded-[20px] p-5 sm:p-6">
-        <h2 className="font-display text-[16.5px] font-bold text-[var(--ink)]">
+        <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
           Sessão
         </h2>
         <p className="text-[13px] text-[var(--muted)] mt-1">
