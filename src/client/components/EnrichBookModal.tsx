@@ -20,7 +20,7 @@ import {
   ExternalRatingBadge,
   SearchLanguageToggle,
 } from './ExternalBookResultCard';
-import { ModalFrame } from './ShelfModals';
+import { Dialog } from './Dialog';
 import { StatusBanner } from './StatusBanner';
 
 interface EnrichBookModalProps {
@@ -308,12 +308,12 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
   const hasAnySelectedField = enrichmentOptions.some((opt) => checkedKeys.has(opt.key));
 
   return (
-    <ModalFrame
+    <Dialog
       titleId="enrich-book-modal-title"
       busy={busy}
       sheetOnMobile
       onClose={onClose}
-      dialogClassName="w-full sm:max-w-[600px] max-h-[90vh] rounded-t-[26px] sm:rounded-[24px] flex flex-col overflow-hidden"
+      dialogClassName="soft-card w-full sm:max-w-[600px] max-h-[90vh] rounded-t-[26px] sm:rounded-[24px] flex flex-col overflow-hidden"
     >
       {/* Cabeçalho */}
       <div className="px-5 pt-5 pb-4 border-b border-[var(--border)] space-y-3 shrink-0">
@@ -540,6 +540,6 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
           </button>
         )}
       </div>
-    </ModalFrame>
+    </Dialog>
   );
 }

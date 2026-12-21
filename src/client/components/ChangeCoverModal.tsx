@@ -7,7 +7,7 @@ import { useSync } from '../context/SyncContext';
 import { compressCoverImage, type CompressedCoverResult } from '../lib/cover-compression';
 import { searchExternalCovers } from '../lib/covers-api';
 import { BookCover } from './BookCover';
-import { ModalFrame } from './ShelfModals';
+import { Dialog } from './Dialog';
 import { StatusBanner } from './StatusBanner';
 
 export interface ChangeCoverModalProps {
@@ -162,7 +162,7 @@ export function ChangeCoverModal({
   }
 
   return (
-    <ModalFrame
+    <Dialog
       titleId="change-cover-modal-title"
       busy={isBusy}
       sheetOnMobile
@@ -312,7 +312,7 @@ export function ChangeCoverModal({
                 placeholder="Título, Autor ou ISBN..."
                 aria-label="Buscar capa externa"
                 disabled={isBusy}
-                className="w-full pl-9 pr-3 py-2 rounded-xl text-[13.5px] bg-[var(--bg)] border border-[var(--border)] text-[var(--ink)] placeholder:text-[var(--muted)]/80 focus:outline-none focus:border-[var(--accent)]"
+                className="w-full pl-9 pr-3 py-2 rounded-xl text-[13.5px] bg-[var(--bg)] border border-[var(--border)] text-[var(--ink)] placeholder:text-[var(--muted)]/80 outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30"
               />
             </div>
             <button
@@ -396,6 +396,6 @@ export function ChangeCoverModal({
           ) : null}
         </section>
       </div>
-    </ModalFrame>
+    </Dialog>
   );
 }

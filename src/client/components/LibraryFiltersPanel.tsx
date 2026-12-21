@@ -18,6 +18,7 @@ import {
 } from '@shared/library-query';
 import type { Shelf } from '@shared/shelves';
 import { formatBookCount } from '../lib/shelf-ui';
+import { Dialog } from './Dialog';
 
 interface FilterOption<T extends string = string> {
   value: T;
@@ -345,38 +346,19 @@ export function MobileFiltersSheet({
   onToggleFavorites,
   onClearFilters,
 }: MobileFiltersSheetProps) {
-  useEffect(() => {
-    if (!open) return;
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
-
   if (!open) return null;
 
   const { genreOptions, shelfOptions } = buildDynamicOptions(availableGenres, shelves);
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-[#1D1619]/35 backdrop-blur-[2px] md:hidden"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
+    <Dialog
+      open={open}
+      ariaLabel="Filtros da Biblioteca"
+      bottomSheet
+      onClose={onClose}
+      backdropClassName="md:hidden"
+      dialogClassName="w-full max-h-[85vh] rounded-t-[24px] bg-[var(--surface)] border-t border-[var(--border-strong)] shadow-[var(--shadow-card)] flex flex-col overflow-hidden"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Filtros da Biblioteca"
-        className="w-full max-h-[85vh] rounded-t-[24px] bg-[var(--surface)] border-t border-[var(--border-strong)] shadow-[var(--shadow-card)] flex flex-col overflow-hidden"
-      >
         <div className="pt-2.5 pb-1 flex justify-center shrink-0">
           <div className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
         </div>
@@ -492,7 +474,6 @@ export function MobileFiltersSheet({
             Ver {formatBookCount(resultCount)}
           </button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

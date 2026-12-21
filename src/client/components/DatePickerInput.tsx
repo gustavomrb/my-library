@@ -318,7 +318,7 @@ export function DatePickerInput({
                   aria-label="Mês"
                   value={viewMonth}
                   onChange={(e) => setViewMonth(Number(e.target.value))}
-                  className="h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[12.5px] font-display font-semibold text-[var(--ink)] outline-none focus:border-[var(--accent)] cursor-pointer"
+                  className="h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[12.5px] font-display font-semibold text-[var(--ink)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30 cursor-pointer"
                 >
                   {PT_BR_MONTHS.map((monthName, idx) => (
                     <option key={monthName} value={idx + 1}>
@@ -331,7 +331,7 @@ export function DatePickerInput({
                   aria-label="Ano"
                   value={viewYear}
                   onChange={(e) => setViewYear(Number(e.target.value))}
-                  className="h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[12.5px] font-display font-semibold text-[var(--ink)] outline-none focus:border-[var(--accent)] cursor-pointer"
+                  className="h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[12.5px] font-display font-semibold text-[var(--ink)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30 cursor-pointer"
                 >
                   {yearOptions.map((yearOption) => (
                     <option key={yearOption} value={yearOption}>

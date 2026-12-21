@@ -1,6 +1,7 @@
 import { BookCheck, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { RecommendationCard } from '@shared/recommendations';
+import { Dialog } from './Dialog';
 import { FavoriteTogglePill } from './ReadingSummaryCards';
 import { StarRatingInput } from './StarRatingInput';
 
@@ -20,30 +21,14 @@ export function RecommendationAlreadyReadModal({
   const [ratingHalfStars, setRatingHalfStars] = useState<number | null>(null);
   const [isFavorite, setIsFavorite] = useState(false);
 
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !busy) {
-        onClose();
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [busy, onClose]);
-
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/35 backdrop-blur-[2px] p-0 sm:p-4"
-      onClick={() => {
-        if (!busy) onClose();
-      }}
+    <Dialog
+      titleId="already-read-modal-title"
+      busy={busy}
+      sheetOnMobile
+      onClose={onClose}
+      dialogClassName="soft-card w-full sm:max-w-[440px] rounded-t-[26px] sm:rounded-[24px] p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="already-read-modal-title"
-        className="soft-card w-full sm:max-w-[440px] rounded-t-[26px] sm:rounded-[24px] p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2
@@ -117,7 +102,6 @@ export function RecommendationAlreadyReadModal({
             {busy ? 'Salvando...' : 'Salvar como Lido'}
           </button>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

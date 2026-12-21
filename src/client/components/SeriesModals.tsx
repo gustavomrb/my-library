@@ -6,6 +6,7 @@ import {
   type DetectSeriesResponse,
   type DetectedKnownVolume,
 } from '@shared/series';
+import { Dialog } from './Dialog';
 
 interface RenameSeriesModalProps {
   initialName: string;
@@ -39,13 +40,12 @@ export function RenameSeriesModal({
   const displayedError = localError ?? errorMessage;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="rename-series-modal-title"
-      className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px] flex items-center justify-center p-4"
+    <Dialog
+      titleId="rename-series-modal-title"
+      busy={busy}
+      onClose={onClose}
+      dialogClassName="soft-card rounded-[22px] w-full max-w-[440px] p-5 sm:p-6 space-y-4"
     >
-      <div className="soft-card rounded-[22px] w-full max-w-[440px] p-5 sm:p-6 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2
@@ -112,8 +112,7 @@ export function RenameSeriesModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -165,13 +164,12 @@ export function IdentifySeriesModal({
   const displayedError = localError ?? errorMessage;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="identify-series-modal-title"
-      className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px] flex items-center justify-center p-4"
+    <Dialog
+      titleId="identify-series-modal-title"
+      busy={busy}
+      onClose={onClose}
+      dialogClassName="soft-card rounded-[22px] w-full max-w-[460px] p-5 sm:p-6 space-y-4"
     >
-      <div className="soft-card rounded-[22px] w-full max-w-[460px] p-5 sm:p-6 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
@@ -267,7 +265,6 @@ export function IdentifySeriesModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   );
 }

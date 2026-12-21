@@ -41,6 +41,7 @@ import {
 import type { Shelf } from '@shared/shelves';
 import { formatIsoDateToBr } from '../lib/date-br';
 import { BookCover } from '../components/BookCover';
+import { Dialog } from '../components/Dialog';
 import {
   BookMetadataFields,
   bookToFormState,
@@ -869,7 +870,7 @@ export function BookDetailPage() {
                     void handleOwnershipChange(e.target.value as OwnershipStatus);
                   }}
                   className={[
-                    'px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors',
+                    'px-3 py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors',
                     OWNERSHIP_PILL_STYLE[book.ownershipStatus],
                   ].join(' ')}
                 >
@@ -893,7 +894,7 @@ export function BookDetailPage() {
                   onChange={(e) => {
                     void handleReadingStatusChange(e.target.value as ReadingStatus);
                   }}
-                  className="px-3 py-1.5 rounded-full text-[12.5px] font-semibold border border-[var(--accent)]/25 bg-[var(--soft)] text-[var(--accent-dark)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors"
+                  className="px-3 py-1.5 rounded-full text-[12.5px] font-semibold border border-[var(--accent)]/25 bg-[var(--soft)] text-[var(--accent-dark)] cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors"
                 >
                   {READING_STATUSES.map((status) => (
                     <option key={status} value={status}>
@@ -1379,54 +1380,46 @@ export function BookDetailPage() {
 
       {/* Diálogo de confirmação explícita de exclusão */}
       {confirmDeleteOpen && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/35 backdrop-blur-[2px] p-4"
-          onClick={() => {
-            if (!deleting) setConfirmDeleteOpen(false);
-          }}
+        <Dialog
+          titleId="delete-book-dialog-title"
+          busy={deleting}
+          onClose={() => setConfirmDeleteOpen(false)}
+          dialogClassName="soft-card w-full max-w-[430px] rounded-[24px] p-6 space-y-4"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-book-dialog-title"
-            className="soft-card w-full max-w-[430px] rounded-[24px] p-6 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="space-y-1.5">
-              <h2
-                id="delete-book-dialog-title"
-                className="font-display text-[19px] font-bold text-[var(--ink)]"
-              >
-                Excluir Livro?
-              </h2>
-              <p className="text-[14px] text-[var(--muted)] leading-relaxed">
-                Tem certeza que deseja excluir{' '}
-                <strong className="text-[var(--ink)]">{book.title}</strong>? Esta ação remove
-                permanentemente o Livro e todos os dados vinculados, incluindo Avaliação,
-                Anotações e vínculos com Prateleiras.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setConfirmDeleteOpen(false)}
-                className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => void handleConfirmDelete()}
-                className="px-4 py-2.5 rounded-xl text-[13.5px] font-display font-semibold bg-[var(--danger)] text-white hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
-              >
-                {deleting ? 'Excluindo...' : 'Confirmar exclusão'}
-              </button>
-            </div>
+          <div className="space-y-1.5">
+            <h2
+              id="delete-book-dialog-title"
+              className="font-display text-[19px] font-bold text-[var(--ink)]"
+            >
+              Excluir Livro?
+            </h2>
+            <p className="text-[14px] text-[var(--muted)] leading-relaxed">
+              Tem certeza que deseja excluir{' '}
+              <strong className="text-[var(--ink)]">{book.title}</strong>? Esta ação remove
+              permanentemente o Livro e todos os dados vinculados, incluindo Avaliação,
+              Anotações e vínculos com Prateleiras.
+            </p>
           </div>
-        </div>
+
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setConfirmDeleteOpen(false)}
+              className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => void handleConfirmDelete()}
+              className="px-4 py-2.5 rounded-xl text-[13.5px] font-display font-semibold bg-[var(--danger)] text-white hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+            >
+              {deleting ? 'Excluindo...' : 'Confirmar exclusão'}
+            </button>
+          </div>
+        </Dialog>
       )}
     </div>
   );

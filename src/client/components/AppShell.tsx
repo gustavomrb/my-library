@@ -29,6 +29,13 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen flex bg-[var(--bg)] text-[var(--ink)]">
+      <a
+        href="#conteudo-principal"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[var(--accent)] focus:text-white focus:font-display focus:font-semibold focus:text-[13.5px] focus:shadow-[0_8px_20px_rgba(192,79,109,0.3)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--accent-dark)]"
+      >
+        Pular para o conteúdo principal
+      </a>
+
       {/* Barra lateral — Desktop */}
       <aside
         aria-label="Barra lateral"
@@ -92,7 +99,11 @@ export function AppShell() {
       </aside>
 
       {/* Conteúdo principal */}
-      <main className="flex-1 min-w-0 px-4 pt-5 pb-28 md:px-10 md:py-8 md:pb-16 max-w-[1120px]">
+      <main
+        id="conteudo-principal"
+        tabIndex={-1}
+        className="flex-1 min-w-0 px-4 pt-5 pb-28 md:px-10 md:py-8 md:pb-16 max-w-[1120px] focus:outline-none"
+      >
         {showSyncIndicator && (
           <div
             role="status"

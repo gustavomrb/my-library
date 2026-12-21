@@ -10,7 +10,7 @@ import {
   type Note,
   type NoteType,
 } from '@shared/notes';
-import { ModalFrame } from './ShelfModals';
+import { Dialog } from './Dialog';
 import { StatusBanner } from './StatusBanner';
 
 export interface NoteFormPayload {
@@ -159,12 +159,12 @@ export function NoteFormModal({
         : 'Salvar alterações';
 
   return (
-    <ModalFrame
+    <Dialog
       titleId="note-form-modal-title"
       busy={busy}
       sheetOnMobile
       onClose={onClose}
-      dialogClassName="w-full sm:max-w-[500px] max-h-[90vh] overflow-y-auto rounded-t-[26px] sm:rounded-[24px] p-5 sm:p-6 space-y-4"
+      dialogClassName="soft-card w-full sm:max-w-[500px] max-h-[90vh] overflow-y-auto rounded-t-[26px] sm:rounded-[24px] p-5 sm:p-6 space-y-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -364,7 +364,7 @@ export function NoteFormModal({
           </button>
         </div>
       </form>
-    </ModalFrame>
+    </Dialog>
   );
 }
 
@@ -380,11 +380,11 @@ export function DeleteNoteModal({ note, busy, onCancel, onConfirm }: DeleteNoteM
     note.content.length > 140 ? `${note.content.slice(0, 140).trimEnd()}…` : note.content;
 
   return (
-    <ModalFrame
+    <Dialog
       titleId="delete-note-dialog-title"
       busy={busy}
       onClose={onCancel}
-      dialogClassName="w-full max-w-[430px] rounded-[24px] p-6 space-y-4"
+      dialogClassName="soft-card w-full max-w-[430px] rounded-[24px] p-6 space-y-4"
     >
       <div className="space-y-1.5">
         <h2
@@ -420,6 +420,6 @@ export function DeleteNoteModal({ note, busy, onCancel, onConfirm }: DeleteNoteM
           {busy ? 'Excluindo...' : 'Confirmar exclusão'}
         </button>
       </div>
-    </ModalFrame>
+    </Dialog>
   );
 }

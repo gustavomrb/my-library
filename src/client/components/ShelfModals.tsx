@@ -1,5 +1,5 @@
 import { Check, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   OWNERSHIP_STATUS_LABELS,
@@ -8,57 +8,8 @@ import {
 } from '@shared/books';
 import { matchesBookSearch } from '../lib/shelf-ui';
 import { BookCover } from './BookCover';
+import { Dialog } from './Dialog';
 import { StatusBanner } from './StatusBanner';
-
-interface ModalFrameProps {
-  titleId: string;
-  busy: boolean;
-  sheetOnMobile?: boolean;
-  dialogClassName: string;
-  onClose: () => void;
-  children: ReactNode;
-}
-
-export function ModalFrame({
-  titleId,
-  busy,
-  sheetOnMobile = false,
-  dialogClassName,
-  onClose,
-  children,
-}: ModalFrameProps) {
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !busy) {
-        onClose();
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [busy, onClose]);
-
-  return (
-    <div
-      className={[
-        'fixed inset-0 z-[60] flex justify-center bg-black/35 backdrop-blur-[2px]',
-        sheetOnMobile ? 'items-end sm:items-center sm:p-4' : 'items-center p-4',
-      ].join(' ')}
-      onClick={() => {
-        if (!busy) onClose();
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className={`soft-card ${dialogClassName}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
 
 interface ShelfNameModalProps {
   mode: 'create' | 'rename';
@@ -104,11 +55,11 @@ export function ShelfNameModal({
   const visibleError = localError ?? errorMessage;
 
   return (
-    <ModalFrame
+    <Dialog
       titleId="shelf-name-modal-title"
       busy={busy}
       onClose={onClose}
-      dialogClassName="w-full max-w-[430px] rounded-[24px] p-6 space-y-4"
+      dialogClassName="soft-card w-full max-w-[430px] rounded-[24px] p-6 space-y-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -177,7 +128,7 @@ export function ShelfNameModal({
           </button>
         </div>
       </form>
-    </ModalFrame>
+    </Dialog>
   );
 }
 
@@ -197,11 +148,11 @@ export function DeleteShelfModal({
   onConfirm,
 }: DeleteShelfModalProps) {
   return (
-    <ModalFrame
+    <Dialog
       titleId="delete-shelf-dialog-title"
       busy={busy}
       onClose={onCancel}
-      dialogClassName="w-full max-w-[430px] rounded-[24px] p-6 space-y-4"
+      dialogClassName="soft-card w-full max-w-[430px] rounded-[24px] p-6 space-y-4"
     >
       <div className="space-y-1.5">
         <h2
@@ -236,7 +187,7 @@ export function DeleteShelfModal({
           {busy ? 'Excluindo...' : 'Confirmar exclusão'}
         </button>
       </div>
-    </ModalFrame>
+    </Dialog>
   );
 }
 
@@ -280,12 +231,12 @@ export function ManageShelfBooksModal({
   }
 
   return (
-    <ModalFrame
+    <Dialog
       titleId="manage-shelf-books-title"
       busy={busy}
       sheetOnMobile
       onClose={onClose}
-      dialogClassName="w-full sm:max-w-[540px] max-h-[88vh] rounded-t-[26px] sm:rounded-[24px] flex flex-col overflow-hidden"
+      dialogClassName="soft-card w-full sm:max-w-[540px] max-h-[88vh] rounded-t-[26px] sm:rounded-[24px] flex flex-col overflow-hidden"
     >
       {/* Cabeçalho do modal/sheet */}
       <div className="px-5 pt-5 pb-4 border-b border-[var(--border)] space-y-3 shrink-0">
@@ -428,6 +379,6 @@ export function ManageShelfBooksModal({
           <span>{busy ? 'Salvando...' : 'Salvar alterações'}</span>
         </button>
       </div>
-    </ModalFrame>
+    </Dialog>
   );
 }

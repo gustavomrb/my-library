@@ -5,6 +5,7 @@ import {
   type BarcodeScannerError,
   type BarcodeScannerSession,
 } from '../lib/barcode-scanner';
+import { Dialog } from './Dialog';
 import { StatusBanner } from './StatusBanner';
 
 export interface BarcodeScannerModalProps {
@@ -28,20 +29,6 @@ export function BarcodeScannerModal({
   const [starting, setStarting] = useState(false);
 
   onDetectedRef.current = onDetected;
-
-  useEffect(() => {
-    if (!open) return;
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !busyIsbn) {
-        onClose();
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open, busyIsbn, onClose]);
 
   useEffect(() => {
     if (!open || busyIsbn) return;
@@ -95,13 +82,14 @@ export function BarcodeScannerModal({
   if (!open) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Escanear código de barras"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+    <Dialog
+      open={open}
+      ariaLabel="Escanear código de barras"
+      busy={Boolean(busyIsbn)}
+      onClose={onClose}
+      backdropClassName="bg-[#1D1619]/60 backdrop-blur-sm"
+      dialogClassName="soft-card w-full max-w-[480px] rounded-[24px] p-5 sm:p-6 space-y-4 shadow-xl"
     >
-      <div className="soft-card w-full max-w-[480px] rounded-[24px] p-5 sm:p-6 space-y-4 shadow-xl">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <h2 className="font-display text-[19px] font-bold text-[var(--ink)] flex items-center gap-2">
@@ -192,7 +180,6 @@ export function BarcodeScannerModal({
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </Dialog>
   );
 }

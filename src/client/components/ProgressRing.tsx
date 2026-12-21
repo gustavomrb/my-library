@@ -18,11 +18,22 @@ export function ProgressRing({
 
   return (
     <div
+      role="progressbar"
+      aria-valuenow={clamped}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={`Progresso de leitura: ${clamped}%`}
       className="relative inline-flex items-center justify-center shrink-0"
       style={{ width: size, height: size }}
-      aria-label={`Progresso de leitura: ${clamped}%`}
     >
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        aria-hidden="true"
+        focusable="false"
+        className="-rotate-90"
+      >
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -45,6 +56,7 @@ export function ProgressRing({
         />
       </svg>
       <span
+        aria-hidden="true"
         className="absolute font-display font-bold text-[var(--ink)] tabular-nums"
         style={{ fontSize: size >= 52 ? '12.5px' : '10.5px' }}
       >

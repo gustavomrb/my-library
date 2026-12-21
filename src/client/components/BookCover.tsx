@@ -40,6 +40,7 @@ export function BookCover({
         />
       ) : (
         <div
+          role="img"
           data-cover-type="typographic"
           aria-label={`Capa tipográfica de ${title}`}
           className={[
@@ -50,7 +51,7 @@ export function BookCover({
             background: 'linear-gradient(160deg, #F3DCE4 0%, #E7C1CE 100%)',
           }}
         >
-          <div className="min-w-0">
+          <div aria-hidden="true" className="min-w-0">
             <div
               className={
                 compact
@@ -69,7 +70,10 @@ export function BookCover({
             </div>
           </div>
           {!compact && (
-            <div className="text-[9.5px] sm:text-[10px] font-semibold text-[#753D50] line-clamp-2 break-words">
+            <div
+              aria-hidden="true"
+              className="text-[9.5px] sm:text-[10px] font-semibold text-[#753D50] line-clamp-2 break-words"
+            >
               {authorLabel}
             </div>
           )}
