@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { BookOpen } from 'lucide-react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { StatusBanner } from '../components/StatusBanner';
@@ -11,13 +11,17 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [emailInvalid, setEmailInvalid] = useState(false);
+  const [passwordInvalid, setPasswordInvalid] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
 
   if (loading) {
     return (
-      <div className="min-h-screen grid place-items-center bg-[var(--bg)] text-[var(--muted)] text-sm">
+      <main className="min-h-screen grid place-items-center bg-[var(--bg)] text-[var(--muted)] text-sm">
         Carregando...
-      </div>
+      </main>
     );
   }
 
@@ -30,15 +34,28 @@ export function LoginPage() {
     setError(null);
 
     const trimmedEmail = email.trim();
-    if (!trimmedEmail || !password) {
+    const missingEmail = !trimmedEmail;
+    const missingPassword = !password;
+    if (missingEmail || missingPassword) {
+      setEmailInvalid(missingEmail);
+      setPasswordInvalid(missingPassword);
       setError('Informe seu e-mail e sua senha.');
+      if (missingEmail) {
+        emailInputRef.current?.focus();
+      } else {
+        passwordInputRef.current?.focus();
+      }
       return;
     }
 
+    setEmailInvalid(false);
+    setPasswordInvalid(false);
     setSubmitting(true);
     try {
       const result = await signIn(trimmedEmail, password);
       if (!result.ok) {
+        setEmailInvalid(true);
+        setPasswordInvalid(true);
         setError(result.message);
         return;
       }
@@ -49,9 +66,10 @@ export function LoginPage() {
   }
 
   const appName = import.meta.env.VITE_APP_NAME || 'Biblioteca Pessoal';
+  const errorId = 'login-error';
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center px-4 py-10">
+    <main className="min-h-screen bg-[var(--bg)] flex items-center justify-center px-4 py-10">
       <div className="soft-card w-full max-w-[400px] rounded-[24px] p-7 sm:p-8">
         <div className="flex flex-col items-center text-center mb-7">
           <div className="w-12 h-12 rounded-[16px] bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-4">
@@ -74,15 +92,21 @@ export function LoginPage() {
               E-mail
             </label>
             <input
+              ref={emailInputRef}
               id="login-email"
               name="email"
               type="email"
               autoComplete="email"
               required
+              aria-invalid={emailInvalid || undefined}
+              aria-describedby={emailInvalid && error ? errorId : undefined}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (emailInvalid) setEmailInvalid(false);
+              }}
               placeholder="voce@exemplo.com"
-              className="soft-input"
+              className={['soft-input', emailInvalid ? '!border-[var(--danger)]' : ''].join(' ')}
             />
           </div>
 
@@ -94,19 +118,25 @@ export function LoginPage() {
               Senha
             </label>
             <input
+              ref={passwordInputRef}
               id="login-password"
               name="password"
               type="password"
               autoComplete="current-password"
               required
+              aria-invalid={passwordInvalid || undefined}
+              aria-describedby={passwordInvalid && error ? errorId : undefined}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (passwordInvalid) setPasswordInvalid(false);
+              }}
               placeholder="Sua senha"
-              className="soft-input"
+              className={['soft-input', passwordInvalid ? '!border-[var(--danger)]' : ''].join(' ')}
             />
           </div>
 
-          {error && <StatusBanner tone="error" message={error} />}
+          {error && <StatusBanner id={errorId} tone="error" message={error} />}
 
           <button
             type="submit"
@@ -117,6 +147,6 @@ export function LoginPage() {
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

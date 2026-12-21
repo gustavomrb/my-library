@@ -13,12 +13,16 @@ import { getLocalTodayIsoDate } from '@shared/books';
 import {
   PT_BR_MONTHS,
   PT_BR_WEEKDAYS,
+  addDaysIso,
   buildCalendarMonthGrid,
   formatIsoDateLongPtBr,
   formatIsoDateToBr,
+  getWeekBoundaryIso,
   maskBrDateInput,
   parseBrDateToIso,
   parseIsoDateParts,
+  shiftMonthClampedIso,
+  toIsoDate,
 } from '../lib/date-br';
 
 export interface DatePickerInputProps {
@@ -60,11 +64,20 @@ export function DatePickerInput({
   const initialParts = parseIsoDateParts(value) ?? todayParts;
   const [viewYear, setViewYear] = useState<number>(initialParts.year);
   const [viewMonth, setViewMonth] = useState<number>(initialParts.month); // 1..12
+  const [activeDateIso, setActiveDateIso] = useState<string>(() => value ?? todayIso);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const triggerButtonRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const pendingDayFocusRef = useRef<string | null>(null);
+  const didFocusOnOpenRef = useRef(false);
+  const prevDisabledRef = useRef(disabled);
+  const lastSelectRef = useRef<{ target: HTMLElement | null; at: number } | null>(null);
+  const pendingRestoreAfterEnableRef = useRef<HTMLElement | null>(null);
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
+  const errorId = `${id}-error`;
 
   // Mantém o texto sincronizado quando `value` muda externamente (ex.: limpar, hoje, troca de Estado de leitura)
   useEffect(() => {
@@ -106,6 +119,59 @@ export function DatePickerInput({
     updatePopoverPosition();
   }, [open, updatePopoverPosition, viewYear, viewMonth]);
 
+  const restoreFocusToOpener = useCallback(() => {
+    const target = openerRef.current ?? inputRef.current;
+    if (target && target.isConnected) {
+      target.focus({ preventScroll: true });
+    }
+  }, []);
+
+  const closeCalendar = useCallback(
+    (restoreFocus: boolean) => {
+      if (restoreFocus) {
+        restoreFocusToOpener();
+      }
+      setOpen(false);
+    },
+    [restoreFocusToOpener],
+  );
+
+  useEffect(() => {
+    if (!open) {
+      didFocusOnOpenRef.current = false;
+      pendingDayFocusRef.current = null;
+      return;
+    }
+    if (!coords) return;
+
+    const popoverEl = popoverRef.current;
+    if (!popoverEl) return;
+
+    if (!didFocusOnOpenRef.current) {
+      didFocusOnOpenRef.current = true;
+      const targetButton = popoverEl.querySelector<HTMLButtonElement>(
+        `[data-date="${activeDateIso}"]`,
+      );
+      if (targetButton) {
+        targetButton.focus({ preventScroll: true });
+      } else {
+        popoverEl.querySelector<HTMLButtonElement>('[data-date]')?.focus({ preventScroll: true });
+      }
+      return;
+    }
+
+    if (pendingDayFocusRef.current) {
+      const targetIso = pendingDayFocusRef.current;
+      const targetButton = popoverEl.querySelector<HTMLButtonElement>(
+        `[data-date="${targetIso}"]`,
+      );
+      if (targetButton) {
+        pendingDayFocusRef.current = null;
+        targetButton.focus({ preventScroll: true });
+      }
+    }
+  }, [activeDateIso, coords, open, viewMonth, viewYear]);
+
   useEffect(() => {
     if (!open) return;
 
@@ -114,15 +180,37 @@ export function DatePickerInput({
       if (!target) return;
       if (containerRef.current?.contains(target)) return;
       if (popoverRef.current?.contains(target)) return;
-      setOpen(false);
+      closeCalendar(false);
     }
 
     function handleKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        setOpen(false);
-        inputRef.current?.focus();
+        closeCalendar(true);
+        return;
+      }
+
+      if (event.key === 'Tab' && popoverRef.current) {
+        const focusables = Array.from(
+          popoverRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]):not([tabindex="-1"]), select:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (!first || !last) return;
+
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (event.shiftKey) {
+          if (!activeEl || activeEl === first || !popoverRef.current.contains(activeEl)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (!activeEl || activeEl === last || !popoverRef.current.contains(activeEl)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     }
 
@@ -141,7 +229,7 @@ export function DatePickerInput({
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, { capture: true });
     };
-  }, [open, updatePopoverPosition]);
+  }, [closeCalendar, open, updatePopoverPosition]);
 
   useEffect(() => {
     if (disabled && open) {
@@ -149,7 +237,53 @@ export function DatePickerInput({
     }
   }, [disabled, open]);
 
+  useEffect(() => {
+    const wasDisabled = prevDisabledRef.current;
+    prevDisabledRef.current = disabled;
+
+    if (!wasDisabled && disabled) {
+      const last = lastSelectRef.current;
+      if (last && Date.now() - last.at < 1000) {
+        pendingRestoreAfterEnableRef.current = last.target;
+        lastSelectRef.current = null;
+      }
+      return;
+    }
+
+    if (wasDisabled && !disabled && pendingRestoreAfterEnableRef.current) {
+      const target = pendingRestoreAfterEnableRef.current;
+      pendingRestoreAfterEnableRef.current = null;
+      const active = document.activeElement;
+      if (
+        target.isConnected &&
+        (active === null || active === document.body || active === document.documentElement)
+      ) {
+        target.focus({ preventScroll: true });
+      }
+    }
+  }, [disabled]);
+
   const cells = useMemo(() => buildCalendarMonthGrid(viewYear, viewMonth), [viewYear, viewMonth]);
+  const weekRows = useMemo(() => {
+    const rows: (typeof cells)[] = [];
+    for (let i = 0; i < cells.length; i += 7) {
+      rows.push(cells.slice(i, i + 7));
+    }
+    return rows;
+  }, [cells]);
+
+  const tabbableDayIso = useMemo(() => {
+    if (cells.some((cell) => cell.iso === activeDateIso && cell.inCurrentMonth)) {
+      return activeDateIso;
+    }
+    if (cells.some((cell) => cell.iso === value && cell.inCurrentMonth)) {
+      return value!;
+    }
+    if (cells.some((cell) => cell.iso === todayIso && cell.inCurrentMonth)) {
+      return todayIso;
+    }
+    return toIsoDate(viewYear, viewMonth, 1);
+  }, [activeDateIso, cells, todayIso, value, viewMonth, viewYear]);
 
   const yearOptions = useMemo(() => {
     const minYear = Math.min(1900, viewYear);
@@ -161,19 +295,22 @@ export function DatePickerInput({
     return list;
   }, [todayParts.year, viewYear]);
 
-  function openCalendar() {
+  function openCalendar(opener: HTMLElement | null) {
     if (disabled) return;
-    const parts = parseIsoDateParts(value) ?? todayParts;
+    openerRef.current = opener;
+    const targetIso = value ?? todayIso;
+    const parts = parseIsoDateParts(targetIso) ?? todayParts;
     setViewYear(parts.year);
     setViewMonth(parts.month);
+    setActiveDateIso(targetIso);
     setOpen(true);
   }
 
   function toggleCalendar() {
     if (open) {
-      setOpen(false);
+      closeCalendar(true);
     } else {
-      openCalendar();
+      openCalendar(triggerButtonRef.current);
     }
   }
 
@@ -237,8 +374,55 @@ export function DatePickerInput({
   function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'ArrowDown' && !open) {
       event.preventDefault();
-      openCalendar();
+      openCalendar(inputRef.current);
     }
+  }
+
+  function moveActiveDate(nextIso: string) {
+    const parts = parseIsoDateParts(nextIso);
+    if (!parts) return;
+    pendingDayFocusRef.current = nextIso;
+    setActiveDateIso(nextIso);
+    if (parts.year !== viewYear) setViewYear(parts.year);
+    if (parts.month !== viewMonth) setViewMonth(parts.month);
+  }
+
+  function handleGridKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const focused = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>('[data-date]');
+    const baseIso = focused?.dataset.date ?? tabbableDayIso;
+    let nextIso: string | null = null;
+
+    switch (event.key) {
+      case 'ArrowLeft':
+        nextIso = addDaysIso(baseIso, -1);
+        break;
+      case 'ArrowRight':
+        nextIso = addDaysIso(baseIso, 1);
+        break;
+      case 'ArrowUp':
+        nextIso = addDaysIso(baseIso, -7);
+        break;
+      case 'ArrowDown':
+        nextIso = addDaysIso(baseIso, 7);
+        break;
+      case 'Home':
+        nextIso = getWeekBoundaryIso(baseIso, 'start');
+        break;
+      case 'End':
+        nextIso = getWeekBoundaryIso(baseIso, 'end');
+        break;
+      case 'PageUp':
+        nextIso = shiftMonthClampedIso(baseIso, event.shiftKey ? -12 : -1);
+        break;
+      case 'PageDown':
+        nextIso = shiftMonthClampedIso(baseIso, event.shiftKey ? 12 : 1);
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    moveActiveDate(nextIso);
   }
 
   function goToPreviousMonth() {
@@ -267,7 +451,12 @@ export function DatePickerInput({
       setViewYear(parts.year);
       setViewMonth(parts.month);
     }
-    setOpen(false);
+    setActiveDateIso(iso);
+    lastSelectRef.current = {
+      target: openerRef.current ?? inputRef.current,
+      at: Date.now(),
+    };
+    closeCalendar(true);
     if (iso !== value) {
       onChange(iso);
     }
@@ -280,7 +469,11 @@ export function DatePickerInput({
   function handleClearFromCalendar() {
     setText('');
     setInvalid(false);
-    setOpen(false);
+    lastSelectRef.current = {
+      target: openerRef.current ?? inputRef.current,
+      at: Date.now(),
+    };
+    closeCalendar(true);
     if (value !== null) {
       onChange(null);
     }
@@ -351,48 +544,65 @@ export function DatePickerInput({
               </button>
             </div>
 
-            {/* Dias da semana (Domingo a Sábado) */}
-            <div className="grid grid-cols-7 gap-0.5 md:gap-1 mb-1">
-              {PT_BR_WEEKDAYS.map((weekday, idx) => (
-                <div
-                  key={`${weekday.full}-${idx}`}
-                  title={weekday.full}
-                  aria-label={weekday.full}
-                  className="h-7 grid place-items-center text-[12px] font-semibold text-[var(--muted)]"
-                >
-                  {weekday.short}
-                </div>
-              ))}
-            </div>
-
-            {/* Grade de dias */}
-            <div className="grid grid-cols-7 gap-0.5 md:gap-1">
-              {cells.map((cell) => {
-                const isSelected = value === cell.iso;
-                const isToday = todayIso === cell.iso;
-                return (
-                  <button
-                    key={cell.iso}
-                    type="button"
-                    aria-label={formatIsoDateLongPtBr(cell.iso)}
-                    aria-pressed={isSelected}
-                    aria-current={isToday ? 'date' : undefined}
-                    onClick={() => handleSelectIso(cell.iso)}
-                    className={[
-                      'h-11 md:h-8 rounded-xl text-[12.5px] transition-colors cursor-pointer grid place-items-center',
-                      isSelected
-                        ? 'bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-sm)]'
-                        : isToday
-                          ? 'bg-[var(--accent-tint)] text-[var(--accent-dark)] font-semibold border border-[var(--accent)]/35 hover:bg-[var(--soft-hover)]'
-                          : cell.inCurrentMonth
-                            ? 'text-[var(--ink)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] font-medium'
-                            : 'text-[var(--muted-soft)] hover:bg-[var(--bg)] hover:text-[var(--ink-2)]',
-                    ].join(' ')}
+            {/* Grade de calendário WAI-ARIA */}
+            <div
+              role="grid"
+              aria-label={`${PT_BR_MONTHS[viewMonth - 1] ?? ''} de ${viewYear}`}
+              onKeyDown={handleGridKeyDown}
+            >
+              {/* Dias da semana (Domingo a Sábado) */}
+              <div role="row" className="grid grid-cols-7 gap-0.5 md:gap-1 mb-1">
+                {PT_BR_WEEKDAYS.map((weekday, idx) => (
+                  <div
+                    key={`${weekday.full}-${idx}`}
+                    role="columnheader"
+                    title={weekday.full}
+                    aria-label={weekday.full}
+                    className="h-7 grid place-items-center text-[12px] font-semibold text-[var(--muted)]"
                   >
-                    {cell.day}
-                  </button>
-                );
-              })}
+                    {weekday.short}
+                  </div>
+                ))}
+              </div>
+
+              {/* Semanas */}
+              <div className="space-y-0.5 md:space-y-1">
+                {weekRows.map((row, rowIndex) => (
+                  <div key={rowIndex} role="row" className="grid grid-cols-7 gap-0.5 md:gap-1">
+                    {row.map((cell) => {
+                      const isSelected = value === cell.iso;
+                      const isToday = todayIso === cell.iso;
+                      const isTabbable = cell.iso === tabbableDayIso;
+                      return (
+                        <div key={cell.iso} role="gridcell" aria-selected={isSelected}>
+                          <button
+                            type="button"
+                            data-date={cell.iso}
+                            tabIndex={isTabbable ? 0 : -1}
+                            aria-label={formatIsoDateLongPtBr(cell.iso)}
+                            aria-pressed={isSelected}
+                            aria-current={isToday ? 'date' : undefined}
+                            onFocus={() => setActiveDateIso(cell.iso)}
+                            onClick={() => handleSelectIso(cell.iso)}
+                            className={[
+                              'w-full h-11 md:h-8 rounded-xl text-[12.5px] transition-colors cursor-pointer grid place-items-center',
+                              isSelected
+                                ? 'bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-sm)]'
+                                : isToday
+                                  ? 'bg-[var(--accent-tint)] text-[var(--accent-dark)] font-semibold border border-[var(--accent)]/35 hover:bg-[var(--soft-hover)]'
+                                  : cell.inCurrentMonth
+                                    ? 'text-[var(--ink)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] font-medium'
+                                    : 'text-[var(--muted-soft)] hover:bg-[var(--bg)] hover:text-[var(--ink-2)]',
+                            ].join(' ')}
+                          >
+                            {cell.day}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
 
             {/* Rodapé rápido */}
@@ -433,6 +643,7 @@ export function DatePickerInput({
           value={text}
           placeholder={placeholder}
           aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? errorId : undefined}
           onChange={(e) => handleInputChange(e.target.value)}
           onBlur={handleInputBlur}
           onKeyDown={handleInputKeyDown}
@@ -442,6 +653,7 @@ export function DatePickerInput({
           ].join(' ')}
         />
         <button
+          ref={triggerButtonRef}
           type="button"
           disabled={disabled}
           aria-label={openCalendarAriaLabel}
@@ -454,7 +666,7 @@ export function DatePickerInput({
         </button>
       </div>
       {invalid && (
-        <p role="alert" className="mt-1 text-[11.5px] font-medium text-[var(--danger)]">
+        <p id={errorId} role="alert" className="mt-1 text-[11.5px] font-medium text-[var(--danger)]">
           Data inválida. Use o formato dd/mm/aaaa.
         </p>
       )}

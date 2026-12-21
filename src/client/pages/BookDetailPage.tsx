@@ -85,6 +85,8 @@ const IdentifySeriesModal = lazy(() =>
 );
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { useBookNotes } from '../hooks/useBookNotes';
+import { useMenuButton } from '../hooks/useMenuButton';
+import { useRovingTabs } from '../hooks/useRovingTabs';
 import type { ApiResult } from '../lib/api';
 import { FORMAT_ICONS, OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import { deleteBook, fetchBootstrap, updateBook } from '../lib/books-api';
@@ -97,6 +99,7 @@ import { createShelf } from '../lib/shelves-api';
 import { useSync } from '../context/SyncContext';
 
 type DetailTab = 'resumo' | 'anotacoes' | 'detalhes';
+const DETAIL_TAB_KEYS: readonly DetailTab[] = ['resumo', 'anotacoes', 'detalhes'];
 type ActiveModal =
   | 'progress'
   | 'closure'
@@ -149,7 +152,6 @@ export function BookDetailPage() {
   const [notFoundError, setNotFoundError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [updatingBook, setUpdatingBook] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [feedback, setFeedback] = useState<StatusBannerProps | null>(
@@ -157,6 +159,13 @@ export function BookDetailPage() {
       ? { tone: 'success', message: locationState.statusMessage }
       : null,
   );
+
+  const menu = useMenuButton();
+  const { setTabRef, handleKeyDown: handleTablistKeyDown } = useRovingTabs({
+    keys: DETAIL_TAB_KEYS,
+    activeKey: activeTab,
+    onSelect: setActiveTab,
+  });
 
   const handleNoteCreated = useCallback(() => {
     setActiveTab('anotacoes');
@@ -169,7 +178,6 @@ export function BookDetailPage() {
   });
   const { loadNotes } = bookNotes;
 
-  const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const evaluationSectionRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -218,29 +226,6 @@ export function BookDetailPage() {
       active = false;
     };
   }, [id, loadNotes]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function handleOutsideClick(event: MouseEvent) {
-      if (
-        menuContainerRef.current &&
-        !menuContainerRef.current.contains(event.target as Node)
-      ) {
-        setMenuOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleOutsideClick);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [menuOpen]);
 
   function applyUpdatedBook(updated: Book) {
     setBook(updated);
@@ -590,7 +575,7 @@ export function BookDetailPage() {
 
   async function handleIdentifySeries() {
     if (!book) return;
-    setMenuOpen(false);
+    menu.closeMenu();
     setIdentifyingSeries(true);
     setIdentifySeriesError(null);
     setFeedback(null);
@@ -748,29 +733,38 @@ export function BookDetailPage() {
           <span>{backLabel}</span>
         </Link>
 
-        <div ref={menuContainerRef} className="relative">
+        <div ref={menu.containerRef} className="relative">
           <button
+            ref={menu.triggerRef}
+            id="book-menu-button"
             type="button"
             aria-label="Mais opções"
             aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-expanded={menu.open}
+            aria-controls={menu.open ? 'book-menu' : undefined}
+            onClick={menu.toggleMenu}
+            onKeyDown={menu.handleTriggerKeyDown}
             className="w-11 h-11 md:w-9 md:h-9 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer"
           >
             <MoreHorizontal className="w-5 h-5" />
           </button>
 
-          {menuOpen && (
+          {menu.open && (
             <div
+              ref={menu.menuRef}
+              id="book-menu"
               role="menu"
               aria-label="Ações do Livro"
-              className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-popover)] p-1.5 z-40 space-y-0.5"
+              tabIndex={-1}
+              onKeyDown={menu.handleMenuKeyDown}
+              className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-popover)] p-1.5 z-40 space-y-0.5 focus:outline-none"
             >
               <button
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
-                  setMenuOpen(false);
+                  menu.closeMenu();
                   setActiveModal('change-cover');
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
@@ -781,8 +775,9 @@ export function BookDetailPage() {
               <button
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
-                  setMenuOpen(false);
+                  menu.closeMenu();
                   setActiveModal('enrich');
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
@@ -793,6 +788,7 @@ export function BookDetailPage() {
               <button
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 disabled={identifyingSeries}
                 onClick={() => void handleIdentifySeries()}
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer disabled:opacity-60"
@@ -803,8 +799,9 @@ export function BookDetailPage() {
               <button
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
-                  setMenuOpen(false);
+                  menu.closeMenu();
                   setConfirmDeleteOpen(true);
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors text-left cursor-pointer"
@@ -1077,6 +1074,7 @@ export function BookDetailPage() {
       <div
         role="tablist"
         aria-label="Seções da Ficha do Livro"
+        onKeyDown={handleTablistKeyDown}
         className="flex items-center gap-1.5 p-1 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)]"
       >
         {(
@@ -1090,9 +1088,13 @@ export function BookDetailPage() {
           return (
             <button
               key={tab.key}
+              ref={setTabRef(tab.key)}
+              id={`book-detail-tab-${tab.key}`}
               type="button"
               role="tab"
               aria-selected={selected}
+              aria-controls={`book-detail-tabpanel-${tab.key}`}
+              tabIndex={selected ? 0 : -1}
               onClick={() => setActiveTab(tab.key)}
               className={[
                 'flex-1 min-h-[44px] md:min-h-0 px-3 py-2 rounded-xl text-[13px] font-semibold tabular-nums transition-colors cursor-pointer',
@@ -1108,6 +1110,13 @@ export function BookDetailPage() {
       </div>
 
       {/* Conteúdo das abas */}
+      <div
+        role="tabpanel"
+        id={`book-detail-tabpanel-${activeTab}`}
+        aria-labelledby={`book-detail-tab-${activeTab}`}
+        tabIndex={0}
+        className="rounded-[22px] focus:outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-4"
+      >
       {activeTab === 'resumo' && (
         <div className="space-y-4">
           <ReadingProgressCard
@@ -1302,6 +1311,7 @@ export function BookDetailPage() {
           </div>
         </form>
       )}
+      </div>
 
       {/* Painéis acolhedores de Progresso e Transições */}
       <Suspense fallback={null}>

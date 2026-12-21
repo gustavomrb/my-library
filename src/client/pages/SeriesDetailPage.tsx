@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Star,
 } from 'lucide-react';
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   OWNERSHIP_STATUS_LABELS,
@@ -33,6 +33,7 @@ const RenameSeriesModal = lazy(() =>
 );
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { useSync } from '../context/SyncContext';
+import { useMenuButton } from '../hooks/useMenuButton';
 import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
 import { OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import { createBook, fetchBootstrap } from '../lib/books-api';
@@ -82,14 +83,13 @@ export function SeriesDetailPage() {
       : null,
   );
 
-  const [menuOpen, setMenuOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyVolumeId, setBusyVolumeId] = useState<string | null>(null);
 
-  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const menu = useMenuButton();
   const { returnTo: currentReturnTo, onBookOpen: handleBookOpen } =
     useReturnScrollRestoration(loading);
 
@@ -130,29 +130,6 @@ export function SeriesDetailPage() {
       active = false;
     };
   }, [id]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function handleOutsideClick(event: MouseEvent) {
-      if (
-        menuContainerRef.current &&
-        !menuContainerRef.current.contains(event.target as Node)
-      ) {
-        setMenuOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleOutsideClick);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [menuOpen]);
 
   const missingVolumes = useMemo(
     () =>
@@ -239,7 +216,7 @@ export function SeriesDetailPage() {
 
   async function handleRefreshKnownVolumes() {
     if (!series) return;
-    setMenuOpen(false);
+    menu.closeMenu();
     setRefreshing(true);
     setFeedback(null);
 
@@ -551,26 +528,36 @@ export function SeriesDetailPage() {
           <span>Voltar para Séries</span>
         </Link>
 
-        <div className="relative" ref={menuContainerRef}>
+        <div className="relative" ref={menu.containerRef}>
           <button
+            ref={menu.triggerRef}
+            id="series-menu-button"
             type="button"
             aria-label="Mais opções da Série"
             aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-expanded={menu.open}
+            aria-controls={menu.open ? 'series-menu' : undefined}
+            onClick={menu.toggleMenu}
+            onKeyDown={menu.handleTriggerKeyDown}
             className="w-11 h-11 md:w-9 md:h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--soft)] grid place-items-center transition-colors cursor-pointer"
           >
             <MoreHorizontal className="w-4 h-4" />
           </button>
 
-          {menuOpen && (
+          {menu.open && (
             <div
+              ref={menu.menuRef}
+              id="series-menu"
               role="menu"
-              className="absolute right-0 mt-1.5 w-60 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)] py-1.5 z-40"
+              aria-label="Ações da Série"
+              tabIndex={-1}
+              onKeyDown={menu.handleMenuKeyDown}
+              className="absolute right-0 mt-1.5 w-60 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)] py-1.5 z-40 focus:outline-none"
             >
               <button
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 disabled={refreshing}
                 onClick={() => void handleRefreshKnownVolumes()}
                 className="w-full px-3.5 py-2.5 text-left text-[13.5px] font-medium text-[var(--ink)] hover:bg-[var(--soft)] flex items-center gap-2.5 cursor-pointer disabled:opacity-60"
@@ -583,8 +570,9 @@ export function SeriesDetailPage() {
               <button
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
-                  setMenuOpen(false);
+                  menu.closeMenu();
                   setRenameError(null);
                   setRenameOpen(true);
                 }}

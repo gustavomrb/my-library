@@ -1,10 +1,11 @@
 export interface StatusBannerProps {
+  id?: string;
   tone: 'success' | 'error' | 'info';
   message: string;
   className?: string;
 }
 
-export function StatusBanner({ tone, message, className = '' }: StatusBannerProps) {
+export function StatusBanner({ id, tone, message, className = '' }: StatusBannerProps) {
   const toneClass =
     tone === 'success'
       ? 'bg-[var(--acervo-bg)] text-[var(--acervo-fg)] border-[var(--border-success)]'
@@ -14,6 +15,7 @@ export function StatusBanner({ tone, message, className = '' }: StatusBannerProp
 
   return (
     <div
+      id={id}
       role={tone === 'error' ? 'alert' : 'status'}
       className={['rounded-xl px-3.5 py-2.5 text-[13px] font-medium border', toneClass, className]
         .filter(Boolean)

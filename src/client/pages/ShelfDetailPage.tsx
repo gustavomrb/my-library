@@ -8,7 +8,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Book } from '@shared/books';
 import {
@@ -34,6 +34,7 @@ const ShelfNameModal = lazy(() =>
 );
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { useSync } from '../context/SyncContext';
+import { useMenuButton } from '../hooks/useMenuButton';
 import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
 import { fetchBootstrap } from '../lib/books-api';
 import { formatBookCount, matchesBookSearch } from '../lib/shelf-ui';
@@ -58,7 +59,6 @@ export function ShelfDetailPage() {
   const [notFoundError, setNotFoundError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<StatusBannerProps | null>(null);
 
-  const [menuOpen, setMenuOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -66,7 +66,7 @@ export function ShelfDetailPage() {
   const [manageError, setManageError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const menu = useMenuButton();
   const { returnTo: currentReturnTo, onBookOpen: handleBookOpen } =
     useReturnScrollRestoration(loading);
 
@@ -135,29 +135,6 @@ export function ShelfDetailPage() {
       active = false;
     };
   }, [id]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function handleOutsideClick(event: MouseEvent) {
-      if (
-        menuContainerRef.current &&
-        !menuContainerRef.current.contains(event.target as Node)
-      ) {
-        setMenuOpen(false);
-      }
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleOutsideClick);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleOutsideClick);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [menuOpen]);
 
   const shelfBookIds = useMemo(() => {
     if (!shelf) return [];
@@ -292,29 +269,38 @@ export function ShelfDetailPage() {
           <span>Voltar para Prateleiras</span>
         </Link>
 
-        <div ref={menuContainerRef} className="relative">
+        <div ref={menu.containerRef} className="relative">
           <button
+            ref={menu.triggerRef}
+            id="shelf-menu-button"
             type="button"
             aria-label="Mais opções"
             aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-expanded={menu.open}
+            aria-controls={menu.open ? 'shelf-menu' : undefined}
+            onClick={menu.toggleMenu}
+            onKeyDown={menu.handleTriggerKeyDown}
             className="w-11 h-11 md:w-9 md:h-9 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer"
           >
             <MoreHorizontal className="w-5 h-5" />
           </button>
 
-          {menuOpen && (
+          {menu.open && (
             <div
+              ref={menu.menuRef}
+              id="shelf-menu"
               role="menu"
               aria-label="Ações da Prateleira"
-              className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-popover)] p-1.5 z-40 space-y-0.5"
+              tabIndex={-1}
+              onKeyDown={menu.handleMenuKeyDown}
+              className="absolute right-0 mt-2 w-56 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-popover)] p-1.5 z-40 space-y-0.5 focus:outline-none"
             >
               <button
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
-                  setMenuOpen(false);
+                  menu.closeMenu();
                   setRenameError(null);
                   setRenameOpen(true);
                 }}
@@ -327,8 +313,9 @@ export function ShelfDetailPage() {
               <button
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
-                  setMenuOpen(false);
+                  menu.closeMenu();
                   setDeleteOpen(true);
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors text-left cursor-pointer"

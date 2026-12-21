@@ -57,11 +57,20 @@ export function Dialog({
   children,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const previousActiveElementRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
   const onCloseRef = useRef(onClose);
   const busyRef = useRef(busy);
 
   onCloseRef.current = onClose;
   busyRef.current = busy;
+
+  // Capture the opener during render, before React commits autoFocus children inside the dialog.
+  if (open && !wasOpenRef.current && typeof document !== 'undefined') {
+    previousActiveElementRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+  wasOpenRef.current = open;
 
   useEffect(() => {
     if (!open) return;
@@ -70,8 +79,15 @@ export function Dialog({
     if (!dialogEl) return;
     const dialog: HTMLDivElement = dialogEl;
 
-    const previousActiveElement =
+    const activeOnEffect =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const captured = previousActiveElementRef.current;
+    const previousActiveElement =
+      captured && !dialog.contains(captured)
+        ? captured
+        : activeOnEffect && !dialog.contains(activeOnEffect)
+          ? activeOnEffect
+          : null;
 
     if (openDialogStack.length === 0) {
       previousBodyOverflow = document.body.style.overflow;

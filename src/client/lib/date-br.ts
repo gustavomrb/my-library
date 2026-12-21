@@ -80,6 +80,30 @@ export function maskBrDateInput(raw: string): string {
   return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 }
 
+export function addDaysIso(iso: string, deltaDays: number): string {
+  const parts = parseIsoDateParts(iso);
+  if (!parts) return iso;
+  const d = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + deltaDays));
+  return toIsoDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+}
+
+export function shiftMonthClampedIso(iso: string, deltaMonths: number): string {
+  const parts = parseIsoDateParts(iso);
+  if (!parts) return iso;
+  const target = new Date(Date.UTC(parts.year, parts.month - 1 + deltaMonths, 1));
+  const year = target.getUTCFullYear();
+  const month = target.getUTCMonth() + 1;
+  const maxDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return toIsoDate(year, month, Math.min(parts.day, maxDay));
+}
+
+export function getWeekBoundaryIso(iso: string, edge: 'start' | 'end'): string {
+  const parts = parseIsoDateParts(iso);
+  if (!parts) return iso;
+  const weekday = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
+  return addDaysIso(iso, edge === 'start' ? -weekday : 6 - weekday);
+}
+
 /** Constrói a grade de 42 dias para um mês 1..12 (1 = Janeiro, 12 = Dezembro). */
 export function buildCalendarMonthGrid(year: number, month: number): CalendarDayCell[] {
   const monthIndex = month - 1;

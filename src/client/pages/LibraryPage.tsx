@@ -45,6 +45,7 @@ const ShelfNameModal = lazy(() =>
 );
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
+import { useRovingTabs } from '../hooks/useRovingTabs';
 import { useSync } from '../context/SyncContext';
 import { fetchBootstrap } from '../lib/books-api';
 import { peekReturnContext } from '../lib/library-context';
@@ -106,6 +107,8 @@ const SECTION_LIST: SectionConfig[] = [
     defaultOwnership: 'no_acervo',
   },
 ];
+
+const SECTION_KEYS = SECTION_LIST.map((item) => item.key);
 
 const SECTION_BY_KEY = Object.fromEntries(
   SECTION_LIST.map((item) => [item.key, item]),
@@ -193,16 +196,25 @@ export function LibraryPage() {
     [setSearchParams],
   );
 
-  function handleSelectSection(nextSection: LibrarySection) {
-    updateQueryState((prev) => ({
-      ...prev,
-      section: nextSection,
-      filters:
-        nextSection === 'todos'
-          ? prev.filters
-          : { ...prev.filters, ownershipStatuses: [] },
-    }));
-  }
+  const handleSelectSection = useCallback(
+    (nextSection: LibrarySection) => {
+      updateQueryState((prev) => ({
+        ...prev,
+        section: nextSection,
+        filters:
+          nextSection === 'todos'
+            ? prev.filters
+            : { ...prev.filters, ownershipStatuses: [] },
+      }));
+    },
+    [updateQueryState],
+  );
+
+  const { setTabRef, handleKeyDown: handleTablistKeyDown } = useRovingTabs({
+    keys: SECTION_KEYS,
+    activeKey: section,
+    onSelect: handleSelectSection,
+  });
 
   function handleQueryChange(nextQuery: string) {
     updateQueryState((prev) => ({ ...prev, query: nextQuery }));
@@ -442,6 +454,7 @@ export function LibraryPage() {
       <div
         role="tablist"
         aria-label="Recortes da Biblioteca"
+        onKeyDown={handleTablistKeyDown}
         className="flex items-center gap-2 overflow-x-auto pb-1"
       >
         {SECTION_LIST.map((item) => {
@@ -450,9 +463,13 @@ export function LibraryPage() {
           return (
             <button
               key={item.key}
+              ref={setTabRef(item.key)}
+              id={`library-tab-${item.key}`}
               type="button"
               role="tab"
               aria-selected={isActive}
+              aria-controls={`library-tabpanel-${item.key}`}
+              tabIndex={isActive ? 0 : -1}
               onClick={() => handleSelectSection(item.key)}
               className={[
                 'inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-full text-[13px] font-semibold whitespace-nowrap border transition-colors cursor-pointer',
@@ -479,6 +496,13 @@ export function LibraryPage() {
         })}
       </div>
 
+      <div
+        role="tabpanel"
+        id={`library-tabpanel-${section}`}
+        aria-labelledby={`library-tab-${section}`}
+        tabIndex={0}
+        className="space-y-5 rounded-2xl focus:outline-none focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-4"
+      >
       {currentSection.supportsBookList && (
         <div className="space-y-3">
           {/* Busca instantânea + Favoritos 1 toque + Filtros (mobile) + Ordenação & Grade/Lista */}
@@ -691,6 +715,7 @@ export function LibraryPage() {
           onBookOpen={handleBookOpen}
         />
       )}
+      </div>
 
       <MobileFiltersSheet
         open={mobileFiltersOpen}

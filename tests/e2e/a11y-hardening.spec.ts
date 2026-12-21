@@ -333,3 +333,309 @@ test('prefers-reduced-motion: substitui animate-spin, remove lift no hover de ca
   expect(homeReduced.transformTransition).toBe('none');
   expect(homeReduced.allTransition).toBe('color, background-color, border-color, opacity, box-shadow');
 });
+
+test('LoginPage: landmark <main> e associação aria-invalid/aria-describedby nos erros de validação e autenticação', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Fluxo de teclado validado no desktop');
+
+  await page.goto('/login');
+  await expect(page.locator('main')).toHaveCount(1);
+
+  const emailInput = page.getByLabel('E-mail');
+  const passwordInput = page.getByLabel('Senha');
+  const submitButton = page.getByRole('button', { name: 'Entrar' });
+
+  // Submissão vazia: marca ambos os campos, associa aria-describedby ao alert e foca o e-mail
+  await submitButton.click();
+  const errorBanner = page.getByRole('alert');
+  await expect(errorBanner).toBeVisible();
+  const errorId = await errorBanner.getAttribute('id');
+  expect(errorId).toBeTruthy();
+  await expect(emailInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(emailInput).toHaveAttribute('aria-describedby', errorId!);
+  await expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(passwordInput).toHaveAttribute('aria-describedby', errorId!);
+  await expect(emailInput).toBeFocused();
+
+  // Editar e-mail limpa aria-invalid apenas do campo editado
+  await emailInput.fill(USER_EMAIL);
+  await expect(emailInput).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
+
+  // Apenas senha vazia foca o campo de senha
+  await submitButton.click();
+  await expect(emailInput).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(passwordInput).toBeFocused();
+
+  // Credenciais inválidas: servidor retorna erro associado aos dois campos
+  await passwordInput.fill('SenhaErrada999!');
+  await submitButton.click();
+  await expect(errorBanner).toBeVisible();
+  const authErrorId = await errorBanner.getAttribute('id');
+  expect(authErrorId).toBeTruthy();
+  await expect(emailInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(emailInput).toHaveAttribute('aria-describedby', authErrorId!);
+  await expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(passwordInput).toHaveAttribute('aria-describedby', authErrorId!);
+});
+
+test('WAI-ARIA tablist/menu: navegação por teclado, typeahead e restauração de foco nas 4 páginas', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Navegação por teclado validada no desktop');
+
+  await login(page);
+
+  // Semeia Livro vinculado a Série e Prateleira
+  const createBookRes = await page.request.post('/api/books', {
+    data: {
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lendo',
+      totalPages: 400,
+      currentPage: 100,
+      seriesName: 'Crônicas de Duna',
+      seriesVolume: 1,
+    },
+  });
+  expect(createBookRes.ok()).toBe(true);
+  const { book } = (await createBookRes.json()) as { book: { id: string; seriesId: string } };
+
+  const createShelfRes = await page.request.post('/api/shelves', {
+    data: { name: 'Ficção Científica' },
+  });
+  expect(createShelfRes.ok()).toBe(true);
+  const { shelf } = (await createShelfRes.json()) as { shelf: { id: string } };
+
+  // 1. LibraryPage tablist
+  await page.goto('/biblioteca');
+  const todosTab = page.getByRole('tab', { name: /Todos/ });
+  const acervoTab = page.getByRole('tab', { name: /Acervo/ });
+  const seriesTab = page.getByRole('tab', { name: /Séries/ });
+  await expect(todosTab).toHaveAttribute('tabindex', '0');
+  await expect(acervoTab).toHaveAttribute('tabindex', '-1');
+
+  const todosPanelId = await todosTab.getAttribute('aria-controls');
+  expect(todosPanelId).toBeTruthy();
+  await expect(page.locator(`#${todosPanelId}`)).toHaveAttribute('role', 'tabpanel');
+
+  await todosTab.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(acervoTab).toBeFocused();
+  await expect(acervoTab).toHaveAttribute('aria-selected', 'true');
+  await expect(acervoTab).toHaveAttribute('tabindex', '0');
+  await expect(todosTab).toHaveAttribute('tabindex', '-1');
+
+  await page.keyboard.press('End');
+  await expect(seriesTab).toBeFocused();
+  await expect(seriesTab).toHaveAttribute('aria-selected', 'true');
+
+  // Wrapping ArrowRight: Séries -> Todos
+  await page.keyboard.press('ArrowRight');
+  await expect(todosTab).toBeFocused();
+  await expect(todosTab).toHaveAttribute('aria-selected', 'true');
+
+  // Wrapping ArrowLeft: Todos -> Séries
+  await page.keyboard.press('ArrowLeft');
+  await expect(seriesTab).toBeFocused();
+  await expect(seriesTab).toHaveAttribute('aria-selected', 'true');
+
+  await page.keyboard.press('Home');
+  await expect(todosTab).toBeFocused();
+  await expect(todosTab).toHaveAttribute('aria-selected', 'true');
+
+  // Tab a partir da aba ativa entra no tabpanel
+  await page.keyboard.press('Tab');
+  const panelId = await todosTab.getAttribute('aria-controls');
+  await expect(page.locator(`#${panelId}`)).toBeFocused();
+
+  // 2. BookDetailPage tablist + menu
+  await page.goto(`/livros/${book.id}`);
+  const resumoTab = page.getByRole('tab', { name: 'Resumo & Avaliação' });
+  const anotacoesTab = page.getByRole('tab', { name: /Anotações/ });
+  const detalhesTab = page.getByRole('tab', { name: 'Detalhes' });
+
+  await resumoTab.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(anotacoesTab).toBeFocused();
+  await expect(anotacoesTab).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End');
+  await expect(detalhesTab).toBeFocused();
+  await expect(detalhesTab).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Home');
+  await expect(resumoTab).toBeFocused();
+  await expect(resumoTab).toHaveAttribute('aria-selected', 'true');
+  const resumoPanelId = await resumoTab.getAttribute('aria-controls');
+  await expect(page.locator(`#${resumoPanelId}`)).toHaveAttribute('role', 'tabpanel');
+
+  const bookMenuTrigger = page.getByRole('button', { name: 'Mais opções' });
+  await bookMenuTrigger.focus();
+  await page.keyboard.press('ArrowDown');
+  const bookMenu = page.getByRole('menu', { name: 'Ações do Livro' });
+  await expect(bookMenu).toBeVisible();
+  await expect(bookMenuTrigger).toHaveAttribute('aria-controls', 'book-menu');
+  await expect(bookMenu.getByRole('menuitem', { name: 'Trocar capa' })).toBeFocused();
+
+  await page.keyboard.press('ArrowDown');
+  await expect(bookMenu.getByRole('menuitem', { name: 'Buscar dados nas bases' })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(bookMenu.getByRole('menuitem', { name: 'Excluir Livro' })).toBeFocused();
+  // Wrap End -> ArrowDown -> first
+  await page.keyboard.press('ArrowDown');
+  await expect(bookMenu.getByRole('menuitem', { name: 'Trocar capa' })).toBeFocused();
+  // Typeahead: 'i' -> Identificar série
+  await page.keyboard.press('i');
+  await expect(bookMenu.getByRole('menuitem', { name: 'Identificar série' })).toBeFocused();
+  // Escape fecha e restaura foco no botão gatilho
+  await page.keyboard.press('Escape');
+  await expect(bookMenu).toBeHidden();
+  await expect(bookMenuTrigger).toBeFocused();
+
+  // ArrowUp abre no último item
+  await page.keyboard.press('ArrowUp');
+  await expect(bookMenu.getByRole('menuitem', { name: 'Excluir Livro' })).toBeFocused();
+  // Tab fecha o menu e avança para fora
+  await page.keyboard.press('Tab');
+  await expect(bookMenu).toBeHidden();
+  await expect(bookMenuTrigger).not.toBeFocused();
+
+  // Selecionar item que abre Dialog restaura foco no gatilho ao fechar o Dialog
+  await bookMenuTrigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(bookMenu.getByRole('menuitem', { name: 'Trocar capa' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const coverDialog = page.getByRole('dialog');
+  await expect(coverDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(coverDialog).toBeHidden();
+  await expect(bookMenuTrigger).toBeFocused();
+
+  // 3. ShelfDetailPage menu
+  await page.goto(`/biblioteca/prateleiras/${shelf.id}`);
+  const shelfMenuTrigger = page.getByRole('button', { name: 'Mais opções' });
+  await shelfMenuTrigger.focus();
+  await page.keyboard.press('ArrowDown');
+  const shelfMenu = page.getByRole('menu', { name: 'Ações da Prateleira' });
+  await expect(shelfMenu.getByRole('menuitem', { name: 'Renomear Prateleira' })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(shelfMenu.getByRole('menuitem', { name: 'Excluir Prateleira' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(shelfMenu).toBeHidden();
+  await expect(shelfMenuTrigger).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  const renameShelfDialog = page.getByRole('dialog');
+  await expect(renameShelfDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(renameShelfDialog).toBeHidden();
+  await expect(shelfMenuTrigger).toBeFocused();
+
+  // 4. SeriesDetailPage menu
+  await page.goto(`/biblioteca/series/${book.seriesId}`);
+  const seriesMenuTrigger = page.getByRole('button', { name: 'Mais opções da Série' });
+  await seriesMenuTrigger.focus();
+  await page.keyboard.press('ArrowDown');
+  const seriesMenu = page.getByRole('menu', { name: 'Ações da Série' });
+  await expect(
+    seriesMenu.getByRole('menuitem', { name: 'Atualizar volumes conhecidos' }),
+  ).toBeFocused();
+  await page.keyboard.press('r');
+  await expect(seriesMenu.getByRole('menuitem', { name: 'Renomear Série' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(seriesMenu).toBeHidden();
+  await expect(seriesMenuTrigger).toBeFocused();
+
+  await page.keyboard.press('ArrowUp');
+  await expect(seriesMenu.getByRole('menuitem', { name: 'Renomear Série' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const renameSeriesDialog = page.getByRole('dialog');
+  await expect(renameSeriesDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(renameSeriesDialog).toBeHidden();
+  await expect(seriesMenuTrigger).toBeFocused();
+});
+
+test('DatePickerInput: aria-describedby de erro, grade WAI-ARIA por teclado, trap de Tab e restauração de foco', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Navegação por teclado validada no desktop');
+
+  await login(page);
+
+  const createRes = await page.request.post('/api/books', {
+    data: {
+      title: 'Grande Sertão: Veredas',
+      authors: ['João Guimarães Rosa'],
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lendo',
+      startedAt: '2026-01-15',
+    },
+  });
+  expect(createRes.ok()).toBe(true);
+  const { book } = (await createRes.json()) as { book: { id: string } };
+
+  await page.goto(`/livros/${book.id}`);
+  const startDateInput = page.getByLabel('Data de início', { exact: true });
+
+  // 1. Erro inline conectado via aria-describedby
+  await startDateInput.fill('32/13/2026');
+  await expect(startDateInput).toHaveAttribute('aria-invalid', 'true');
+  const errorId = await startDateInput.getAttribute('aria-describedby');
+  expect(errorId).toBeTruthy();
+  const errorAlert = page.locator(`#${errorId}`);
+  await expect(errorAlert).toBeVisible();
+  await expect(errorAlert).toHaveAttribute('role', 'alert');
+
+  // Restaura data válida
+  await startDateInput.fill('15/01/2026');
+  await expect(startDateInput).not.toHaveAttribute('aria-invalid', 'true');
+
+  // 2. Abrir pelo botão de calendário foca o dia selecionado e restaura no botão ao pressionar Escape
+  const openButton = page.getByRole('button', { name: 'Abrir calendário de data de início' });
+  await openButton.focus();
+  await openButton.click();
+
+  const calendar = page.getByRole('dialog', { name: 'Calendário de data de início' });
+  await expect(calendar).toBeVisible();
+  await expect(calendar.getByRole('grid')).toBeVisible();
+  await expect(calendar.getByRole('button', { name: '15 de janeiro de 2026' })).toBeFocused();
+
+  // Navegação por setas na grade e virada de mês com PageDown
+  await page.keyboard.press('ArrowRight');
+  await expect(calendar.getByRole('button', { name: '16 de janeiro de 2026' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(calendar.getByRole('button', { name: '23 de janeiro de 2026' })).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(calendar.getByRole('button', { name: '18 de janeiro de 2026' })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(calendar.getByRole('button', { name: '24 de janeiro de 2026' })).toBeFocused();
+  await page.keyboard.press('PageDown');
+  await expect(calendar.getByRole('button', { name: '24 de fevereiro de 2026' })).toBeFocused();
+
+  // Tab permanece preso dentro do calendário
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Tab');
+    const insideCalendar = await calendar.evaluate((el) => el.contains(document.activeElement));
+    expect(insideCalendar).toBe(true);
+  }
+
+  // Escape fecha e restaura foco no botão que abriu
+  await page.keyboard.press('Escape');
+  await expect(calendar).toBeHidden();
+  await expect(openButton).toBeFocused();
+
+  // 3. Abrir via ArrowDown no input foca o dia e selecioná-lo com Enter restaura foco no input
+  await startDateInput.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(calendar).toBeVisible();
+  await expect(calendar.getByRole('button', { name: '15 de janeiro de 2026' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(calendar).toBeHidden();
+  await expect(startDateInput).toHaveValue('16/01/2026');
+  await expect(startDateInput).toBeFocused();
+});
