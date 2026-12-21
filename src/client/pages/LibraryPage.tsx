@@ -8,7 +8,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import type { Book, OwnershipStatus } from '@shared/books';
 import {
@@ -38,8 +38,11 @@ import {
 import { LibraryViewControls } from '../components/LibraryViewControls';
 import { PagesReadPanel } from '../components/PagesReadPanel';
 import { SeriesSection } from '../components/SeriesSection';
-import { ShelfNameModal } from '../components/ShelfModals';
 import { ShelvesSection } from '../components/ShelvesSection';
+
+const ShelfNameModal = lazy(() =>
+  import('../components/ShelfModals').then((m) => ({ default: m.ShelfNameModal })),
+);
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
 import { useSync } from '../context/SyncContext';
@@ -698,13 +701,15 @@ export function LibraryPage() {
       />
 
       {createShelfOpen && (
-        <ShelfNameModal
-          mode="create"
-          busy={creatingShelf}
-          errorMessage={createShelfError}
-          onClose={() => setCreateShelfOpen(false)}
-          onSubmit={handleCreateShelf}
-        />
+        <Suspense fallback={null}>
+          <ShelfNameModal
+            mode="create"
+            busy={creatingShelf}
+            errorMessage={createShelfError}
+            onClose={() => setCreateShelfOpen(false)}
+            onSubmit={handleCreateShelf}
+          />
+        </Suspense>
       )}
     </div>
   );

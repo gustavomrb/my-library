@@ -5,7 +5,7 @@ import {
   Plus,
   Settings,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getLocalTodayIsoDate, type Book, type UpdateBookInput } from '@shared/books';
 import {
@@ -20,9 +20,18 @@ import type { Shelf } from '@shared/shelves';
 import { BookCover } from '../components/BookCover';
 import { HomeInlineSearch } from '../components/HomeInlineSearch';
 import { HomeReadingCarousel } from '../components/HomeReadingCarousel';
-import { NoteFormModal, type NoteFormPayload } from '../components/NoteModals';
-import { ClosureModal, ProgressModal } from '../components/ReadingTransitionModals';
+import type { NoteFormPayload } from '../components/NoteModals';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+
+const NoteFormModal = lazy(() =>
+  import('../components/NoteModals').then((m) => ({ default: m.NoteFormModal })),
+);
+const ClosureModal = lazy(() =>
+  import('../components/ReadingTransitionModals').then((m) => ({ default: m.ClosureModal })),
+);
+const ProgressModal = lazy(() =>
+  import('../components/ReadingTransitionModals').then((m) => ({ default: m.ProgressModal })),
+);
 import { useAuth } from '../context/AuthContext';
 import { useSync } from '../context/SyncContext';
 import { fetchBootstrap, updateBook } from '../lib/books-api';
@@ -375,38 +384,40 @@ export function HomePage() {
         </>
       )}
 
-      {activeModal?.kind === 'progress' && modalBook && (
-        <ProgressModal
-          book={modalBook}
-          busy={busyBookId === modalBook.id}
-          onClose={() => setActiveModal(null)}
-          onSaveProgress={(patch) => handleSaveProgress(modalBook, patch)}
-          onMarkAsRead={() => handleMarkAsRead(modalBook)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {activeModal?.kind === 'progress' && modalBook && (
+          <ProgressModal
+            book={modalBook}
+            busy={busyBookId === modalBook.id}
+            onClose={() => setActiveModal(null)}
+            onSaveProgress={(patch) => handleSaveProgress(modalBook, patch)}
+            onMarkAsRead={() => handleMarkAsRead(modalBook)}
+          />
+        )}
 
-      {activeModal?.kind === 'closure' && modalBook && (
-        <ClosureModal
-          book={modalBook}
-          busy={busyBookId === modalBook.id}
-          onSkip={() => setActiveModal(null)}
-          onSave={(patch) => handleSaveClosure(modalBook, patch)}
-        />
-      )}
+        {activeModal?.kind === 'closure' && modalBook && (
+          <ClosureModal
+            book={modalBook}
+            busy={busyBookId === modalBook.id}
+            onSkip={() => setActiveModal(null)}
+            onSave={(patch) => handleSaveClosure(modalBook, patch)}
+          />
+        )}
 
-      {activeModal?.kind === 'note' && modalBook && (
-        <NoteFormModal
-          mode="create"
-          book={modalBook}
-          busy={busyBookId === modalBook.id}
-          errorMessage={noteModalError}
-          onClose={() => {
-            setNoteModalError(null);
-            setActiveModal(null);
-          }}
-          onSubmit={(payload) => handleCreateNote(modalBook, payload)}
-        />
-      )}
+        {activeModal?.kind === 'note' && modalBook && (
+          <NoteFormModal
+            mode="create"
+            book={modalBook}
+            busy={busyBookId === modalBook.id}
+            errorMessage={noteModalError}
+            onClose={() => {
+              setNoteModalError(null);
+              setActiveModal(null);
+            }}
+            onSubmit={(payload) => handleCreateNote(modalBook, payload)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

@@ -13,7 +13,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   BOOK_FORMAT_LABELS,
@@ -49,22 +49,40 @@ import {
   type BookFormState,
 } from '../components/BookMetadataFields';
 import { BookNotesTab } from '../components/BookNotesTab';
-import { ChangeCoverModal } from '../components/ChangeCoverModal';
-import { EnrichBookModal } from '../components/EnrichBookModal';
 import { ExternalRatingBadge } from '../components/ExternalBookResultCard';
-import { DeleteNoteModal, NoteFormModal } from '../components/NoteModals';
 import {
   BookEvaluationCard,
   ReadingProgressCard,
 } from '../components/ReadingSummaryCards';
-import {
-  AbandonmentModal,
-  ClosureModal,
-  ConfirmResetModal,
-  ProgressModal,
-} from '../components/ReadingTransitionModals';
-import { IdentifySeriesModal } from '../components/SeriesModals';
 import { ShelfSelector } from '../components/ShelfSelector';
+
+const ChangeCoverModal = lazy(() =>
+  import('../components/ChangeCoverModal').then((m) => ({ default: m.ChangeCoverModal })),
+);
+const EnrichBookModal = lazy(() =>
+  import('../components/EnrichBookModal').then((m) => ({ default: m.EnrichBookModal })),
+);
+const DeleteNoteModal = lazy(() =>
+  import('../components/NoteModals').then((m) => ({ default: m.DeleteNoteModal })),
+);
+const NoteFormModal = lazy(() =>
+  import('../components/NoteModals').then((m) => ({ default: m.NoteFormModal })),
+);
+const AbandonmentModal = lazy(() =>
+  import('../components/ReadingTransitionModals').then((m) => ({ default: m.AbandonmentModal })),
+);
+const ClosureModal = lazy(() =>
+  import('../components/ReadingTransitionModals').then((m) => ({ default: m.ClosureModal })),
+);
+const ConfirmResetModal = lazy(() =>
+  import('../components/ReadingTransitionModals').then((m) => ({ default: m.ConfirmResetModal })),
+);
+const ProgressModal = lazy(() =>
+  import('../components/ReadingTransitionModals').then((m) => ({ default: m.ProgressModal })),
+);
+const IdentifySeriesModal = lazy(() =>
+  import('../components/SeriesModals').then((m) => ({ default: m.IdentifySeriesModal })),
+);
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { useBookNotes } from '../hooks/useBookNotes';
 import type { ApiResult } from '../lib/api';
@@ -1273,110 +1291,112 @@ export function BookDetailPage() {
       )}
 
       {/* Painéis acolhedores de Progresso e Transições */}
-      {activeModal === 'progress' && (
-        <ProgressModal
-          book={book}
-          busy={updatingBook}
-          onClose={() => setActiveModal(null)}
-          onSaveProgress={handleSaveProgress}
-          onMarkAsRead={handleMarkAsReadFromProgress}
-        />
-      )}
+      <Suspense fallback={null}>
+        {activeModal === 'progress' && (
+          <ProgressModal
+            book={book}
+            busy={updatingBook}
+            onClose={() => setActiveModal(null)}
+            onSaveProgress={handleSaveProgress}
+            onMarkAsRead={handleMarkAsReadFromProgress}
+          />
+        )}
 
-      {activeModal === 'closure' && (
-        <ClosureModal
-          book={book}
-          busy={updatingBook}
-          onSkip={() => setActiveModal(null)}
-          onSave={handleSaveClosure}
-        />
-      )}
+        {activeModal === 'closure' && (
+          <ClosureModal
+            book={book}
+            busy={updatingBook}
+            onSkip={() => setActiveModal(null)}
+            onSave={handleSaveClosure}
+          />
+        )}
 
-      {activeModal === 'abandonment' && (
-        <AbandonmentModal
-          book={book}
-          busy={updatingBook}
-          onSkip={() => setActiveModal(null)}
-          onSave={handleSaveAbandonment}
-        />
-      )}
+        {activeModal === 'abandonment' && (
+          <AbandonmentModal
+            book={book}
+            busy={updatingBook}
+            onSkip={() => setActiveModal(null)}
+            onSave={handleSaveAbandonment}
+          />
+        )}
 
-      {activeModal === 'confirm-reset' && (
-        <ConfirmResetModal
-          bookTitle={book.title}
-          busy={updatingBook}
-          onCancel={() => setActiveModal(null)}
-          onConfirm={handleConfirmResetToNotStarted}
-        />
-      )}
+        {activeModal === 'confirm-reset' && (
+          <ConfirmResetModal
+            bookTitle={book.title}
+            busy={updatingBook}
+            onCancel={() => setActiveModal(null)}
+            onConfirm={handleConfirmResetToNotStarted}
+          />
+        )}
 
-      {activeModal === 'enrich' && (
-        <EnrichBookModal
-          book={book}
-          busy={updatingBook}
-          onClose={() => setActiveModal(null)}
-          onApply={handleApplyEnrichment}
-        />
-      )}
+        {activeModal === 'enrich' && (
+          <EnrichBookModal
+            book={book}
+            busy={updatingBook}
+            onClose={() => setActiveModal(null)}
+            onApply={handleApplyEnrichment}
+          />
+        )}
 
-      {activeModal === 'identify-series' && identifiedSeries && (
-        <IdentifySeriesModal
-          detection={identifiedSeries}
-          busy={updatingBook}
-          errorMessage={identifySeriesError}
-          onClose={() => {
-            setActiveModal(null);
-            setIdentifiedSeries(null);
-          }}
-          onConfirm={handleConfirmIdentifiedSeries}
-        />
-      )}
+        {activeModal === 'identify-series' && identifiedSeries && (
+          <IdentifySeriesModal
+            detection={identifiedSeries}
+            busy={updatingBook}
+            errorMessage={identifySeriesError}
+            onClose={() => {
+              setActiveModal(null);
+              setIdentifiedSeries(null);
+            }}
+            onConfirm={handleConfirmIdentifiedSeries}
+          />
+        )}
 
-      {activeModal === 'change-cover' && (
-        <ChangeCoverModal
-          bookTitle={book.title}
-          bookAuthors={book.authors}
-          currentCoverUrl={book.coverUrl}
-          currentCoverSource={book.coverSource}
-          busy={updatingBook}
-          onSelectExternalCover={handleSelectExternalCover}
-          onSelectUploadedCover={handleSelectUploadedCover}
-          onSelectTypographicCover={handleSelectTypographicCover}
-          onClose={() => setActiveModal(null)}
-        />
-      )}
+        {activeModal === 'change-cover' && (
+          <ChangeCoverModal
+            bookTitle={book.title}
+            bookAuthors={book.authors}
+            currentCoverUrl={book.coverUrl}
+            currentCoverSource={book.coverSource}
+            busy={updatingBook}
+            onSelectExternalCover={handleSelectExternalCover}
+            onSelectUploadedCover={handleSelectUploadedCover}
+            onSelectTypographicCover={handleSelectTypographicCover}
+            onClose={() => setActiveModal(null)}
+          />
+        )}
 
-      {bookNotes.modal?.kind === 'create' && (
-        <NoteFormModal
-          mode="create"
-          book={book}
-          busy={bookNotes.busy}
-          errorMessage={bookNotes.modalError}
-          onClose={bookNotes.closeModal}
-          onSubmit={bookNotes.handleCreate}
-        />
-      )}
+        {bookNotes.modal?.kind === 'create' && (
+          <NoteFormModal
+            mode="create"
+            book={book}
+            busy={bookNotes.busy}
+            errorMessage={bookNotes.modalError}
+            onClose={bookNotes.closeModal}
+            onSubmit={bookNotes.handleCreate}
+          />
+        )}
 
-      {bookNotes.modal?.kind === 'edit' && (
-        <NoteFormModal
-          mode="edit"
-          book={book}
-          initialNote={bookNotes.modal.note}
-          busy={bookNotes.busy}
-          errorMessage={bookNotes.modalError}
-          onClose={bookNotes.closeModal}
-          onSubmit={bookNotes.handleUpdate}
-        />
-      )}
+        {bookNotes.modal?.kind === 'edit' && (
+          <NoteFormModal
+            mode="edit"
+            book={book}
+            initialNote={bookNotes.modal.note}
+            busy={bookNotes.busy}
+            errorMessage={bookNotes.modalError}
+            onClose={bookNotes.closeModal}
+            onSubmit={bookNotes.handleUpdate}
+          />
+        )}
 
-      {bookNotes.modal?.kind === 'delete' && (
-        <DeleteNoteModal
-          note={bookNotes.modal.note}
-          busy={bookNotes.busy}
-          onCancel={bookNotes.closeModal}
-          onConfirm={bookNotes.handleConfirmDelete}
-        />
-      )}
+        {bookNotes.modal?.kind === 'delete' && (
+          <DeleteNoteModal
+            note={bookNotes.modal.note}
+            busy={bookNotes.busy}
+            onCancel={bookNotes.closeModal}
+            onConfirm={bookNotes.handleConfirmDelete}
+          />
+        )}
+      </Suspense>
 
       {/* Diálogo de confirmação explícita de exclusão */}
       {confirmDeleteOpen && (

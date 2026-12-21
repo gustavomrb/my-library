@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Settings,
 } from 'lucide-react';
+import { Suspense } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useSync } from '../context/SyncContext';
 
@@ -144,7 +145,15 @@ export function AppShell() {
             )}
           </div>
         )}
-        <Outlet />
+        <Suspense
+          fallback={
+            <div className="py-12 grid place-items-center text-[var(--muted)] text-sm">
+              Carregando...
+            </div>
+          }
+        >
+          <Outlet />
+        </Suspense>
       </main>
 
       {/* Dock flutuante em vidro fosco + botão circular '+' — Celular */}

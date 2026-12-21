@@ -8,7 +8,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Book } from '@shared/books';
 import {
@@ -22,11 +22,16 @@ import type { BookShelf, Shelf } from '@shared/shelves';
 import { BookCompactList } from '../components/BookCompactList';
 import { BookGrid } from '../components/BookGrid';
 import { LibraryViewControls } from '../components/LibraryViewControls';
-import {
-  DeleteShelfModal,
-  ManageShelfBooksModal,
-  ShelfNameModal,
-} from '../components/ShelfModals';
+
+const DeleteShelfModal = lazy(() =>
+  import('../components/ShelfModals').then((m) => ({ default: m.DeleteShelfModal })),
+);
+const ManageShelfBooksModal = lazy(() =>
+  import('../components/ShelfModals').then((m) => ({ default: m.ManageShelfBooksModal })),
+);
+const ShelfNameModal = lazy(() =>
+  import('../components/ShelfModals').then((m) => ({ default: m.ShelfNameModal })),
+);
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { useSync } from '../context/SyncContext';
 import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
@@ -447,38 +452,40 @@ export function ShelfDetailPage() {
         />
       )}
 
-      {renameOpen && (
-        <ShelfNameModal
-          mode="rename"
-          initialName={shelf.name}
-          busy={busy}
-          errorMessage={renameError}
-          onClose={() => setRenameOpen(false)}
-          onSubmit={handleRename}
-        />
-      )}
+      <Suspense fallback={null}>
+        {renameOpen && (
+          <ShelfNameModal
+            mode="rename"
+            initialName={shelf.name}
+            busy={busy}
+            errorMessage={renameError}
+            onClose={() => setRenameOpen(false)}
+            onSubmit={handleRename}
+          />
+        )}
 
-      {deleteOpen && (
-        <DeleteShelfModal
-          shelfName={shelf.name}
-          bookCount={shelfBooks.length}
-          busy={busy}
-          onCancel={() => setDeleteOpen(false)}
-          onConfirm={handleConfirmDelete}
-        />
-      )}
+        {deleteOpen && (
+          <DeleteShelfModal
+            shelfName={shelf.name}
+            bookCount={shelfBooks.length}
+            busy={busy}
+            onCancel={() => setDeleteOpen(false)}
+            onConfirm={handleConfirmDelete}
+          />
+        )}
 
-      {manageOpen && (
-        <ManageShelfBooksModal
-          shelfName={shelf.name}
-          books={books}
-          initialBookIds={shelfBookIds}
-          busy={busy}
-          errorMessage={manageError}
-          onClose={() => setManageOpen(false)}
-          onSave={handleSaveShelfBooks}
-        />
-      )}
+        {manageOpen && (
+          <ManageShelfBooksModal
+            shelfName={shelf.name}
+            books={books}
+            initialBookIds={shelfBookIds}
+            busy={busy}
+            errorMessage={manageError}
+            onClose={() => setManageOpen(false)}
+            onSave={handleSaveShelfBooks}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { BookOpen, Compass, RefreshCw, ShieldCheck } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getLocalTodayIsoDate, type Book, type CreateBookInput } from '@shared/books';
 import {
@@ -9,8 +9,13 @@ import {
   type RecommendationCard,
   type RecommendationsCache,
 } from '@shared/recommendations';
-import { RecommendationAlreadyReadModal } from '../components/RecommendationAlreadyReadModal';
 import { RecommendationCardItem } from '../components/RecommendationCardItem';
+
+const RecommendationAlreadyReadModal = lazy(() =>
+  import('../components/RecommendationAlreadyReadModal').then((m) => ({
+    default: m.RecommendationAlreadyReadModal,
+  })),
+);
 import { StatusBanner } from '../components/StatusBanner';
 import { useSync } from '../context/SyncContext';
 import { createBook, fetchBootstrap } from '../lib/books-api';
@@ -396,12 +401,14 @@ export function RecommendationsPage() {
       )}
 
       {alreadyReadCard && (
-        <RecommendationAlreadyReadModal
-          card={alreadyReadCard}
-          busy={busyItemId === alreadyReadCard.id}
-          onClose={() => setAlreadyReadCard(null)}
-          onConfirm={handleConfirmAlreadyRead}
-        />
+        <Suspense fallback={null}>
+          <RecommendationAlreadyReadModal
+            card={alreadyReadCard}
+            busy={busyItemId === alreadyReadCard.id}
+            onClose={() => setAlreadyReadCard(null)}
+            onConfirm={handleConfirmAlreadyRead}
+          />
+        </Suspense>
       )}
     </div>
   );

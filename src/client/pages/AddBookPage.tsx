@@ -8,7 +8,7 @@ import {
   ScanBarcode,
   Search,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   OWNERSHIP_STATUSES,
@@ -34,9 +34,14 @@ import {
   type Series,
 } from '@shared/series';
 import type { Shelf } from '@shared/shelves';
-import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { BookCover } from '../components/BookCover';
-import { ChangeCoverModal } from '../components/ChangeCoverModal';
+
+const BarcodeScannerModal = lazy(() =>
+  import('../components/BarcodeScannerModal').then((m) => ({ default: m.BarcodeScannerModal })),
+);
+const ChangeCoverModal = lazy(() =>
+  import('../components/ChangeCoverModal').then((m) => ({ default: m.ChangeCoverModal })),
+);
 import {
   BookMetadataFields,
   createEmptyBookFormState,
@@ -1117,35 +1122,39 @@ export function AddBookPage() {
         </form>
       )}
 
-      <BarcodeScannerModal
-        open={scannerOpen}
-        busyIsbn={busyScannedIsbn}
-        onDetected={(code) => void handleBarcodeDetected(code)}
-        onClose={() => {
-          setScannerOpen(false);
-          setBusyScannedIsbn(null);
-        }}
-        onFallbackManual={() => {
-          setScannerOpen(false);
-          setBusyScannedIsbn(null);
-          openManualForm('');
-        }}
-      />
+      <Suspense fallback={null}>
+        {scannerOpen && (
+          <BarcodeScannerModal
+            open={scannerOpen}
+            busyIsbn={busyScannedIsbn}
+            onDetected={(code) => void handleBarcodeDetected(code)}
+            onClose={() => {
+              setScannerOpen(false);
+              setBusyScannedIsbn(null);
+            }}
+            onFallbackManual={() => {
+              setScannerOpen(false);
+              setBusyScannedIsbn(null);
+              openManualForm('');
+            }}
+          />
+        )}
 
-      {changeCoverOpen && (
-        <ChangeCoverModal
-          bookTitle={coverTitle}
-          bookAuthors={coverAuthors}
-          currentCoverUrl={effectiveCoverUrl}
-          currentCoverSource={effectiveCoverSource}
-          initialQuery={[coverTitle, coverAuthors[0] ?? ''].filter(Boolean).join(' ')}
-          busy={saving}
-          onSelectExternalCover={handleSelectPendingExternalCover}
-          onSelectUploadedCover={handleSelectPendingUploadedCover}
-          onSelectTypographicCover={handleSelectPendingTypographicCover}
-          onClose={() => setChangeCoverOpen(false)}
-        />
-      )}
+        {changeCoverOpen && (
+          <ChangeCoverModal
+            bookTitle={coverTitle}
+            bookAuthors={coverAuthors}
+            currentCoverUrl={effectiveCoverUrl}
+            currentCoverSource={effectiveCoverSource}
+            initialQuery={[coverTitle, coverAuthors[0] ?? ''].filter(Boolean).join(' ')}
+            busy={saving}
+            onSelectExternalCover={handleSelectPendingExternalCover}
+            onSelectUploadedCover={handleSelectPendingUploadedCover}
+            onSelectTypographicCover={handleSelectPendingTypographicCover}
+            onClose={() => setChangeCoverOpen(false)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

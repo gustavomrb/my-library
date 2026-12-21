@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Star,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   OWNERSHIP_STATUS_LABELS,
@@ -27,7 +27,10 @@ import {
 } from '@shared/series';
 import { BookCover } from '../components/BookCover';
 import { ExternalRatingBadge } from '../components/ExternalBookResultCard';
-import { RenameSeriesModal } from '../components/SeriesModals';
+
+const RenameSeriesModal = lazy(() =>
+  import('../components/SeriesModals').then((m) => ({ default: m.RenameSeriesModal })),
+);
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
 import { useSync } from '../context/SyncContext';
 import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
@@ -671,13 +674,15 @@ export function SeriesDetailPage() {
       </section>
 
       {renameOpen && (
-        <RenameSeriesModal
-          initialName={series.name}
-          busy={renaming}
-          errorMessage={renameError}
-          onClose={() => setRenameOpen(false)}
-          onSubmit={handleRename}
-        />
+        <Suspense fallback={null}>
+          <RenameSeriesModal
+            initialName={series.name}
+            busy={renaming}
+            errorMessage={renameError}
+            onClose={() => setRenameOpen(false)}
+            onSubmit={handleRename}
+          />
+        </Suspense>
       )}
     </div>
   );
