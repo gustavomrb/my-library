@@ -57,7 +57,7 @@ export function ShelfSelector({
   return (
     <div className="space-y-3">
       {shelves.length === 0 ? (
-        <p className="text-[13.5px] text-[var(--muted)]">
+        <p className="text-[14px] text-[var(--muted)]">
           Nenhuma Prateleira criada ainda. Crie uma abaixo ou no recorte{' '}
           <Link
             to="/biblioteca?secao=prateleiras"
@@ -102,7 +102,7 @@ export function ShelfSelector({
       )}
 
       {showOpenLinks && linkedShelves.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 pt-1 text-[12.5px]">
+        <div className="flex flex-wrap items-center gap-2 pt-1 text-[12px]">
           <span className="text-[var(--muted)] font-medium">Abrir:</span>
           {linkedShelves.map((shelf) => (
             <Link
@@ -133,7 +133,7 @@ export function ShelfSelector({
               }}
               onKeyDown={handleKeyDown}
               placeholder="Criar nova Prateleira..."
-              className="soft-input !py-2 text-[13.5px]"
+              className="soft-input !py-2 text-[14px]"
             />
             <button
               type="button"
@@ -146,7 +146,7 @@ export function ShelfSelector({
             </button>
           </div>
           {createError && (
-            <p role="alert" className="text-[12.5px] font-medium text-[var(--danger)]">
+            <p role="alert" className="text-[12px] font-medium text-[var(--danger)]">
               {createError}
             </p>
           )}

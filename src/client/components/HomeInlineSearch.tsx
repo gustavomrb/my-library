@@ -57,7 +57,7 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
           aria-label="Resultados da busca rápida"
           className="soft-card rounded-[20px] overflow-hidden"
         >
-          <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[var(--bg)]/60 border-b border-[var(--border)] text-[12.5px]">
+          <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-[var(--bg)]/60 border-b border-[var(--border)] text-[12px]">
             <span className="font-semibold text-[var(--ink-2)] tabular-nums">
               Na sua Biblioteca ({totalCount})
             </span>
@@ -159,7 +159,7 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
             </ul>
           ) : (
             <div className="px-4 py-5 text-center space-y-3">
-              <p className="text-[13.5px] text-[var(--muted)]">
+              <p className="text-[14px] text-[var(--muted)]">
                 Nenhum Livro encontrado com “{trimmed}”.
               </p>
               <Link

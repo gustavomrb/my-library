@@ -62,10 +62,10 @@ export function BookCompactList({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <h2 className="font-display text-[13.5px] sm:text-[14.5px] font-bold leading-snug text-[var(--ink)] truncate group-hover:text-[var(--accent-dark)] transition-colors">
+                  <h2 className="font-display text-[14px] sm:text-[15px] font-bold leading-snug text-[var(--ink)] truncate group-hover:text-[var(--accent-dark)] transition-colors">
                     {book.title}
                   </h2>
-                  <p className="text-[12px] sm:text-[12.5px] text-[var(--muted)] truncate">
+                  <p className="text-[12px] text-[var(--muted)] truncate">
                     {book.authors.join(', ')}
                   </p>
                   <div className="flex items-center gap-1.5 mt-0.5 text-[12px] text-[var(--muted)]">

@@ -57,7 +57,7 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
         />
       </div>
 
-      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-[var(--muted)] tabular-nums">
+      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--muted)] tabular-nums">
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-[var(--accent)] shrink-0" />
           <span>Lidas: {formatNumber(summary.pagesRead)}</span>
@@ -78,7 +78,7 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
             type="button"
             aria-expanded={excludedOpen}
             onClick={() => setExcludedOpen((open) => !open)}
-            className="inline-flex items-center gap-1 text-[12.5px] text-[var(--muted)] hover:text-[var(--ink-2)] transition-colors cursor-pointer tabular-nums"
+            className="inline-flex items-center gap-1 text-[13px] text-[var(--muted)] hover:text-[var(--ink-2)] transition-colors cursor-pointer tabular-nums"
           >
             <Info className="w-3.5 h-3.5 shrink-0" />
             <span>

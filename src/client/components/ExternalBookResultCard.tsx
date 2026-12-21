@@ -32,7 +32,7 @@ export function ExternalRatingBadge({
 }: ExternalRatingBadgeProps) {
   const iconClass = size === 'sm' ? 'w-3.5 h-3.5' : 'w-3 h-3';
   const textClass =
-    size === 'sm' ? 'px-2.5 py-1 text-[12.5px] gap-1.5' : 'px-2 py-0.5 text-[11.5px] gap-1';
+    size === 'sm' ? 'px-2.5 py-1 text-[13px] gap-1.5' : 'px-2 py-0.5 text-[12px] gap-1';
   const sourceLabel = formatMetadataProviderLabel(source);
   const titleText = sourceLabel
     ? `Média externa · ${sourceLabel}`
@@ -85,7 +85,7 @@ export function SearchLanguageToggle({
 }: SearchLanguageToggleProps) {
   const sizeClass = compact
     ? 'min-h-[44px] md:min-h-0 px-3 py-1 text-[12px]'
-    : 'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-[12.5px]';
+    : 'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 text-[13px]';
   const options: { key: SearchLangFilter; label: string }[] = [
     { key: 'pt', label: 'Português' },
     { key: 'all', label: 'Todos os idiomas' },
@@ -149,7 +149,7 @@ export function ExternalBookResultCard({
       <div className="flex-1 min-w-0 space-y-1.5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="font-display text-[14.5px] sm:text-[15.5px] font-bold leading-snug text-[var(--ink)] break-words">
+            <h3 className="font-display text-[15px] font-bold leading-snug text-[var(--ink)] break-words">
               {candidate.title}
             </h3>
             <p className="text-[13px] text-[var(--muted)] truncate">

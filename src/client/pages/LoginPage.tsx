@@ -141,7 +141,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="soft-btn-primary w-full py-3 px-4 text-[14.5px] mt-2 cursor-pointer"
+            className="soft-btn-primary w-full py-3 px-4 text-[14px] mt-2 cursor-pointer"
           >
             {submitting ? 'Entrando...' : 'Entrar'}
           </button>

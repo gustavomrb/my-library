@@ -69,7 +69,7 @@ export function ShelfNameModal({
           >
             {title}
           </h2>
-          <p className="text-[13.5px] text-[var(--muted)] mt-1">
+          <p className="text-[14px] text-[var(--muted)] mt-1">
             Escolha um nome único para organizar seus Livros.
           </p>
         </div>
@@ -114,14 +114,14 @@ export function ShelfNameModal({
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+            className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={busy}
-            className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13.5px] cursor-pointer"
+            className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] cursor-pointer"
           >
             <Check className="w-4 h-4" strokeWidth={2.5} />
             <span>{submitLabel}</span>
@@ -174,7 +174,7 @@ export function DeleteShelfModal({
           type="button"
           disabled={busy}
           onClick={onCancel}
-          className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Cancelar
         </button>
@@ -182,7 +182,7 @@ export function DeleteShelfModal({
           type="button"
           disabled={busy}
           onClick={() => void onConfirm()}
-          className="px-4 py-2.5 rounded-xl text-[13.5px] font-display font-semibold bg-[var(--danger)] text-white hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+          className="px-4 py-2.5 rounded-xl text-[13px] font-display font-semibold bg-[var(--danger)] text-white hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
         >
           {busy ? 'Excluindo...' : 'Confirmar exclusão'}
         </button>
@@ -293,7 +293,7 @@ export function ManageShelfBooksModal({
             </p>
             <Link
               to="/adicionar"
-              className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[13.5px]"
+              className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[13px]"
             >
               Adicionar primeiro Livro
             </Link>
@@ -341,7 +341,7 @@ export function ManageShelfBooksModal({
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-display text-[13.5px] font-bold text-[var(--ink)] truncate">
+                  <div className="font-display text-[14px] font-bold text-[var(--ink)] truncate">
                     {book.title}
                   </div>
                   <div className="text-[12px] text-[var(--muted)] truncate">
@@ -365,7 +365,7 @@ export function ManageShelfBooksModal({
           type="button"
           disabled={busy}
           onClick={onClose}
-          className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Cancelar
         </button>
@@ -373,7 +373,7 @@ export function ManageShelfBooksModal({
           type="button"
           disabled={busy}
           onClick={() => void onSave(Array.from(selectedIds))}
-          className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13.5px] cursor-pointer"
+          className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] cursor-pointer"
         >
           <Check className="w-4 h-4" strokeWidth={2.5} />
           <span>{busy ? 'Salvando...' : 'Salvar alterações'}</span>

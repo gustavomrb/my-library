@@ -73,7 +73,7 @@ export function BookNotesTab({
             type="button"
             disabled={busy}
             onClick={onCreateClick}
-            className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13.5px] cursor-pointer"
+            className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13px] cursor-pointer"
           >
             <Plus className="w-4 h-4" strokeWidth={2.4} />
             <span>Registrar primeira Anotação</span>
@@ -90,7 +90,7 @@ export function BookNotesTab({
           <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             {notes.length === 1 ? '1 Anotação' : `${notes.length} Anotações`}
           </h2>
-          <p className="text-[12.5px] text-[var(--muted)]">
+          <p className="text-[12px] text-[var(--muted)]">
             Ordenadas da mais recente para a mais antiga · sempre privadas
           </p>
         </div>
@@ -99,7 +99,7 @@ export function BookNotesTab({
           type="button"
           disabled={busy}
           onClick={onCreateClick}
-          className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 text-[13.5px] cursor-pointer"
+          className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 text-[13px] cursor-pointer"
         >
           <Plus className="w-4 h-4" strokeWidth={2.4} />
           <span>Nova Anotação</span>
@@ -183,7 +183,7 @@ export function BookNotesTab({
                       disabled={busy}
                       aria-label="Editar Anotação"
                       onClick={() => onEditClick(note)}
-                      className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 rounded-lg text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] hover:bg-[var(--soft)] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 rounded-lg text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] hover:bg-[var(--soft)] transition-colors cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" strokeWidth={2} />
                       <span>Editar</span>
@@ -193,7 +193,7 @@ export function BookNotesTab({
                       disabled={busy}
                       aria-label="Excluir Anotação"
                       onClick={() => onDeleteClick(note)}
-                      className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 rounded-lg text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 rounded-lg text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
                       <span>Excluir</span>
@@ -202,7 +202,7 @@ export function BookNotesTab({
                 </div>
 
                 {isQuote ? (
-                  <blockquote className="border-l-[3px] border-[var(--accent)]/45 pl-3.5 text-[14.5px] italic text-[var(--ink)] leading-relaxed whitespace-pre-line break-words">
+                  <blockquote className="border-l-[3px] border-[var(--accent)]/45 pl-3.5 text-[14px] italic text-[var(--ink)] leading-relaxed whitespace-pre-line break-words">
                     {note.content}
                   </blockquote>
                 ) : (

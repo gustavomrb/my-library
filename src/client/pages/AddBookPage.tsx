@@ -750,7 +750,7 @@ export function AddBookPage() {
                 ? 'Confirmar Livro'
                 : 'Cadastro manual'}
           </h1>
-          <p className="text-[13.5px] text-[var(--muted)] mt-1">
+          <p className="text-[14px] text-[var(--muted)] mt-1">
             {mode === 'search'
               ? 'Busque por título, Autor ou ISBN nas bases externas ou cadastre manualmente.'
               : selectedExternal
@@ -869,7 +869,7 @@ export function AddBookPage() {
                 <button
                   type="button"
                   onClick={() => openManualForm(lastSearchedQuery || query)}
-                  className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13.5px] cursor-pointer"
+                  className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13px] cursor-pointer"
                 >
                   <PenLine className="w-4 h-4" />
                   <span>Cadastrar manualmente</span>
@@ -898,7 +898,7 @@ export function AddBookPage() {
                   <button
                     type="button"
                     onClick={() => handleChangeLang('all')}
-                    className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
                   >
                     Tentar em Todos os idiomas
                   </button>
@@ -906,7 +906,7 @@ export function AddBookPage() {
                 <button
                   type="button"
                   onClick={() => openManualForm(lastSearchedQuery)}
-                  className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13.5px] cursor-pointer"
+                  className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13px] cursor-pointer"
                 >
                   <PenLine className="w-4 h-4" />
                   <span>Cadastrar manualmente</span>
@@ -937,19 +937,19 @@ export function AddBookPage() {
                         badge={
                           existing ? (
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--accent-tint)] text-[var(--accent-dark)] border border-[var(--accent)]/25">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--accent-tint)] text-[var(--accent-dark)] border border-[var(--accent)]/25">
                                 <BookCheck className="w-3.5 h-3.5" />
                                 <span>Já na Biblioteca</span>
                               </span>
                               <span
                                 className={[
-                                  'px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold border',
+                                  'px-2.5 py-0.5 rounded-full text-[12px] font-semibold border',
                                   OWNERSHIP_PILL_STYLE[existing.ownershipStatus],
                                 ].join(' ')}
                               >
                                 {OWNERSHIP_STATUS_LABELS[existing.ownershipStatus]}
                               </span>
-                              <span className="px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]">
+                              <span className="px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]">
                                 {READING_STATUS_LABELS[existing.readingStatus]}
                               </span>
                             </div>
@@ -960,7 +960,7 @@ export function AddBookPage() {
                             <>
                               <Link
                                 to={`/livros/${existing.id}`}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
                                 <span>Abrir na Biblioteca</span>
@@ -969,7 +969,7 @@ export function AddBookPage() {
                                 type="button"
                                 disabled={selectingExternalKey !== null}
                                 onClick={() => void handleSelectExternalResult(candidate)}
-                                className="px-3 py-1.5 rounded-xl text-[12.5px] font-semibold text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                                className="px-3 py-1.5 rounded-xl text-[13px] font-semibold text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                               >
                                 {isSelectingThis ? 'Carregando...' : 'Escolher mesmo assim'}
                               </button>
@@ -1016,7 +1016,7 @@ export function AddBookPage() {
             <div className="flex-1 min-w-0 space-y-2">
               {selectedExternal ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
                     Dados preenchidos das bases externas
                   </span>
                   {selectedExternal.externalRating !== null && (
@@ -1032,7 +1032,7 @@ export function AddBookPage() {
               ) : (
                 <p className="text-[13px] font-semibold text-[var(--ink)]">Capa do Livro</p>
               )}
-              <p className="text-[12.5px] text-[var(--muted)]">
+              <p className="text-[12px] text-[var(--muted)]">
                 {pendingCover.kind === 'upload'
                   ? 'Foto personalizada pronta para envio ao salvar o Livro.'
                   : pendingCover.kind === 'external'
@@ -1043,7 +1043,7 @@ export function AddBookPage() {
                 type="button"
                 disabled={saving}
                 onClick={() => setChangeCoverOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
               >
                 <ImageIcon className="w-3.5 h-3.5" />
                 <span>Trocar capa</span>
@@ -1089,7 +1089,7 @@ export function AddBookPage() {
               type="button"
               onClick={handleBackToSearch}
               disabled={saving}
-              className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
+              className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
             >
               Cancelar
             </button>
@@ -1099,7 +1099,7 @@ export function AddBookPage() {
                 type="button"
                 onClick={() => void saveBook({ scanNext: true })}
                 disabled={saving}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
               >
                 <ScanBarcode className="w-4 h-4" />
                 <span>

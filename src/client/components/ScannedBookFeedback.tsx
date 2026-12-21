@@ -23,10 +23,10 @@ export function ScannedDuplicateAlert({ book }: { book: Book }) {
         <div className="flex items-start gap-2.5">
           <AlertTriangle className="w-4 h-4 text-[var(--accent-dark)] shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="text-[13.5px] font-semibold text-[var(--ink)]">
+            <p className="text-[14px] font-semibold text-[var(--ink)]">
               Este Livro já está na sua Biblioteca
             </p>
-            <p className="text-[12.5px] text-[var(--ink-2)]">
+            <p className="text-[12px] text-[var(--ink-2)]">
               Encontramos &ldquo;{book.title}&rdquo; registrado em{' '}
               <strong>{OWNERSHIP_STATUS_LABELS[book.ownershipStatus]}</strong> (
               {READING_STATUS_LABELS[book.readingStatus]}). Revise antes de salvar para evitar
@@ -37,7 +37,7 @@ export function ScannedDuplicateAlert({ book }: { book: Book }) {
 
         <Link
           to={`/livros/${book.id}`}
-          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors shrink-0"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors shrink-0"
         >
           <ExternalLink className="w-3.5 h-3.5" />
           <span>Abrir na Biblioteca</span>
@@ -67,7 +67,7 @@ export function ScanFallbackCard({
             ? 'Não foi possível consultar o ISBN agora'
             : 'ISBN não encontrado nas bases externas'}
         </h2>
-        <p className="text-[13.5px] text-[var(--muted)]">{fallback.message}</p>
+        <p className="text-[14px] text-[var(--muted)]">{fallback.message}</p>
       </div>
 
       {fallback.existingBook && <ScannedDuplicateAlert book={fallback.existingBook} />}
@@ -76,7 +76,7 @@ export function ScanFallbackCard({
         <button
           type="button"
           onClick={onRegisterManually}
-          className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13.5px] cursor-pointer"
+          className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13px] cursor-pointer"
         >
           <PenLine className="w-4 h-4" />
           <span>Cadastrar manualmente</span>
@@ -84,7 +84,7 @@ export function ScanFallbackCard({
         <button
           type="button"
           onClick={onScanAnother}
-          className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
         >
           <ScanBarcode className="w-4 h-4" />
           <span>Escanear outro código</span>

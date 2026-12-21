@@ -48,7 +48,7 @@ export function HomeReadingCarousel({
           >
             Qual será o próximo Livro?
           </h2>
-          <p className="text-[13.5px] text-[var(--muted)] max-w-[54ch] leading-relaxed">
+          <p className="text-[14px] text-[var(--muted)] max-w-[54ch] leading-relaxed">
             Você não tem nenhum Livro em Lendo agora. Escolha uma leitura não iniciada no seu
             Acervo, explore sua Lista de desejos ou confira novas Recomendações.
           </p>
@@ -57,7 +57,7 @@ export function HomeReadingCarousel({
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             to="/biblioteca?secao=acervo&estado=nao_iniciado"
-            className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13.5px]"
+            className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13px]"
           >
             <BookMarked className="w-4 h-4" strokeWidth={2.2} />
             <span>Não iniciados no Acervo</span>
@@ -65,7 +65,7 @@ export function HomeReadingCarousel({
 
           <Link
             to="/biblioteca?secao=lista_de_desejos"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
           >
             <Heart className="w-4 h-4" strokeWidth={2} />
             <span>Lista de desejos</span>
@@ -73,7 +73,7 @@ export function HomeReadingCarousel({
 
           <Link
             to="/recomendacoes"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors"
           >
             <Compass className="w-4 h-4" strokeWidth={2} />
             <span>Recomendações</span>
@@ -147,14 +147,14 @@ export function HomeReadingCarousel({
                     <h3 className="font-display text-[15px] font-bold leading-snug text-[var(--ink)] line-clamp-2 group-hover:text-[var(--accent-dark)] transition-colors">
                       {book.title}
                     </h3>
-                    <p className="text-[12.5px] text-[var(--muted)] truncate mt-0.5">
+                    <p className="text-[12px] text-[var(--muted)] truncate mt-0.5">
                       {book.authors.join(', ')}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-3">
                     <ProgressRing percent={book.progressPercent} size={50} strokeWidth={4.2} />
-                    <div className="min-w-0 text-[12.5px] leading-snug">
+                    <div className="min-w-0 text-[12px] leading-snug">
                       <p className="font-semibold text-[var(--ink)] truncate tabular-nums">
                         {formatProgressMeta(book)}
                       </p>

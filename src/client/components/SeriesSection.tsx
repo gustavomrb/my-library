@@ -117,10 +117,10 @@ export function SeriesSection({
               )}
 
               <div className="min-w-0 flex-1">
-                <h2 className="font-display text-[15.5px] font-bold text-[var(--ink)] truncate group-hover:text-[var(--accent-dark)] transition-colors">
+                <h2 className="font-display text-[15px] font-bold text-[var(--ink)] truncate group-hover:text-[var(--accent-dark)] transition-colors">
                   {item.name}
                 </h2>
-                <p className="text-[12.5px] text-[var(--muted)] mt-0.5 truncate">
+                <p className="text-[12px] text-[var(--muted)] mt-0.5 truncate">
                   {summaryParts.join(' · ')}
                 </p>
               </div>

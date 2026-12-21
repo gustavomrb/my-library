@@ -118,14 +118,14 @@ export function BarcodeScannerModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
               >
                 Fechar
               </button>
               <button
                 type="button"
                 onClick={onFallbackManual}
-                className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[13.5px] cursor-pointer"
+                className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[13px] cursor-pointer"
               >
                 <PenLine className="w-4 h-4" />
                 <span>Cadastrar manualmente</span>
@@ -156,7 +156,7 @@ export function BarcodeScannerModal({
               {(starting || busyIsbn) && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--camera-scrim)] text-white px-4 text-center">
                   <Camera className="w-6 h-6 animate-pulse" />
-                  <p className="text-[13.5px] font-medium">
+                  <p className="text-[14px] font-medium">
                     {busyIsbn
                       ? `Consultando ISBN ${busyIsbn} nas bases externas...`
                       : 'Iniciando câmera traseira...'}

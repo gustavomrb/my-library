@@ -179,7 +179,7 @@ export function SettingsPage() {
         <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
           Configurações
         </h1>
-        <p className="text-[13.5px] text-[var(--muted)] mt-1">
+        <p className="text-[14px] text-[var(--muted)] mt-1">
           Personalize sua saudação e gerencie o acesso da sua conta.
         </p>
       </header>

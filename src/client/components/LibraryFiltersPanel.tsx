@@ -101,7 +101,7 @@ function DesktopFilterDropdown<T extends string>({
         aria-haspopup="true"
         onClick={onToggleOpen}
         className={[
-          'inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer whitespace-nowrap',
+          'inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer whitespace-nowrap',
           count > 0 || isOpen
             ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30'
             : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border-strong)] hover:bg-[var(--bg)]',
@@ -126,7 +126,7 @@ function DesktopFilterDropdown<T extends string>({
           className="absolute left-0 mt-1.5 min-w-[210px] max-w-[260px] max-h-[260px] overflow-y-auto rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-card)] p-1.5 z-40 space-y-0.5"
         >
           {options.length === 0 ? (
-            <p className="px-3 py-2 text-[12.5px] text-[var(--muted)]">
+            <p className="px-3 py-2 text-[12px] text-[var(--muted)]">
               {emptyMessage ?? 'Nenhuma opção disponível.'}
             </p>
           ) : (
@@ -297,7 +297,7 @@ function FilterChipGroup<T extends string>({
 }: FilterChipGroupProps<T>) {
   return (
     <fieldset className="space-y-2">
-      <legend className="text-[12.5px] font-bold uppercase tracking-wide text-[var(--muted)]">
+      <legend className="text-[13px] font-bold uppercase tracking-wide text-[var(--muted)]">
         {title}
       </legend>
       <div role="group" aria-label={`Filtrar por ${title}`} className="flex flex-wrap gap-1.5">
@@ -385,7 +385,7 @@ export function MobileFiltersSheet({
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
           <fieldset className="space-y-2">
-            <legend className="text-[12.5px] font-bold uppercase tracking-wide text-[var(--muted)]">
+            <legend className="text-[13px] font-bold uppercase tracking-wide text-[var(--muted)]">
               Favoritos
             </legend>
             <button
@@ -461,7 +461,7 @@ export function MobileFiltersSheet({
             type="button"
             disabled={activeFilterCount === 0}
             onClick={onClearFilters}
-            className="px-3.5 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--ink-2)] bg-[var(--bg)] hover:bg-[var(--soft)] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="px-3.5 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] bg-[var(--bg)] hover:bg-[var(--soft)] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             Limpar filtros
           </button>

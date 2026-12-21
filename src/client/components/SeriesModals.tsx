@@ -99,14 +99,14 @@ export function RenameSeriesModal({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-[13.5px] font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--bg)] cursor-pointer disabled:opacity-60"
+              className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-[13px] font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--bg)] cursor-pointer disabled:opacity-60"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2 text-[13.5px] cursor-pointer disabled:opacity-60"
+              className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2 text-[13px] cursor-pointer disabled:opacity-60"
             >
               {busy ? 'Salvando...' : 'Salvar nome'}
             </button>
@@ -172,7 +172,7 @@ export function IdentifySeriesModal({
     >
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
               <Sparkles className="w-3.5 h-3.5" />
               <span>Sugerido</span>
             </div>
@@ -234,7 +234,7 @@ export function IdentifySeriesModal({
           </div>
 
           {detection.knownVolumes.length > 0 && (
-            <p className="text-[12.5px] text-[var(--muted)]">
+            <p className="text-[12px] text-[var(--muted)]">
               Também foram encontrados{' '}
               <strong className="text-[var(--ink-2)]">{detection.knownVolumes.length}</strong>{' '}
               volumes conhecidos para acompanhar na tela da Série.
@@ -252,14 +252,14 @@ export function IdentifySeriesModal({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-[13.5px] font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--bg)] cursor-pointer disabled:opacity-60"
+              className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-[13px] font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--bg)] cursor-pointer disabled:opacity-60"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={busy}
-              className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2 text-[13.5px] cursor-pointer disabled:opacity-60"
+              className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2 text-[13px] cursor-pointer disabled:opacity-60"
             >
               {busy ? 'Vinculando...' : 'Vincular Série'}
             </button>

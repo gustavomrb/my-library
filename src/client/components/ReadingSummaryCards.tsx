@@ -29,7 +29,7 @@ export function FavoriteTogglePill({
       aria-pressed={isFavorite}
       onClick={onClick}
       className={[
-        'inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer disabled:opacity-50',
+        'inline-flex items-center gap-1.5 min-h-[44px] md:min-h-[34px] px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer disabled:opacity-50',
         isFavorite
           ? 'bg-[var(--accent-tint)] text-[var(--accent-dark)] border-[var(--accent)]/35'
           : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--ink)]',
@@ -67,7 +67,7 @@ function ReadingDateField({
       <div className="flex items-center justify-between gap-2">
         <label
           htmlFor={id}
-          className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ink-2)]"
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-2)]"
         >
           <Calendar className="w-3.5 h-3.5 text-[var(--muted)]" />
           <span>{label}</span>
@@ -123,7 +123,7 @@ export function ReadingProgressCard({
             <h2 className="font-display text-[15px] font-bold text-[var(--ink)]">
               Progresso de leitura
             </h2>
-            <p className="text-[13.5px] text-[var(--muted)] mt-0.5 tabular-nums">
+            <p className="text-[14px] text-[var(--muted)] mt-0.5 tabular-nums">
               {book.totalPages !== null && book.totalPages > 0 ? (
                 book.currentPage !== null ? (
                   <>
@@ -175,7 +175,7 @@ export function ReadingProgressCard({
             type="button"
             disabled={busy}
             onClick={onOpenAbandonment}
-            className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border-strong)] hover:bg-[var(--soft)] transition-colors cursor-pointer shrink-0"
+            className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border-strong)] hover:bg-[var(--soft)] transition-colors cursor-pointer shrink-0"
           >
             Editar motivo
           </button>
@@ -263,7 +263,7 @@ export function BookEvaluationCard({
           <div className="space-y-2">
             <label
               htmlFor="book-impression-text"
-              className="block text-[12.5px] font-semibold text-[var(--ink-2)]"
+              className="block text-[13px] font-semibold text-[var(--ink-2)]"
             >
               Impressão geral (100% privada)
             </label>
@@ -282,7 +282,7 @@ export function BookEvaluationCard({
                   type="button"
                   disabled={busy}
                   onClick={onClearImpression}
-                  className="min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-xl text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
+                  className="min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-xl text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
                 >
                   Limpar impressão
                 </button>
@@ -301,7 +301,7 @@ export function BookEvaluationCard({
           </div>
         </div>
       ) : (
-        <p className="text-[13.5px] text-[var(--muted)] leading-relaxed">
+        <p className="text-[14px] text-[var(--muted)] leading-relaxed">
           A Avaliação e o Favorito ficam disponíveis assim que você iniciar a leitura deste Livro.
         </p>
       )}

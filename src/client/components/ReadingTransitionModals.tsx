@@ -149,7 +149,7 @@ export function ProgressModal({
             onClick={() => setMode('page')}
             aria-pressed={mode === 'page'}
             className={[
-              'px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer',
+              'px-3.5 py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
               mode === 'page'
                 ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-transparent'
                 : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--ink)]',
@@ -162,7 +162,7 @@ export function ProgressModal({
             onClick={() => setMode('percent')}
             aria-pressed={mode === 'percent'}
             className={[
-              'px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer',
+              'px-3.5 py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
               mode === 'percent'
                 ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-transparent'
                 : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:text-[var(--ink)]',
@@ -172,7 +172,7 @@ export function ProgressModal({
           </button>
         </div>
       ) : (
-        <p className="text-[12.5px] text-[var(--muted)] bg-[var(--bg)] rounded-xl px-3 py-2">
+        <p className="text-[12px] text-[var(--muted)] bg-[var(--bg)] rounded-xl px-3 py-2">
           Total de páginas não informado — acompanhando diretamente em percentual (0–100%).
         </p>
       )}
@@ -185,7 +185,7 @@ export function ProgressModal({
             <>
               <label
                 htmlFor="progress-page-input"
-                className="block text-[12.5px] font-semibold text-[var(--ink-2)]"
+                className="block text-[13px] font-semibold text-[var(--ink-2)]"
               >
                 Página atual
               </label>
@@ -208,7 +208,7 @@ export function ProgressModal({
             <>
               <label
                 htmlFor="progress-percent-input"
-                className="block text-[12.5px] font-semibold text-[var(--ink-2)]"
+                className="block text-[13px] font-semibold text-[var(--ink-2)]"
               >
                 Percentual concluído (%)
               </label>
@@ -257,7 +257,7 @@ export function ProgressModal({
             type="button"
             disabled={busy}
             onClick={() => void onMarkAsRead()}
-            className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-1.5 text-[12.5px] shrink-0 cursor-pointer"
+            className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-1.5 text-[13px] shrink-0 cursor-pointer"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Marcar como Lido</span>
@@ -270,7 +270,7 @@ export function ProgressModal({
           type="button"
           disabled={busy}
           onClick={onClose}
-          className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Cancelar
         </button>
@@ -278,7 +278,7 @@ export function ProgressModal({
           type="button"
           disabled={busy}
           onClick={() => void handleSubmit()}
-          className="soft-btn-primary px-5 py-2.5 text-[13.5px] cursor-pointer"
+          className="soft-btn-primary px-5 py-2.5 text-[13px] cursor-pointer"
         >
           {busy ? 'Salvando...' : 'Salvar progresso'}
         </button>
@@ -316,7 +316,7 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
       <div className="space-y-4">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12.5px] font-semibold text-[var(--ink-2)]">
+            <span className="text-[13px] font-semibold text-[var(--ink-2)]">
               Pontuação em estrelas (opcional)
             </span>
             <FavoriteTogglePill
@@ -336,7 +336,7 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
         <div className="space-y-1.5">
           <label
             htmlFor="closure-impression"
-            className="block text-[12.5px] font-semibold text-[var(--ink-2)]"
+            className="block text-[13px] font-semibold text-[var(--ink-2)]"
           >
             Impressão geral (opcional, privada)
           </label>
@@ -354,7 +354,7 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="closure-finished-at"
-              className="block text-[12.5px] font-semibold text-[var(--ink-2)]"
+              className="block text-[13px] font-semibold text-[var(--ink-2)]"
             >
               Data de término
             </label>
@@ -384,7 +384,7 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
           type="button"
           disabled={busy}
           onClick={onSkip}
-          className="flex-1 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="flex-1 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Agora não
         </button>
@@ -399,7 +399,7 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
               finishedAt,
             })
           }
-          className="flex-[1.3] soft-btn-primary px-4 py-2.5 text-[13.5px] cursor-pointer"
+          className="flex-[1.3] soft-btn-primary px-4 py-2.5 text-[13px] cursor-pointer"
         >
           {busy ? 'Salvando...' : 'Salvar fechamento'}
         </button>
@@ -444,7 +444,7 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
 
       <div className="space-y-4">
         <div className="space-y-2">
-          <span className="block text-[12.5px] font-semibold text-[var(--ink-2)]">
+          <span className="block text-[13px] font-semibold text-[var(--ink-2)]">
             Motivo de abandono (opcional)
           </span>
           <div className="flex flex-wrap gap-2">
@@ -457,7 +457,7 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
                   aria-pressed={selected}
                   onClick={() => setReason((prev) => (prev === code ? null : code))}
                   className={[
-                    'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors cursor-pointer',
+                    'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
                     selected
                       ? 'bg-[var(--accent)] text-white border-transparent'
                       : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border-strong)] hover:bg-[var(--soft)]',
@@ -473,7 +473,7 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
         <div className="space-y-1.5">
           <label
             htmlFor="abandonment-note-input"
-            className="block text-[12.5px] font-semibold text-[var(--ink-2)]"
+            className="block text-[13px] font-semibold text-[var(--ink-2)]"
           >
             Nota curta (opcional)
           </label>
@@ -489,7 +489,7 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
         </div>
 
         <div className="space-y-1.5">
-          <span className="block text-[12.5px] font-semibold text-[var(--ink-2)]">
+          <span className="block text-[13px] font-semibold text-[var(--ink-2)]">
             Estrelas (opcional)
           </span>
           <StarRatingInput
@@ -507,7 +507,7 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
           type="button"
           disabled={busy}
           onClick={onSkip}
-          className="flex-1 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="flex-1 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Agora não
         </button>
@@ -521,7 +521,7 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
               ratingHalfStars,
             })
           }
-          className="flex-[1.3] soft-btn-primary px-4 py-2.5 text-[13.5px] cursor-pointer"
+          className="flex-[1.3] soft-btn-primary px-4 py-2.5 text-[13px] cursor-pointer"
         >
           {busy ? 'Salvando...' : 'Salvar motivo'}
         </button>
@@ -562,7 +562,7 @@ export function ConfirmResetModal({
           type="button"
           disabled={busy}
           onClick={onCancel}
-          className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Cancelar
         </button>
@@ -570,7 +570,7 @@ export function ConfirmResetModal({
           type="button"
           disabled={busy}
           onClick={() => void onConfirm()}
-          className="px-4 py-2.5 rounded-xl text-[13.5px] font-display font-semibold bg-[var(--danger)] text-white hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+          className="px-4 py-2.5 rounded-xl text-[13px] font-display font-semibold bg-[var(--danger)] text-white hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
         >
           {busy ? 'Limpando...' : 'Limpar e voltar'}
         </button>

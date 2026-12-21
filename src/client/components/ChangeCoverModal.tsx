@@ -177,7 +177,7 @@ export function ChangeCoverModal({
           >
             Trocar capa
           </h2>
-          <p className="text-[12.5px] text-[var(--muted)] truncate">
+          <p className="text-[12px] text-[var(--muted)] truncate">
             {bookTitle || 'Escolha uma capa externa, envie uma foto ou use a capa tipográfica'}
           </p>
         </div>
@@ -210,10 +210,10 @@ export function ChangeCoverModal({
             </div>
             <div className="flex-1 min-w-0 space-y-1.5">
               <div>
-                <h3 className="text-[13.5px] font-bold text-[var(--ink)]">
+                <h3 className="text-[14px] font-bold text-[var(--ink)]">
                   Foto da câmera ou galeria
                 </h3>
-                <p className="text-[11.5px] text-[var(--muted)] leading-snug">
+                <p className="text-[12px] text-[var(--muted)] leading-snug">
                   Comprimida automaticamente (máx. 600px, até 300 KB).
                 </p>
               </div>
@@ -230,7 +230,7 @@ export function ChangeCoverModal({
                 type="button"
                 disabled={isBusy || !isOnline}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] border border-[var(--border-strong)] text-[var(--ink)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] border border-[var(--border-strong)] text-[var(--ink)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
               >
                 {compressing || applyingAction === 'upload' ? (
                   <>
@@ -259,8 +259,8 @@ export function ChangeCoverModal({
             </div>
             <div className="flex-1 min-w-0 space-y-1.5">
               <div>
-                <h3 className="text-[13.5px] font-bold text-[var(--ink)]">Capa tipográfica</h3>
-                <p className="text-[11.5px] text-[var(--muted)] leading-snug">
+                <h3 className="text-[14px] font-bold text-[var(--ink)]">Capa tipográfica</h3>
+                <p className="text-[12px] text-[var(--muted)] leading-snug">
                   Estilo editorial suave com título e Autor.
                 </p>
               </div>
@@ -268,7 +268,7 @@ export function ChangeCoverModal({
                 type="button"
                 disabled={isBusy || currentCoverSource === 'typographic'}
                 onClick={() => void handleSelectTypographic()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--surface)] border border-[var(--border-strong)] text-[var(--ink)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] border border-[var(--border-strong)] text-[var(--ink)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer disabled:opacity-60"
               >
                 {applyingAction === 'typographic' ? (
                   <>
@@ -294,7 +294,7 @@ export function ChangeCoverModal({
         {/* Busca externa de capas */}
         <section aria-label="Buscar capas externas" className="space-y-3">
           <div className="space-y-1">
-            <h3 className="text-[13.5px] font-bold text-[var(--ink)]">
+            <h3 className="text-[14px] font-bold text-[var(--ink)]">
               Buscar capa nas bases externas
             </h3>
             <p className="text-[12px] text-[var(--muted)]">
@@ -312,7 +312,7 @@ export function ChangeCoverModal({
                 placeholder="Título, Autor ou ISBN..."
                 aria-label="Buscar capa externa"
                 disabled={isBusy}
-                className="w-full pl-9 pr-3 py-2 rounded-xl text-[13.5px] bg-[var(--bg)] border border-[var(--border)] text-[var(--ink)] placeholder:text-[var(--muted)]/80 outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30"
+                className="w-full pl-9 pr-3 py-2 rounded-xl text-[14px] bg-[var(--bg)] border border-[var(--border)] text-[var(--ink)] placeholder:text-[var(--muted)]/80 outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30"
               />
             </div>
             <button
@@ -386,7 +386,7 @@ export function ChangeCoverModal({
             </ul>
           ) : hasSearched && !searchError ? (
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)]/50 p-5 text-center space-y-1">
-              <p className="text-[13.5px] font-semibold text-[var(--ink)]">
+              <p className="text-[14px] font-semibold text-[var(--ink)]">
                 Nenhuma capa encontrada
               </p>
               <p className="text-[12px] text-[var(--muted)]">

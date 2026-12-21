@@ -32,7 +32,7 @@ export function AppShell() {
     <div className="min-h-screen flex bg-[var(--bg)] text-[var(--ink)]">
       <a
         href="#conteudo-principal"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[var(--accent)] focus:text-white focus:font-display focus:font-semibold focus:text-[13.5px] focus:shadow-[var(--shadow-accent)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--accent-dark)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2.5 focus:rounded-xl focus:bg-[var(--accent)] focus:text-white focus:font-display focus:font-semibold focus:text-[13px] focus:shadow-[var(--shadow-accent)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--accent-dark)]"
       >
         Pular para o conteúdo principal
       </a>
@@ -110,7 +110,7 @@ export function AppShell() {
             role="status"
             aria-live="polite"
             data-testid="sync-status-indicator"
-            className="mb-4 inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-[12.5px] font-medium text-[var(--ink-2)] shadow-[var(--shadow-sm)]"
+            className="mb-4 inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--ink-2)] shadow-[var(--shadow-sm)]"
           >
             {!isOnline ? (
               <>
@@ -172,7 +172,7 @@ export function AppShell() {
               end={end}
               className={({ isActive }) =>
                 [
-                  'flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] rounded-full text-[12.5px] font-semibold transition-colors',
+                  'flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] rounded-full text-[13px] font-semibold transition-colors',
                   isActive
                     ? 'bg-[var(--soft)] text-[var(--accent-dark)] px-2.5 sm:px-3.5 min-w-0'
                     : 'text-[var(--muted)] px-2.5 sm:px-3 hover:text-[var(--ink)] shrink-0',

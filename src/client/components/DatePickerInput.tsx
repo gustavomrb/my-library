@@ -524,7 +524,7 @@ export function DatePickerInput({
                   aria-label="Mês"
                   value={viewMonth}
                   onChange={(e) => setViewMonth(Number(e.target.value))}
-                  className="h-11 md:h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[12.5px] font-display font-semibold text-[var(--ink)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30 cursor-pointer"
+                  className="h-11 md:h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[13px] font-display font-semibold text-[var(--ink)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30 cursor-pointer"
                 >
                   {PT_BR_MONTHS.map((monthName, idx) => (
                     <option key={monthName} value={idx + 1}>
@@ -537,7 +537,7 @@ export function DatePickerInput({
                   aria-label="Ano"
                   value={viewYear}
                   onChange={(e) => setViewYear(Number(e.target.value))}
-                  className="h-11 md:h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[12.5px] font-display font-semibold text-[var(--ink)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30 cursor-pointer"
+                  className="h-11 md:h-8 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-2 text-[13px] font-display font-semibold text-[var(--ink)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30 cursor-pointer"
                 >
                   {yearOptions.map((yearOption) => (
                     <option key={yearOption} value={yearOption}>
@@ -598,7 +598,7 @@ export function DatePickerInput({
                             onFocus={() => setActiveDateIso(cell.iso)}
                             onClick={() => handleSelectIso(cell.iso)}
                             className={[
-                              'w-full h-11 md:h-8 rounded-xl text-[12.5px] transition-colors cursor-pointer grid place-items-center',
+                              'w-full h-11 md:h-8 rounded-xl text-[13px] transition-colors cursor-pointer grid place-items-center',
                               isSelected
                                 ? 'bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-sm)]'
                                 : isToday
@@ -679,7 +679,7 @@ export function DatePickerInput({
         </button>
       </div>
       {invalid && (
-        <p id={errorId} role="alert" className="mt-1 text-[11.5px] font-medium text-[var(--danger)]">
+        <p id={errorId} role="alert" className="mt-1 text-[12px] font-medium text-[var(--danger)]">
           Data inválida. Use o formato dd/mm/aaaa.
         </p>
       )}

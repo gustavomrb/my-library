@@ -76,7 +76,7 @@ export function RecommendationCardItem({
         </div>
       </div>
 
-      <p className="text-[13.5px] leading-relaxed text-[var(--ink-2)] bg-[var(--bg)] rounded-[14px] px-3.5 py-2.5">
+      <p className="text-[14px] leading-relaxed text-[var(--ink-2)] bg-[var(--bg)] rounded-[14px] px-3.5 py-2.5">
         {card.reason}
       </p>
 
@@ -86,7 +86,7 @@ export function RecommendationCardItem({
             type="button"
             onClick={() => setSynopsisExpanded((prev) => !prev)}
             aria-expanded={synopsisExpanded}
-            className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 text-[12.5px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
           >
             {synopsisExpanded ? (
               <>
@@ -112,14 +112,14 @@ export function RecommendationCardItem({
       <div className="mt-auto pt-1 flex flex-wrap items-center gap-2">
         {card.status === 'saved_wishlist' ? (
           <div className="flex flex-wrap items-center justify-between gap-2 w-full rounded-[14px] bg-[var(--desejos-bg)] px-3 py-2">
-            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--desejos-fg)]">
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--desejos-fg)]">
               <BookmarkCheck className="w-4 h-4" />
               Salvo na Lista de desejos
             </span>
             {card.savedBookId && (
               <Link
                 to={`/livros/${card.savedBookId}`}
-                className="text-[12.5px] font-semibold text-[var(--accent-dark)] hover:underline"
+                className="text-[13px] font-semibold text-[var(--accent-dark)] hover:underline"
               >
                 Abrir ficha
               </Link>
@@ -127,14 +127,14 @@ export function RecommendationCardItem({
           </div>
         ) : card.status === 'saved_read' ? (
           <div className="flex flex-wrap items-center justify-between gap-2 w-full rounded-[14px] bg-[var(--acervo-bg)] px-3 py-2">
-            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--acervo-fg)]">
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--acervo-fg)]">
               <BookCheck className="w-4 h-4" />
               Registrado como Lido
             </span>
             {card.savedBookId && (
               <Link
                 to={`/livros/${card.savedBookId}`}
-                className="text-[12.5px] font-semibold text-[var(--acervo-fg)] hover:underline"
+                className="text-[13px] font-semibold text-[var(--acervo-fg)] hover:underline"
               >
                 Abrir ficha
               </Link>
@@ -146,7 +146,7 @@ export function RecommendationCardItem({
               type="button"
               disabled={busy}
               onClick={() => onSaveWishlist(card)}
-              className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 md:px-3.5 py-2 text-[12.5px] cursor-pointer"
+              className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 md:px-3.5 py-2 text-[13px] cursor-pointer"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
               Quero ler
@@ -156,7 +156,7 @@ export function RecommendationCardItem({
               type="button"
               disabled={busy}
               onClick={() => onOpenAlreadyRead(card)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 rounded-xl bg-[var(--soft)] text-[var(--accent-dark)] px-4 md:px-3.5 py-2 text-[12.5px] font-semibold hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 rounded-xl bg-[var(--soft)] text-[var(--accent-dark)] px-4 md:px-3.5 py-2 text-[13px] font-semibold hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
             >
               <BookCheck className="w-3.5 h-3.5" />
               Já li

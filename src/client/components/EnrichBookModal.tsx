@@ -362,7 +362,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
               <button
                 type="submit"
                 disabled={searching}
-                className="soft-btn-primary px-4 py-2 text-[13.5px] shrink-0 cursor-pointer"
+                className="soft-btn-primary px-4 py-2 text-[13px] shrink-0 cursor-pointer"
               >
                 {searching ? 'Buscando...' : 'Buscar'}
               </button>
@@ -429,7 +429,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
                             type="button"
                             disabled={selectingCandidateKey !== null || busy}
                             onClick={() => void handlePickCandidate(candidate)}
-                            className="soft-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                            className="soft-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                           >
                             <Check className="w-3.5 h-3.5" strokeWidth={2.4} />
                             <span>{isSelectingThis ? 'Carregando...' : 'Selecionar'}</span>
@@ -448,7 +448,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
               type="button"
               disabled={busy}
               onClick={() => setSelected(null)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[12.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Voltar aos resultados</span>
@@ -468,7 +468,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
                 <div className="font-display text-[15px] font-bold text-[var(--ink)]">
                   {selected.title}
                 </div>
-                <div className="text-[12.5px] text-[var(--muted)]">
+                <div className="text-[12px] text-[var(--muted)]">
                   {selected.authors.join(', ')}
                 </div>
                 {selected.externalRating !== null && (
@@ -484,7 +484,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
             </div>
 
             <div className="space-y-2">
-              <p className="text-[12.5px] font-semibold text-[var(--ink-2)]">
+              <p className="text-[12px] font-semibold text-[var(--ink-2)]">
                 Selecione os campos para aplicar:
               </p>
 
@@ -510,7 +510,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
               ))}
             </div>
 
-            <p className="text-[12.5px] text-[var(--muted)] bg-[var(--bg)] rounded-xl px-3.5 py-2.5 leading-relaxed">
+            <p className="text-[12px] text-[var(--muted)] bg-[var(--bg)] rounded-xl px-3.5 py-2.5 leading-relaxed">
               Seus dados pessoais (Situação de posse, Estado de leitura, Progresso de leitura,
               Avaliação, Favorito, Prateleiras e Anotações) serão preservados.
             </p>
@@ -524,7 +524,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
           type="button"
           disabled={busy}
           onClick={onClose}
-          className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+          className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Cancelar
         </button>
@@ -533,7 +533,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
             type="button"
             disabled={busy || !hasAnySelectedField}
             onClick={() => void handleConfirmApply()}
-            className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13.5px] cursor-pointer disabled:opacity-50"
+            className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px] cursor-pointer disabled:opacity-50"
           >
             <Check className="w-4 h-4" strokeWidth={2.5} />
             <span>{busy ? 'Aplicando...' : 'Aplicar dados'}</span>

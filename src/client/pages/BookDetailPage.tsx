@@ -690,7 +690,7 @@ export function BookDetailPage() {
           </p>
           <Link
             to="/biblioteca"
-            className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px]"
+            className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px]"
           >
             Voltar para Biblioteca
           </Link>
@@ -727,7 +727,7 @@ export function BookDetailPage() {
       <div className="flex items-center justify-between gap-3">
         <Link
           to={returnTo}
-          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{backLabel}</span>
@@ -767,7 +767,7 @@ export function BookDetailPage() {
                   menu.closeMenu();
                   setActiveModal('change-cover');
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
               >
                 <ImageIcon className="w-4 h-4 shrink-0" />
                 <span>Trocar capa</span>
@@ -780,7 +780,7 @@ export function BookDetailPage() {
                   menu.closeMenu();
                   setActiveModal('enrich');
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
               >
                 <Search className="w-4 h-4 shrink-0" />
                 <span>Buscar dados nas bases</span>
@@ -791,7 +791,7 @@ export function BookDetailPage() {
                 tabIndex={-1}
                 disabled={identifyingSeries}
                 onClick={() => void handleIdentifySeries()}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer disabled:opacity-60"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer disabled:opacity-60"
               >
                 <Sparkles className="w-4 h-4 shrink-0" />
                 <span>{identifyingSeries ? 'Identificando série...' : 'Identificar série'}</span>
@@ -804,7 +804,7 @@ export function BookDetailPage() {
                   menu.closeMenu();
                   setConfirmDeleteOpen(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors text-left cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors text-left cursor-pointer"
               >
                 <Trash2 className="w-4 h-4 shrink-0" />
                 <span>Excluir Livro</span>
@@ -832,7 +832,7 @@ export function BookDetailPage() {
           <div className="flex-1 min-w-0 space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h1 className="font-display text-[22px] sm:text-[28px] font-bold tracking-[-0.025em] leading-tight text-[var(--ink)] break-words">
+                <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] leading-[1.2] text-[var(--ink)] break-words">
                   {book.title}
                 </h1>
                 <p className="text-[14px] text-[var(--muted)] mt-1">
@@ -899,7 +899,7 @@ export function BookDetailPage() {
                     void handleOwnershipChange(e.target.value as OwnershipStatus);
                   }}
                   className={[
-                    'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[12.5px] font-semibold border cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors',
+                    'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors',
                     OWNERSHIP_PILL_STYLE[book.ownershipStatus],
                   ].join(' ')}
                 >
@@ -923,7 +923,7 @@ export function BookDetailPage() {
                   onChange={(e) => {
                     void handleReadingStatusChange(e.target.value as ReadingStatus);
                   }}
-                  className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[12.5px] font-semibold border border-[var(--accent)]/25 bg-[var(--soft)] text-[var(--accent-dark)] cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors"
+                  className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border border-[var(--accent)]/25 bg-[var(--soft)] text-[var(--accent-dark)] cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors"
                 >
                   {READING_STATUSES.map((status) => (
                     <option key={status} value={status}>
@@ -1015,7 +1015,7 @@ export function BookDetailPage() {
           className="rounded-[20px] bg-[var(--accent-tint)] border border-[var(--accent)]/25 p-4 flex flex-wrap items-center justify-between gap-3"
         >
           <div>
-            <p className="font-display text-[14.5px] font-bold text-[var(--accent-dark)]">
+            <p className="font-display text-[15px] font-bold text-[var(--accent-dark)]">
               Você chegou a 100% da leitura!
             </p>
             <p className="text-[13px] text-[var(--ink-2)] mt-0.5">
@@ -1055,7 +1055,7 @@ export function BookDetailPage() {
               type="button"
               disabled={updatingBook}
               onClick={() => setRereadDateSuggestion(false)}
-              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[12.5px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] cursor-pointer"
             >
               Manter data atual
             </button>
@@ -1063,7 +1063,7 @@ export function BookDetailPage() {
               type="button"
               disabled={updatingBook}
               onClick={() => void handleDateChange('startedAt', getLocalTodayIsoDate())}
-              className="soft-btn-primary inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3.5 py-1.5 text-[12.5px] cursor-pointer"
+              className="soft-btn-primary inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3.5 py-1.5 text-[13px] cursor-pointer"
             >
               Atualizar para hoje
             </button>
@@ -1181,7 +1181,7 @@ export function BookDetailPage() {
                   {book.genres.map((genre) => (
                     <span
                       key={genre}
-                      className="px-3 py-1 rounded-full text-[12.5px] font-medium bg-[var(--soft)]/80 text-[var(--accent-dark)]"
+                      className="px-3 py-1 rounded-full text-[13px] font-medium bg-[var(--soft)]/80 text-[var(--accent-dark)]"
                     >
                       {genre}
                     </span>
@@ -1213,25 +1213,25 @@ export function BookDetailPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[var(--border)] text-[13px]">
               <div>
-                <div className="text-[11.5px] font-medium text-[var(--muted)]">Editora</div>
+                <div className="text-[12px] font-medium text-[var(--muted)]">Editora</div>
                 <div className="font-semibold text-[var(--ink)] mt-0.5">
                   {book.publisher ?? '—'}
                 </div>
               </div>
               <div>
-                <div className="text-[11.5px] font-medium text-[var(--muted)]">Ano</div>
+                <div className="text-[12px] font-medium text-[var(--muted)]">Ano</div>
                 <div className="font-semibold text-[var(--ink)] mt-0.5">
                   {book.publishedYear ?? '—'}
                 </div>
               </div>
               <div>
-                <div className="text-[11.5px] font-medium text-[var(--muted)]">Páginas</div>
+                <div className="text-[12px] font-medium text-[var(--muted)]">Páginas</div>
                 <div className="font-semibold text-[var(--ink)] mt-0.5">
                   {book.totalPages ?? '—'}
                 </div>
               </div>
               <div>
-                <div className="text-[11.5px] font-medium text-[var(--muted)]">Idioma</div>
+                <div className="text-[12px] font-medium text-[var(--muted)]">Idioma</div>
                 <div className="font-semibold text-[var(--ink)] mt-0.5">
                   {book.language ?? '—'}
                 </div>
@@ -1239,7 +1239,7 @@ export function BookDetailPage() {
             </div>
 
             {(book.isbn || book.externalRating !== null) && (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border)] text-[12.5px]">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border)] text-[13px]">
                 {book.isbn ? (
                   <div className="text-[var(--muted)]">
                     ISBN: <span className="font-semibold text-[var(--ink)]">{book.isbn}</span>
@@ -1296,7 +1296,7 @@ export function BookDetailPage() {
             <button
               type="button"
               onClick={() => setForm(bookToFormState(book, linkedSeries?.name ?? ''))}
-              className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+              className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
             >
               Descartar alterações
             </button>
@@ -1450,7 +1450,7 @@ export function BookDetailPage() {
               type="button"
               disabled={deleting}
               onClick={() => setConfirmDeleteOpen(false)}
-              className="px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+              className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
             >
               Cancelar
             </button>
@@ -1458,7 +1458,7 @@ export function BookDetailPage() {
               type="button"
               disabled={deleting}
               onClick={() => void handleConfirmDelete()}
-              className="px-4 py-2.5 rounded-xl text-[13.5px] font-display font-semibold bg-[var(--danger)] text-white hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+              className="px-4 py-2.5 rounded-xl text-[13px] font-display font-semibold bg-[var(--danger)] text-white hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
             >
               {deleting ? 'Excluindo...' : 'Confirmar exclusão'}
             </button>

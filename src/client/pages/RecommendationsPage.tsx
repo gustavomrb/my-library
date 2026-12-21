@@ -214,7 +214,7 @@ export function RecommendationsPage() {
           <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
             Recomendações
           </h1>
-          <p className="text-[13.5px] text-[var(--muted)] mt-1">
+          <p className="text-[14px] text-[var(--muted)] mt-1">
             Descobertas fora da sua Biblioteca, mantendo suas Anotações e textos livres 100%
             privados.
           </p>
@@ -225,7 +225,7 @@ export function RecommendationsPage() {
             type="button"
             disabled={generating}
             onClick={() => void handleGenerate()}
-            className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px] cursor-pointer self-start sm:self-auto"
+            className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer self-start sm:self-auto"
           >
             <RefreshCw className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
             {generating
@@ -302,20 +302,20 @@ export function RecommendationsPage() {
             <strong className="text-[var(--ink-2)]">Avaliação</strong>).
           </p>
 
-          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--soft)] px-3.5 py-1.5 text-[12.5px] font-semibold text-[var(--ink-2)] tabular-nums">
+          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--soft)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--ink-2)] tabular-nums">
             {signalCount} de {MIN_BOOKS_WITH_SIGNAL} Livros com sinal
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <Link
               to="/adicionar"
-              className="soft-btn-primary inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px]"
+              className="soft-btn-primary inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px]"
             >
               Adicionar Livro
             </Link>
             <Link
               to="/biblioteca"
-              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 rounded-xl bg-[var(--soft)] text-[var(--accent-dark)] px-4 py-2.5 text-[13.5px] font-semibold hover:bg-[var(--soft-hover)] transition-colors"
+              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 rounded-xl bg-[var(--soft)] text-[var(--accent-dark)] px-4 py-2.5 text-[13px] font-semibold hover:bg-[var(--soft-hover)] transition-colors"
             >
               Ir para Biblioteca
             </Link>
@@ -333,7 +333,7 @@ export function RecommendationsPage() {
             Você já tem {signalCount} Livros com sinal na Biblioteca. Gere sua primeira leva de
             Recomendações validadas contra bases reais de livros.
           </p>
-          <p className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] text-[var(--muted)]">
+          <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
             <ShieldCheck className="w-4 h-4 text-[var(--acervo-fg)]" />
             Suas Anotações, impressões pessoais e nomes de Prateleiras nunca saem da sua conta.
           </p>
@@ -341,7 +341,7 @@ export function RecommendationsPage() {
             type="button"
             disabled={generating}
             onClick={() => void handleGenerate()}
-            className="soft-btn-primary mt-5 inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-5 py-2.5 text-[13.5px] cursor-pointer"
+            className="soft-btn-primary mt-5 inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-5 py-2.5 text-[13px] cursor-pointer"
           >
             <RefreshCw className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
             {generating ? 'Gerando recomendações...' : 'Gerar recomendações'}
@@ -358,7 +358,7 @@ export function RecommendationsPage() {
                 >
                   Para você
                 </h2>
-                <span className="text-[12.5px] text-[var(--muted)] tabular-nums">
+                <span className="text-[12px] text-[var(--muted)] tabular-nums">
                   {cache.payload.forYou.length}{' '}
                   {cache.payload.forYou.length === 1 ? 'Recomendação' : 'Recomendações'}
                 </span>
@@ -392,7 +392,7 @@ export function RecommendationsPage() {
                 >
                   Porque você leu {group.anchorBookTitle}
                 </h2>
-                <span className="text-[12.5px] text-[var(--muted)] tabular-nums">
+                <span className="text-[12px] text-[var(--muted)] tabular-nums">
                   {group.items.length}{' '}
                   {group.items.length === 1 ? 'Recomendação' : 'Recomendações'}
                 </span>

@@ -422,7 +422,7 @@ export function LibraryPage() {
           <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
             Biblioteca
           </h1>
-          <p className="text-[13.5px] text-[var(--muted)] mt-1">
+          <p className="text-[14px] text-[var(--muted)] mt-1">
             Todos os seus Livros, Acervo, Lista de desejos, Prateleiras e Séries.
           </p>
         </div>
@@ -431,7 +431,7 @@ export function LibraryPage() {
           <button
             type="button"
             onClick={openCreateShelfModal}
-            className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px] self-start sm:self-auto cursor-pointer"
+            className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] self-start sm:self-auto cursor-pointer"
           >
             <FolderPlus className="w-4 h-4" strokeWidth={2.2} />
             <span>Nova Prateleira</span>
@@ -439,7 +439,7 @@ export function LibraryPage() {
         ) : (
           <Link
             to={addBookLink}
-            className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px] self-start sm:self-auto"
+            className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" strokeWidth={2.4} />
             <span>Adicionar Livro</span>
@@ -482,7 +482,7 @@ export function LibraryPage() {
               {count !== null && (
                 <span
                   className={[
-                    'text-[11.5px] px-1.5 py-0.5 rounded-full tabular-nums',
+                    'text-[12px] px-1.5 py-0.5 rounded-full tabular-nums',
                     isActive
                       ? 'bg-white/75 text-[var(--accent-dark)]'
                       : 'bg-[var(--bg)] text-[var(--muted)]',
@@ -586,7 +586,7 @@ export function LibraryPage() {
           <DesktopFilterBar {...sharedFilterBarProps} />
 
           {!loading && hasSearchOrFilters && visibleBooks.length > 0 && (
-            <p className="text-[12.5px] text-[var(--muted)] tabular-nums">
+            <p className="text-[12px] text-[var(--muted)] tabular-nums">
               Exibindo <strong className="text-[var(--ink-2)]">{formatBookCount(visibleBooks.length)}</strong>
               {trimmedQuery ? ` para "${trimmedQuery}"` : ''}.
             </p>
@@ -652,7 +652,7 @@ export function LibraryPage() {
               <button
                 type="button"
                 onClick={handleClearSearchAndFilters}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" strokeWidth={2.2} />
                 <span>Limpar filtros</span>
@@ -662,7 +662,7 @@ export function LibraryPage() {
                 <button
                   type="button"
                   onClick={() => handleSelectSection('todos')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13.5px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border-strong)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border-strong)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
                 >
                   <BookMarked className="w-4 h-4" strokeWidth={2} />
                   <span>Buscar em toda a Biblioteca</span>
@@ -672,7 +672,7 @@ export function LibraryPage() {
               {trimmedQuery.length > 0 && (
                 <Link
                   to={addSearchedBookLink}
-                  className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13.5px]"
+                  className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px]"
                 >
                   <Plus className="w-4 h-4" strokeWidth={2.4} />
                   <span>{`Adicionar '${trimmedQuery}' à Biblioteca`}</span>

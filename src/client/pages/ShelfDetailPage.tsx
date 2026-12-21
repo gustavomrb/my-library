@@ -233,7 +233,7 @@ export function ShelfDetailPage() {
       <div className="space-y-5 max-w-[680px]">
         <Link
           to="/biblioteca?secao=prateleiras"
-          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Prateleiras</span>
@@ -248,7 +248,7 @@ export function ShelfDetailPage() {
           </p>
           <Link
             to="/biblioteca?secao=prateleiras"
-            className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px]"
+            className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px]"
           >
             Voltar para Prateleiras
           </Link>
@@ -263,7 +263,7 @@ export function ShelfDetailPage() {
       <div className="flex items-center justify-between gap-3">
         <Link
           to="/biblioteca?secao=prateleiras"
-          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Prateleiras</span>
@@ -304,7 +304,7 @@ export function ShelfDetailPage() {
                   setRenameError(null);
                   setRenameOpen(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
               >
                 <Pencil className="w-4 h-4 shrink-0" />
                 <span>Renomear Prateleira</span>
@@ -318,7 +318,7 @@ export function ShelfDetailPage() {
                   menu.closeMenu();
                   setDeleteOpen(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-semibold text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors text-left cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors text-left cursor-pointer"
               >
                 <Trash2 className="w-4 h-4 shrink-0" />
                 <span>Excluir Prateleira</span>
@@ -333,10 +333,10 @@ export function ShelfDetailPage() {
       {/* Cabeçalho da Prateleira */}
       <header className="soft-card rounded-[22px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink)] break-words">
+          <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] leading-[1.2] text-[var(--ink)] break-words">
             {shelf.name}
           </h1>
-          <p className="text-[13.5px] text-[var(--muted)] mt-1 tabular-nums">
+          <p className="text-[14px] text-[var(--muted)] mt-1 tabular-nums">
             {formatBookCount(shelfBooks.length)}
           </p>
         </div>
@@ -347,7 +347,7 @@ export function ShelfDetailPage() {
             setManageError(null);
             setManageOpen(true);
           }}
-          className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13.5px] self-start sm:self-auto cursor-pointer shrink-0"
+          className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] self-start sm:self-auto cursor-pointer shrink-0"
         >
           <FolderKanban className="w-4 h-4" strokeWidth={2.2} />
           <span>Gerenciar livros</span>

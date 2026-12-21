@@ -347,7 +347,7 @@ export function SeriesDetailPage() {
 
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-bold bg-[var(--soft)] text-[var(--accent-dark)]">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-bold bg-[var(--soft)] text-[var(--accent-dark)]">
                   {volumeBadge}
                 </span>
                 <span
@@ -367,7 +367,7 @@ export function SeriesDetailPage() {
               </div>
 
               <div>
-                <h3 className="font-display text-[15.5px] font-bold text-[var(--ink)] group-hover:text-[var(--accent-dark)] transition-colors truncate">
+                <h3 className="font-display text-[15px] font-bold text-[var(--ink)] group-hover:text-[var(--accent-dark)] transition-colors truncate">
                   {book.title}
                 </h3>
                 <p className="text-[13px] text-[var(--muted)] truncate">
@@ -413,7 +413,7 @@ export function SeriesDetailPage() {
 
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-bold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-bold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]">
                   {volumeBadge}
                 </span>
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--bg)] text-[var(--muted)] border border-dashed border-[var(--border-strong)]">
@@ -421,7 +421,7 @@ export function SeriesDetailPage() {
                 </span>
               </div>
 
-              <h3 className="font-display text-[15.5px] font-bold text-[var(--ink)] truncate">
+              <h3 className="font-display text-[15px] font-bold text-[var(--ink)] truncate">
                 {volume.title}
               </h3>
               {volume.authors.length > 0 && (
@@ -447,7 +447,7 @@ export function SeriesDetailPage() {
               type="button"
               disabled={isBusy}
               onClick={() => void handleAddMissingToListaDeDesejos(volume)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 rounded-xl text-[12.5px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
               <span>+ Lista de desejos</span>
@@ -456,7 +456,7 @@ export function SeriesDetailPage() {
               type="button"
               disabled={isBusy}
               onClick={() => handleAddMissingToLibrary(volume)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 rounded-xl text-[12.5px] font-semibold border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 rounded-xl text-[13px] font-semibold border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>+ Adicionar</span>
@@ -466,7 +466,7 @@ export function SeriesDetailPage() {
               disabled={isBusy}
               onClick={() => void handleDismissKnownVolume(volume)}
               aria-label={`Dispensar ${volume.title}`}
-              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 rounded-xl text-[12.5px] font-medium text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 rounded-xl text-[13px] font-medium text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60"
             >
               <EyeOff className="w-3.5 h-3.5" />
               <span>Dispensar</span>
@@ -496,7 +496,7 @@ export function SeriesDetailPage() {
       <div className="space-y-4">
         <Link
           to="/biblioteca?secao=series"
-          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Séries</span>
@@ -522,7 +522,7 @@ export function SeriesDetailPage() {
       <div className="flex items-center justify-between gap-3">
         <Link
           to="/biblioteca?secao=series"
-          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13.5px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+          className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Voltar para Séries</span>
@@ -560,7 +560,7 @@ export function SeriesDetailPage() {
                 tabIndex={-1}
                 disabled={refreshing}
                 onClick={() => void handleRefreshKnownVolumes()}
-                className="w-full px-3.5 py-2.5 text-left text-[13.5px] font-medium text-[var(--ink)] hover:bg-[var(--soft)] flex items-center gap-2.5 cursor-pointer disabled:opacity-60"
+                className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-[var(--ink)] hover:bg-[var(--soft)] flex items-center gap-2.5 cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw
                   className={`w-4 h-4 text-[var(--accent-dark)] ${refreshing ? 'animate-spin' : ''}`}
@@ -576,7 +576,7 @@ export function SeriesDetailPage() {
                   setRenameError(null);
                   setRenameOpen(true);
                 }}
-                className="w-full px-3.5 py-2.5 text-left text-[13.5px] font-medium text-[var(--ink)] hover:bg-[var(--soft)] flex items-center gap-2.5 cursor-pointer"
+                className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-[var(--ink)] hover:bg-[var(--soft)] flex items-center gap-2.5 cursor-pointer"
               >
                 <Pencil className="w-4 h-4 text-[var(--muted)]" />
                 <span>Renomear Série</span>
@@ -589,13 +589,13 @@ export function SeriesDetailPage() {
       <header className="soft-card rounded-[22px] p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div>
-            <h1 className="font-display text-[24px] sm:text-[28px] font-bold tracking-[-0.03em] leading-tight text-[var(--ink)] break-words">
+            <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] leading-[1.2] text-[var(--ink)] break-words">
               {series.name}
             </h1>
           </div>
 
           {refreshing && (
-            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--accent-dark)] bg-[var(--soft)] px-3 py-1.5 rounded-full self-start">
+            <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--accent-dark)] bg-[var(--soft)] px-3 py-1.5 rounded-full self-start">
               <RefreshCw className="w-3.5 h-3.5 animate-spin" />
               <span>Atualizando volumes...</span>
             </span>
@@ -607,25 +607,25 @@ export function SeriesDetailPage() {
           className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1"
         >
           <div className="rounded-2xl bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2.5">
-            <dt className="text-[11.5px] font-medium text-[var(--muted)]">Na Biblioteca</dt>
+            <dt className="text-[12px] font-medium text-[var(--muted)]">Na Biblioteca</dt>
             <dd className="font-display text-[19px] font-bold text-[var(--ink)] mt-0.5 tabular-nums">
               {summary.totalInLibrary}
             </dd>
           </div>
           <div className="rounded-2xl bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2.5">
-            <dt className="text-[11.5px] font-medium text-[var(--muted)]">No acervo</dt>
+            <dt className="text-[12px] font-medium text-[var(--muted)]">No acervo</dt>
             <dd className="font-display text-[19px] font-bold text-[var(--ink)] mt-0.5 tabular-nums">
               {summary.ownedCount}
             </dd>
           </div>
           <div className="rounded-2xl bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2.5">
-            <dt className="text-[11.5px] font-medium text-[var(--muted)]">Lidos</dt>
+            <dt className="text-[12px] font-medium text-[var(--muted)]">Lidos</dt>
             <dd className="font-display text-[19px] font-bold text-[var(--ink)] mt-0.5 tabular-nums">
               {summary.readCount}
             </dd>
           </div>
           <div className="rounded-2xl bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2.5">
-            <dt className="text-[11.5px] font-medium text-[var(--muted)]">Faltantes</dt>
+            <dt className="text-[12px] font-medium text-[var(--muted)]">Faltantes</dt>
             <dd className="font-display text-[19px] font-bold text-[var(--accent-dark)] mt-0.5 tabular-nums">
               {summary.missingCount}
             </dd>
@@ -642,7 +642,7 @@ export function SeriesDetailPage() {
               <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
                 Série principal
               </h2>
-              <span className="text-[12.5px] text-[var(--muted)] tabular-nums">
+              <span className="text-[12px] text-[var(--muted)] tabular-nums">
                 {mainItems.length} {mainItems.length === 1 ? 'volume' : 'volumes'}
               </span>
             </div>
@@ -659,7 +659,7 @@ export function SeriesDetailPage() {
               <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
                 Extras e derivados
               </h2>
-              <span className="text-[12.5px] text-[var(--muted)] tabular-nums">
+              <span className="text-[12px] text-[var(--muted)] tabular-nums">
                 {extraItems.length} {extraItems.length === 1 ? 'volume' : 'volumes'}
               </span>
             </div>

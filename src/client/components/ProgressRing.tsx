@@ -57,8 +57,7 @@ export function ProgressRing({
       </svg>
       <span
         aria-hidden="true"
-        className="absolute font-display font-bold text-[var(--ink)] tabular-nums"
-        style={{ fontSize: size >= 52 ? '12.5px' : '10.5px' }}
+        className="absolute font-display text-[12px] font-bold text-[var(--ink)] tabular-nums"
       >
         {clamped}%
       </span>

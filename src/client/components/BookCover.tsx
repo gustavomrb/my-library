@@ -67,7 +67,7 @@ export function BookCover({
               className={
                 compact
                   ? 'font-display text-[7px] leading-[1.15] font-bold tracking-[-0.01em] line-clamp-3 break-words'
-                  : 'font-display text-[12px] sm:text-[13.5px] leading-[1.18] font-bold tracking-[-0.02em] line-clamp-4 break-words'
+                  : 'font-display text-[12px] sm:text-[13px] leading-[1.18] font-bold tracking-[-0.02em] line-clamp-4 break-words'
               }
             >
               {title}

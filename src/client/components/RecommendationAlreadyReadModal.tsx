@@ -64,7 +64,7 @@ export function RecommendationAlreadyReadModal({
 
         <div className="space-y-3 pt-1">
           <div>
-            <p className="text-[12.5px] font-semibold text-[var(--ink-2)] mb-1.5">
+            <p className="text-[12px] font-semibold text-[var(--ink-2)] mb-1.5">
               Avaliação (opcional)
             </p>
             <StarRatingInput

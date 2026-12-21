@@ -104,10 +104,10 @@ export function BookGrid({ books, ariaLabel, returnTo, onBookOpen }: BookGridPro
               </div>
 
               <div className="space-y-0.5 px-0.5">
-                <h2 className="font-display text-[13px] sm:text-[13.5px] font-bold leading-snug text-[var(--ink)] line-clamp-2 group-hover:text-[var(--accent-dark)] transition-colors">
+                <h2 className="font-display text-[13px] sm:text-[14px] font-bold leading-snug text-[var(--ink)] line-clamp-2 group-hover:text-[var(--accent-dark)] transition-colors">
                   {book.title}
                 </h2>
-                <p className="text-[11.5px] sm:text-[12px] text-[var(--muted)] line-clamp-1">
+                <p className="text-[12px] text-[var(--muted)] line-clamp-1">
                   {book.authors.join(', ')}
                 </p>
               </div>
