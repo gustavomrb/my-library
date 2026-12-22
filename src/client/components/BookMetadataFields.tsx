@@ -592,7 +592,7 @@ export function BookMetadataFields({
             type="button"
             aria-expanded={detailsOpen}
             onClick={() => setDetailsOpen((prev) => !prev)}
-            className="w-full flex items-center justify-between py-2 text-left text-[14px] font-display font-bold text-[var(--ink)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between min-h-[44px] md:min-h-0 py-2 text-left text-[14px] font-display font-bold text-[var(--ink)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
           >
             <span>Mais detalhes</span>
             <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--muted)]">

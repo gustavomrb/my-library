@@ -293,7 +293,7 @@ export function ManageShelfBooksModal({
             </p>
             <Link
               to="/adicionar"
-              className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[13px]"
+              className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 text-[13px]"
             >
               Adicionar primeiro Livro
             </Link>

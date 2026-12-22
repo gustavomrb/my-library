@@ -57,7 +57,7 @@ export function HomeReadingCarousel({
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             to="/biblioteca?secao=acervo&estado=nao_iniciado"
-            className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13px]"
+            className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px]"
           >
             <BookMarked className="w-4 h-4" strokeWidth={2.2} />
             <span>Não iniciados no Acervo</span>
@@ -65,7 +65,7 @@ export function HomeReadingCarousel({
 
           <Link
             to="/biblioteca?secao=lista_de_desejos"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
+            className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
           >
             <Heart className="w-4 h-4" strokeWidth={2} />
             <span>Lista de desejos</span>
@@ -73,7 +73,7 @@ export function HomeReadingCarousel({
 
           <Link
             to="/recomendacoes"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors"
+            className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors"
           >
             <Compass className="w-4 h-4" strokeWidth={2} />
             <span>Recomendações</span>
