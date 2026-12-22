@@ -816,3 +816,181 @@ test('mobile: alvos >=44px em links de voltar, Ver todos, Sincronizar e botões 
   expect(overflow).toBeLessThanOrEqual(0);
   await context.unroute('**/api/books*');
 });
+
+test('SettingsPage: required, aria-invalid e aria-describedby nos formulários de nome e senha', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Validação de atributos de formulário no desktop');
+
+  await login(page);
+  await page.goto('/configuracoes');
+
+  // Formulário 1: Nome da leitora
+  const nameInput = page.getByLabel('Nome exibido');
+  await expect(nameInput).toHaveAttribute('required', '');
+
+  await nameInput.fill('   ');
+  await page.getByRole('button', { name: 'Salvar nome' }).click();
+  const nameAlert = page.locator('#settings-name-status');
+  await expect(nameAlert).toHaveAttribute('role', 'alert');
+  await expect(nameAlert).toContainText('Informe seu nome.');
+  await expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(nameInput).toHaveAttribute('aria-describedby', 'settings-name-status');
+  await expect(nameInput).toBeFocused();
+
+  await nameInput.fill('Clara');
+  await expect(nameInput).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(nameInput).not.toHaveAttribute('aria-describedby', /.+/);
+
+  // Formulário 2: Alterar senha
+  const currentPasswordInput = page.getByLabel('Senha atual');
+  const newPasswordInput = page.getByLabel('Nova senha', { exact: true });
+  const confirmPasswordInput = page.getByLabel('Confirmar nova senha');
+  const changePasswordButton = page.getByRole('button', { name: 'Alterar senha' });
+
+  await expect(currentPasswordInput).toHaveAttribute('required', '');
+  await expect(newPasswordInput).toHaveAttribute('required', '');
+  await expect(confirmPasswordInput).toHaveAttribute('required', '');
+
+  // Senha atual vazia
+  await changePasswordButton.click();
+  const passwordAlert = page.locator('#settings-password-status');
+  await expect(passwordAlert).toHaveAttribute('role', 'alert');
+  await expect(currentPasswordInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(currentPasswordInput).toHaveAttribute('aria-describedby', 'settings-password-status');
+  await expect(newPasswordInput).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(confirmPasswordInput).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(currentPasswordInput).toBeFocused();
+
+  await currentPasswordInput.fill('SenhaErrada123!');
+  await expect(currentPasswordInput).not.toHaveAttribute('aria-invalid', 'true');
+
+  // Nova senha curta
+  await newPasswordInput.fill('1234');
+  await changePasswordButton.click();
+  await expect(newPasswordInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(newPasswordInput).toHaveAttribute('aria-describedby', 'settings-password-status');
+  await expect(currentPasswordInput).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(confirmPasswordInput).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(newPasswordInput).toBeFocused();
+
+  // Confirmação divergente
+  await newPasswordInput.fill('NovaSenha123!');
+  await expect(newPasswordInput).not.toHaveAttribute('aria-invalid', 'true');
+  await confirmPasswordInput.fill('OutraSenha123!');
+  await changePasswordButton.click();
+  await expect(confirmPasswordInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(confirmPasswordInput).toHaveAttribute('aria-describedby', 'settings-password-status');
+  await expect(confirmPasswordInput).toBeFocused();
+
+  // Erro do servidor: senha atual incorreta
+  await confirmPasswordInput.fill('NovaSenha123!');
+  await expect(confirmPasswordInput).not.toHaveAttribute('aria-invalid', 'true');
+  await changePasswordButton.click();
+  await expect(passwordAlert).toContainText('Senha atual incorreta.');
+  await expect(currentPasswordInput).toHaveAttribute('aria-invalid', 'true');
+  await expect(currentPasswordInput).toHaveAttribute('aria-describedby', 'settings-password-status');
+  await expect(newPasswordInput).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(confirmPasswordInput).not.toHaveAttribute('aria-invalid', 'true');
+});
+
+test('HomeInlineSearch e BarcodeScannerModal: hierarquia de headings e overlay role="status" aria-live="polite"', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Verificação semântica no desktop');
+
+  await page.addInitScript(() => {
+    let activeSessionId = 0;
+    let nextSessionId = 0;
+    let currentOnDetected: ((code: string) => void) | null = null;
+    (window as unknown as Record<string, unknown>).__BARCODE_SCANNER_STUB__ = {
+      async start({ onDetected }: { onDetected: (code: string) => void }) {
+        const sessionId = ++nextSessionId;
+        activeSessionId = sessionId;
+        currentOnDetected = onDetected;
+        return {
+          stop() {
+            if (activeSessionId === sessionId) {
+              activeSessionId = 0;
+              currentOnDetected = null;
+            }
+          },
+        };
+      },
+    };
+    (window as unknown as Record<string, unknown>).__emitTestBarcode__ = (code: string) => {
+      if (!activeSessionId || !currentOnDetected) {
+        throw new Error('Scanner stub inactive');
+      }
+      const cb = currentOnDetected;
+      activeSessionId = 0;
+      currentOnDetected = null;
+      cb(code);
+    };
+    (window as unknown as Record<string, unknown>).__isTestScannerActive__ = () =>
+      activeSessionId !== 0;
+  });
+
+  await login(page);
+
+  await page.request.post('/api/books', {
+    data: {
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'nao_iniciado',
+    },
+  });
+
+  // 1. HomeInlineSearch: h1 -> h2 -> h3 sem salto
+  await page.goto('/');
+  await page.getByLabel('Buscar na Biblioteca').fill('Duna');
+  const resultsRegion = page.getByRole('region', { name: 'Resultados da busca rápida' });
+  await expect(resultsRegion).toBeVisible();
+  await expect(resultsRegion.locator('h2')).toContainText('Na sua Biblioteca (1)');
+  await expect(resultsRegion.locator('h3')).toContainText('Duna');
+
+  const headingLevels = await page.locator('main h1, main h2, main h3, main h4').evaluateAll((els) =>
+    els.map((el) => Number(el.tagName.slice(1))),
+  );
+  for (let i = 1; i < headingLevels.length; i++) {
+    expect(headingLevels[i]).toBeLessThanOrEqual(headingLevels[i - 1] + 1);
+  }
+
+  // 2. BarcodeScannerModal: overlay de consulta com role="status" e aria-live="polite"
+  let releaseLookup!: () => void;
+  const lookupGate = new Promise<void>((resolve) => {
+    releaseLookup = resolve;
+  });
+  await page.route('**/api/books/isbn/9788576573135', async (route) => {
+    await lookupGate;
+    await route.continue();
+  });
+
+  await page.goto('/adicionar');
+  await page.getByRole('button', { name: 'Escanear código de barras' }).click();
+  await expect(page.getByRole('dialog', { name: 'Escanear código de barras' })).toBeVisible();
+  await expect
+    .poll(async () =>
+      page.evaluate(() =>
+        Boolean((window as unknown as Record<string, () => boolean>).__isTestScannerActive__?.()),
+      ),
+    )
+    .toBe(true);
+
+  await page.evaluate(() => {
+    (window as unknown as Record<string, (c: string) => void>).__emitTestBarcode__?.(
+      '9788576573135',
+    );
+  });
+
+  const lookupStatus = page
+    .getByRole('dialog', { name: 'Escanear código de barras' })
+    .getByRole('status');
+  await expect(lookupStatus).toBeVisible();
+  await expect(lookupStatus).toHaveAttribute('aria-live', 'polite');
+  await expect(lookupStatus).toContainText('Consultando ISBN 9788576573135 nas bases externas...');
+
+  releaseLookup();
+  await expect(page.getByRole('heading', { name: 'Confirmar Livro' })).toBeVisible();
+});

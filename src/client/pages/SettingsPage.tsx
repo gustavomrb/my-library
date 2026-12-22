@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Download, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { StatusBanner } from '../components/StatusBanner';
@@ -30,19 +30,30 @@ export function SettingsPage() {
   const navigate = useNavigate();
 
   const [name, setName] = useState(user?.name ?? '');
+  const [nameInvalid, setNameInvalid] = useState(false);
   const [nameStatus, setNameStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null,
   );
   const [savingName, setSavingName] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [currentPasswordInvalid, setCurrentPasswordInvalid] = useState(false);
+  const [newPasswordInvalid, setNewPasswordInvalid] = useState(false);
+  const [confirmPasswordInvalid, setConfirmPasswordInvalid] = useState(false);
   const [passwordStatus, setPasswordStatus] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
   const [savingPassword, setSavingPassword] = useState(false);
+  const currentPasswordInputRef = useRef<HTMLInputElement>(null);
+  const newPasswordInputRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordInputRef = useRef<HTMLInputElement>(null);
+
+  const nameStatusId = 'settings-name-status';
+  const passwordStatusId = 'settings-password-status';
 
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<{
@@ -68,10 +79,13 @@ export function SettingsPage() {
   async function handleSaveName(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNameStatus(null);
+    setNameInvalid(false);
 
     const trimmed = name.trim();
     if (!trimmed) {
+      setNameInvalid(true);
       setNameStatus({ type: 'error', text: 'Informe seu nome.' });
+      nameInputRef.current?.focus();
       return;
     }
 
@@ -79,6 +93,7 @@ export function SettingsPage() {
     try {
       const result = await updateName(trimmed);
       if (!result.ok) {
+        setNameInvalid(true);
         setNameStatus({ type: 'error', text: result.message });
         return;
       }
@@ -92,23 +107,32 @@ export function SettingsPage() {
   async function handleChangePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPasswordStatus(null);
+    setCurrentPasswordInvalid(false);
+    setNewPasswordInvalid(false);
+    setConfirmPasswordInvalid(false);
 
     if (!currentPassword) {
+      setCurrentPasswordInvalid(true);
       setPasswordStatus({ type: 'error', text: 'Informe sua senha atual.' });
+      currentPasswordInputRef.current?.focus();
       return;
     }
     if (newPassword.length < 8) {
+      setNewPasswordInvalid(true);
       setPasswordStatus({
         type: 'error',
         text: 'A nova senha deve ter pelo menos 8 caracteres.',
       });
+      newPasswordInputRef.current?.focus();
       return;
     }
     if (newPassword !== confirmPassword) {
+      setConfirmPasswordInvalid(true);
       setPasswordStatus({
         type: 'error',
         text: 'A confirmação não coincide com a nova senha.',
       });
+      confirmPasswordInputRef.current?.focus();
       return;
     }
 
@@ -116,6 +140,11 @@ export function SettingsPage() {
     try {
       const result = await changeAccountPassword(currentPassword, newPassword);
       if (!result.ok) {
+        if (result.message === 'Senha atual incorreta.') {
+          setCurrentPasswordInvalid(true);
+        } else if (result.message === 'A nova senha deve ter pelo menos 8 caracteres.') {
+          setNewPasswordInvalid(true);
+        }
         setPasswordStatus({ type: 'error', text: result.message });
         return;
       }
@@ -209,17 +238,28 @@ export function SettingsPage() {
               Nome exibido
             </label>
             <input
+              ref={nameInputRef}
               id="settings-name"
               name="name"
               type="text"
+              required
+              aria-invalid={nameInvalid || undefined}
+              aria-describedby={nameInvalid && nameStatus?.type === 'error' ? nameStatusId : undefined}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (nameInvalid) setNameInvalid(false);
+              }}
               maxLength={100}
-              className="soft-input"
+              className={['soft-input', nameInvalid ? '!border-[var(--danger)]' : '']
+                .filter(Boolean)
+                .join(' ')}
             />
           </div>
 
-          {nameStatus && <StatusBanner tone={nameStatus.type} message={nameStatus.text} />}
+          {nameStatus && (
+            <StatusBanner id={nameStatusId} tone={nameStatus.type} message={nameStatus.text} />
+          )}
 
           <button
             type="submit"
@@ -249,13 +289,26 @@ export function SettingsPage() {
               Senha atual
             </label>
             <input
+              ref={currentPasswordInputRef}
               id="settings-current-password"
               name="currentPassword"
               type="password"
               autoComplete="current-password"
+              required
+              aria-invalid={currentPasswordInvalid || undefined}
+              aria-describedby={
+                currentPasswordInvalid && passwordStatus?.type === 'error'
+                  ? passwordStatusId
+                  : undefined
+              }
               value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="soft-input"
+              onChange={(e) => {
+                setCurrentPassword(e.target.value);
+                if (currentPasswordInvalid) setCurrentPasswordInvalid(false);
+              }}
+              className={['soft-input', currentPasswordInvalid ? '!border-[var(--danger)]' : '']
+                .filter(Boolean)
+                .join(' ')}
             />
           </div>
 
@@ -267,13 +320,27 @@ export function SettingsPage() {
               Nova senha
             </label>
             <input
+              ref={newPasswordInputRef}
               id="settings-new-password"
               name="newPassword"
               type="password"
               autoComplete="new-password"
+              required
+              minLength={8}
+              aria-invalid={newPasswordInvalid || undefined}
+              aria-describedby={
+                newPasswordInvalid && passwordStatus?.type === 'error'
+                  ? passwordStatusId
+                  : undefined
+              }
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="soft-input"
+              onChange={(e) => {
+                setNewPassword(e.target.value);
+                if (newPasswordInvalid) setNewPasswordInvalid(false);
+              }}
+              className={['soft-input', newPasswordInvalid ? '!border-[var(--danger)]' : '']
+                .filter(Boolean)
+                .join(' ')}
             />
           </div>
 
@@ -285,18 +352,35 @@ export function SettingsPage() {
               Confirmar nova senha
             </label>
             <input
+              ref={confirmPasswordInputRef}
               id="settings-confirm-password"
               name="confirmPassword"
               type="password"
               autoComplete="new-password"
+              required
+              aria-invalid={confirmPasswordInvalid || undefined}
+              aria-describedby={
+                confirmPasswordInvalid && passwordStatus?.type === 'error'
+                  ? passwordStatusId
+                  : undefined
+              }
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="soft-input"
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                if (confirmPasswordInvalid) setConfirmPasswordInvalid(false);
+              }}
+              className={['soft-input', confirmPasswordInvalid ? '!border-[var(--danger)]' : '']
+                .filter(Boolean)
+                .join(' ')}
             />
           </div>
 
           {passwordStatus && (
-            <StatusBanner tone={passwordStatus.type} message={passwordStatus.text} />
+            <StatusBanner
+              id={passwordStatusId}
+              tone={passwordStatus.type}
+              message={passwordStatus.text}
+            />
           )}
 
           <button

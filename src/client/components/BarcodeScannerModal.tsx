@@ -154,8 +154,12 @@ export function BarcodeScannerModal({
               </div>
 
               {(starting || busyIsbn) && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--camera-scrim)] text-[var(--surface)] px-4 text-center">
-                  <Camera className="w-6 h-6 animate-pulse" />
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[var(--camera-scrim)] text-[var(--surface)] px-4 text-center"
+                >
+                  <Camera aria-hidden="true" className="w-6 h-6 animate-pulse" />
                   <p className="text-[14px] font-medium">
                     {busyIsbn
                       ? `Consultando ISBN ${busyIsbn} nas bases externas...`
