@@ -11,6 +11,7 @@ import { StatusBanner } from './StatusBanner';
 export interface BarcodeScannerModalProps {
   open: boolean;
   busyIsbn: string | null;
+  statusBanner?: { tone: 'success' | 'error' | 'info'; message: string } | null;
   onDetected: (code: string) => void;
   onClose: () => void;
   onFallbackManual: () => void;
@@ -19,6 +20,7 @@ export interface BarcodeScannerModalProps {
 export function BarcodeScannerModal({
   open,
   busyIsbn,
+  statusBanner = null,
   onDetected,
   onClose,
   onFallbackManual,
@@ -110,6 +112,10 @@ export function BarcodeScannerModal({
             <X aria-hidden="true" className="w-4 h-4" />
           </button>
         </div>
+
+        {statusBanner && (
+          <StatusBanner tone={statusBanner.tone} message={statusBanner.message} />
+        )}
 
         {scannerError ? (
           <div className="space-y-4">

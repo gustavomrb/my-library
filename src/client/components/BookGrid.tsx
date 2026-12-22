@@ -19,7 +19,7 @@ export function BookGrid({ books, ariaLabel, returnTo, onBookOpen }: BookGridPro
     <ul
       aria-label={ariaLabel}
       data-view-mode="grade"
-      className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-5"
+      className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-5"
     >
       {books.map((book) => {
         const showUserRating = book.ratingHalfStars !== null;

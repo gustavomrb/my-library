@@ -52,7 +52,9 @@ export function RecommendationCardItem({
             {card.externalRating !== null && (
               <ExternalRatingBadge
                 rating={card.externalRating}
+                count={card.externalRatingsCount}
                 source={card.externalRatingSource}
+                showSource
               />
             )}
           </div>
@@ -146,10 +148,10 @@ export function RecommendationCardItem({
               type="button"
               disabled={busy}
               onClick={() => onSaveWishlist(card)}
-              className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 md:px-3.5 py-2 text-[13px] cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 rounded-xl bg-[var(--desejos-bg)] text-[var(--desejos-fg)] border border-[var(--accent)]/20 px-4 md:px-3.5 py-2 text-[13px] font-semibold hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
             >
               <BookmarkPlus aria-hidden="true" className="w-3.5 h-3.5" />
-              Quero ler
+              Lista de desejos
             </button>
 
             <button

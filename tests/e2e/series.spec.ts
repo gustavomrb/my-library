@@ -146,7 +146,7 @@ test('detecção em segundo plano em /adicionar, busca por Série, ordenação d
   await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
 
   await page.getByRole('button', { name: 'Mais opções' }).click();
-  await page.getByRole('menuitem', { name: 'Identificar série' }).click();
+  await page.getByRole('menuitem', { name: 'Identificar Série' }).click();
 
   const identifyDialog = page.getByRole('dialog', { name: 'Série identificada' });
   await expect(identifyDialog).toBeVisible();
@@ -203,7 +203,7 @@ test('atualização de volumes conhecidos via Hardcover e banner discreto de avi
   await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
 
   await page.getByRole('button', { name: 'Mais opções' }).click();
-  await page.getByRole('menuitem', { name: 'Identificar série' }).click();
+  await page.getByRole('menuitem', { name: 'Identificar Série' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Hardcover/ })).toBeVisible();
 
   // Vincula manualmente a uma Série e aciona "Atualizar volumes conhecidos" com 429

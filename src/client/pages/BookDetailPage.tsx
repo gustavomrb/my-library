@@ -1,7 +1,9 @@
 import {
   ArrowLeft,
+  BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
   Gauge,
   Heart,
   Image as ImageIcon,
@@ -86,6 +88,7 @@ const IdentifySeriesModal = lazy(() =>
   import('../components/SeriesModals').then((m) => ({ default: m.IdentifySeriesModal })),
 );
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+import { Toast } from '../components/Toast';
 import { useBookNotes } from '../hooks/useBookNotes';
 import { useMenuButton } from '../hooks/useMenuButton';
 import { useRovingTabs } from '../hooks/useRovingTabs';
@@ -114,6 +117,7 @@ type ActiveModal =
 
 interface BookDetailLocationState {
   statusMessage?: string;
+  statusTone?: StatusBannerProps['tone'];
   returnTo?: string;
 }
 
@@ -146,6 +150,12 @@ export function BookDetailPage() {
     cachedBook ? bookToFormState(cachedBook, cachedSeriesName) : null,
   );
   const [impressionDraft, setImpressionDraft] = useState(() => cachedBook?.impressionText ?? '');
+  const [savingImpression, setSavingImpression] = useState(false);
+  const impressionDraftRef = useRef(impressionDraft);
+  impressionDraftRef.current = impressionDraft;
+  const impressionSaveTimerRef = useRef<number | null>(null);
+  const bookRef = useRef<Book | null>(book);
+  bookRef.current = book;
   const [activeTab, setActiveTab] = useState<DetailTab>('resumo');
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [rereadDateSuggestion, setRereadDateSuggestion] = useState(false);
@@ -155,10 +165,14 @@ export function BookDetailPage() {
   const [saving, setSaving] = useState(false);
   const [updatingBook, setUpdatingBook] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmDiscardDetails, setConfirmDiscardDetails] = useState(false);
+  const [undoReadingStatus, setUndoReadingStatus] = useState<{
+    previousPatch: UpdateBookInput;
+  } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [feedback, setFeedback] = useState<StatusBannerProps | null>(
     locationState?.statusMessage
-      ? { tone: 'success', message: locationState.statusMessage }
+      ? { tone: locationState.statusTone ?? 'success', message: locationState.statusMessage }
       : null,
   );
   const [invalidField, setInvalidField] = useState<BookFormErrorField | null>(null);
@@ -288,6 +302,17 @@ export function BookDetailPage() {
     }
 
     setRereadDateSuggestion(false);
+    setUndoReadingStatus(null);
+
+    const previousSnapshotPatch: UpdateBookInput = {
+      readingStatus: book.readingStatus,
+      progressPercent: book.progressPercent,
+      currentPage: book.currentPage,
+      finishedAt: book.finishedAt,
+      startedAt: book.startedAt,
+      abandonmentReason: book.abandonmentReason,
+      abandonmentNote: book.abandonmentNote,
+    };
 
     if (next === 'lido') {
       const patch: UpdateBookInput = {
@@ -296,9 +321,10 @@ export function BookDetailPage() {
       };
       const updated = await patchCurrentBook(
         patch,
-        'Leitura marcada como Lido (100%).',
+        'Mais um Livro concluído — leitura marcada como Lido.',
       );
       if (updated) {
+        setUndoReadingStatus({ previousPatch: previousSnapshotPatch });
         setActiveModal('closure');
       }
       return;
@@ -310,6 +336,7 @@ export function BookDetailPage() {
         'Livro marcado como Abandonado com Progresso de leitura preservado.',
       );
       if (updated) {
+        setUndoReadingStatus({ previousPatch: previousSnapshotPatch });
         setActiveModal('abandonment');
       }
       return;
@@ -411,13 +438,128 @@ export function BookDetailPage() {
     );
   }
 
-  async function handleSaveImpression() {
-    if (!book || !canRateReadingStatus(book.readingStatus)) return;
-    const normalized = impressionDraft.trim() ? impressionDraft.trim() : null;
-    await patchCurrentBook(
-      { impressionText: normalized },
-      normalized ? 'Impressão geral salva.' : 'Impressão geral removida.',
+  function clearImpressionTimer() {
+    if (impressionSaveTimerRef.current !== null) {
+      window.clearTimeout(impressionSaveTimerRef.current);
+      impressionSaveTimerRef.current = null;
+    }
+  }
+
+  const isImpressionDirty =
+    book !== null &&
+    canRateReadingStatus(book.readingStatus) &&
+    (impressionDraft.trim() || null) !== (book.impressionText ?? null);
+  const isImpressionDirtyRef = useRef(isImpressionDirty);
+  isImpressionDirtyRef.current = isImpressionDirty;
+
+  const linkedSeriesNameForDirty =
+    book?.seriesId
+      ? (seriesList.find((item) => item.id === book.seriesId)?.name ?? '')
+      : '';
+  const isDetailsDirty =
+    book !== null &&
+    form !== null &&
+    JSON.stringify(form) !== JSON.stringify(bookToFormState(book, linkedSeriesNameForDirty));
+  const isDetailsDirtyRef = useRef(isDetailsDirty);
+  isDetailsDirtyRef.current = isDetailsDirty;
+
+  useEffect(() => {
+    if (!isImpressionDirty && !isDetailsDirty) return;
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [isImpressionDirty, isDetailsDirty]);
+
+  const commitImpressionSave = useCallback(
+    async (options: { showToast?: boolean; explicitValue?: string | null } = {}) => {
+      clearImpressionTimer();
+      const currentBook = bookRef.current;
+      if (!currentBook || !canRateReadingStatus(currentBook.readingStatus)) return;
+      const draftValue = options.explicitValue !== undefined ? options.explicitValue : impressionDraftRef.current;
+      const normalized = draftValue ? (draftValue.trim() ? draftValue.trim() : null) : null;
+      if (normalized === (currentBook.impressionText ?? null)) return;
+
+      setSavingImpression(true);
+      const result = await updateBook(currentBook.id, { impressionText: normalized });
+      setSavingImpression(false);
+
+      if (!result.ok) {
+        setFeedback({ tone: 'error', message: result.message });
+        return;
+      }
+
+      setBook(result.data);
+      const currentDraftNorm = impressionDraftRef.current.trim() || null;
+      if (currentDraftNorm === normalized || options.explicitValue !== undefined) {
+        setImpressionDraft(result.data.impressionText ?? '');
+      }
+      if (options.showToast) {
+        setFeedback({
+          tone: 'success',
+          message: normalized ? 'Impressão geral salva.' : 'Impressão geral removida.',
+        });
+      }
+    },
+    [],
+  );
+
+  const commitImpressionSaveRef = useRef(commitImpressionSave);
+  commitImpressionSaveRef.current = commitImpressionSave;
+
+  useEffect(() => {
+    return () => {
+      if (impressionSaveTimerRef.current !== null) {
+        window.clearTimeout(impressionSaveTimerRef.current);
+        impressionSaveTimerRef.current = null;
+      }
+      if (isImpressionDirtyRef.current) {
+        void commitImpressionSaveRef.current({ showToast: false });
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!snapshot || !id) return;
+    const syncedBook = snapshot.books.find((item) => item.id === id);
+    if (!syncedBook) return;
+    setBook(syncedBook);
+    setShelves(snapshot.shelves);
+    setSeriesList(snapshot.series);
+    setBookShelfIds(
+      snapshot.bookShelves
+        .filter((link) => link.bookId === syncedBook.id)
+        .map((link) => link.shelfId),
     );
+    loadNotes(snapshot.notes.filter((note) => note.bookId === syncedBook.id));
+    if (!isImpressionDirtyRef.current) {
+      setImpressionDraft(syncedBook.impressionText ?? '');
+    }
+    if (!isDetailsDirtyRef.current) {
+      const syncedSeriesName = syncedBook.seriesId
+        ? (snapshot.series.find((item) => item.id === syncedBook.seriesId)?.name ?? '')
+        : '';
+      setForm(bookToFormState(syncedBook, syncedSeriesName));
+    }
+  }, [snapshot, id, loadNotes]);
+
+  useEffect(() => {
+    if (!isImpressionDirty || savingImpression || updatingBook) return;
+    impressionSaveTimerRef.current = window.setTimeout(() => {
+      impressionSaveTimerRef.current = null;
+      void commitImpressionSave({ showToast: false });
+    }, 900);
+    return () => {
+      clearImpressionTimer();
+    };
+  }, [impressionDraft, isImpressionDirty, savingImpression, updatingBook, commitImpressionSave]);
+
+  async function handleSaveImpression() {
+    await commitImpressionSave({ showToast: true });
   }
 
   async function handleDateChange(field: 'startedAt' | 'finishedAt', value: string | null) {
@@ -737,6 +879,12 @@ export function BookDetailPage() {
       <div className="flex items-center justify-between gap-3">
         <Link
           to={returnTo}
+          onClick={(event) => {
+            if (!isDetailsDirty || saving) return;
+            event.preventDefault();
+            setActiveTab('detalhes');
+            setConfirmDiscardDetails(true);
+          }}
           className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
           <ArrowLeft aria-hidden="true" className="w-4 h-4" />
@@ -804,7 +952,7 @@ export function BookDetailPage() {
                 className="w-full flex items-center gap-2.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer disabled:opacity-60"
               >
                 <Sparkles aria-hidden="true" className="w-4 h-4 shrink-0" />
-                <span>{identifyingSeries ? 'Identificando série...' : 'Identificar série'}</span>
+                <span>{identifyingSeries ? 'Identificando Série...' : 'Identificar Série'}</span>
               </button>
               <button
                 type="button"
@@ -824,9 +972,33 @@ export function BookDetailPage() {
         </div>
       </div>
 
-      {feedback && (
+      {feedback && invalidField && (
         <StatusBanner id={feedbackId} tone={feedback.tone} message={feedback.message} />
       )}
+      {feedback &&
+        !invalidField &&
+        activeModal !== 'closure' &&
+        activeModal !== 'abandonment' && (
+          <Toast
+            tone={feedback.tone}
+            message={feedback.message}
+            actionLabel={undoReadingStatus ? 'Desfazer' : undefined}
+            onAction={
+              undoReadingStatus
+                ? () => {
+                    const prevPatch = undoReadingStatus.previousPatch;
+                    setUndoReadingStatus(null);
+                    setActiveModal(null);
+                    void patchCurrentBook(prevPatch, 'Estado de leitura restaurado.');
+                  }
+                : undefined
+            }
+            onDismiss={() => {
+              setFeedback(null);
+              setUndoReadingStatus(null);
+            }}
+          />
+        )}
 
       {/* Variante B: Cabeçalho horizontal compacto com Favorito, pílulas independentes e faixa de ações rápidas */}
       <section aria-label="Cabeçalho do Livro" className="soft-card rounded-[22px] p-4 sm:p-6 space-y-4">
@@ -844,7 +1016,7 @@ export function BookDetailPage() {
           <div className="flex-1 min-w-0 space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] leading-[1.2] text-[var(--ink)] break-words">
+                <h1 className="font-display text-[19px] sm:text-[28px] font-bold tracking-[-0.03em] leading-[1.2] text-[var(--ink)] break-words">
                   {book.title}
                 </h1>
                 <p className="text-[14px] text-[var(--muted)] mt-1">
@@ -899,7 +1071,7 @@ export function BookDetailPage() {
 
             {/* Pílulas de Situação de posse e Estado de leitura estritamente independentes */}
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center">
+              <div className="relative inline-flex items-center">
                 <label htmlFor="header-ownership" className="sr-only">
                   Situação de posse
                 </label>
@@ -912,7 +1084,7 @@ export function BookDetailPage() {
                     void handleOwnershipChange(e.target.value as OwnershipStatus);
                   }}
                   className={[
-                    'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors',
+                    'appearance-none min-h-[44px] md:min-h-0 pl-3.5 md:pl-3 pr-8 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors',
                     OWNERSHIP_PILL_STYLE[book.ownershipStatus],
                   ].join(' ')}
                 >
@@ -922,9 +1094,14 @@ export function BookDetailPage() {
                     </option>
                   ))}
                 </select>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 pointer-events-none absolute right-2.5 opacity-80"
+                  strokeWidth={2.3}
+                />
               </div>
 
-              <div className="inline-flex items-center">
+              <div className="relative inline-flex items-center">
                 <label htmlFor="header-reading" className="sr-only">
                   Estado de leitura
                 </label>
@@ -936,7 +1113,7 @@ export function BookDetailPage() {
                   onChange={(e) => {
                     void handleReadingStatusChange(e.target.value as ReadingStatus);
                   }}
-                  className="min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border border-[var(--accent)]/25 bg-[var(--soft)] text-[var(--accent-dark)] cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors"
+                  className="appearance-none min-h-[44px] md:min-h-0 pl-3.5 md:pl-3 pr-8 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border border-[var(--accent)]/25 bg-[var(--soft)] text-[var(--accent-dark)] cursor-pointer outline-2 outline-transparent focus:ring-2 focus:ring-[var(--accent)]/40 transition-colors"
                 >
                   {READING_STATUSES.map((status) => (
                     <option key={status} value={status}>
@@ -944,6 +1121,11 @@ export function BookDetailPage() {
                     </option>
                   ))}
                 </select>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 pointer-events-none absolute right-2.5 text-[var(--accent-dark)] opacity-80"
+                  strokeWidth={2.3}
+                />
               </div>
             </div>
 
@@ -956,7 +1138,7 @@ export function BookDetailPage() {
                       key={format}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[12px] font-medium bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]"
                     >
-                      <Icon className="w-3.5 h-3.5 text-[var(--muted)]" strokeWidth={2} />
+                      <Icon aria-hidden="true" className="w-3.5 h-3.5 text-[var(--muted)]" strokeWidth={2} />
                       <span>{BOOK_FORMAT_LABELS[format]}</span>
                     </span>
                   );
@@ -967,59 +1149,69 @@ export function BookDetailPage() {
         </div>
 
         {/* Faixa de ações rápidas (Variante B) */}
-        <div
-          role="group"
-          aria-label="Ações rápidas"
-          className="grid grid-cols-3 gap-2 pt-3 border-t border-[var(--border)]"
-        >
-          <button
-            type="button"
-            disabled={!canUpdateProgress || updatingBook}
-            title={
-              canUpdateProgress
-                ? 'Atualizar Progresso de leitura'
-                : 'Inicie a leitura para atualizar o Progresso de leitura'
-            }
-            onClick={() => setActiveModal('progress')}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+        <div className="space-y-2 pt-3 border-t border-[var(--border)]">
+          <div
+            role="group"
+            aria-label="Ações rápidas"
+            className="grid grid-cols-3 gap-2"
           >
-            <Gauge aria-hidden="true" className="w-4 h-4 shrink-0" />
-            <span className="truncate tabular-nums">
-              {canUpdateProgress ? `${book.progressPercent}% · Progresso` : 'Progresso'}
-            </span>
-          </button>
+            {book.readingStatus === 'nao_iniciado' ? (
+              <button
+                type="button"
+                disabled={updatingBook}
+                onClick={() => void handleReadingStatusChange('lendo')}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <BookOpen aria-hidden="true" className="w-4 h-4 shrink-0" />
+                <span className="truncate">Iniciar leitura</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!canUpdateProgress || updatingBook}
+                onClick={() => setActiveModal('progress')}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                <Gauge aria-hidden="true" className="w-4 h-4 shrink-0" />
+                <span className="truncate tabular-nums">
+                  {`${book.progressPercent}% · Progresso`}
+                </span>
+              </button>
+            )}
 
-          <button
-            type="button"
-            disabled={!canRate}
-            title={
-              canRate
-                ? 'Registrar ou editar Avaliação'
-                : 'Inicie a leitura para avaliar este Livro'
-            }
-            onClick={handleQuickEvaluate}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            <Star
-              aria-hidden="true"
-              className="w-4 h-4 shrink-0"
-              fill={book.ratingHalfStars ? 'var(--star)' : 'none'}
-              stroke={book.ratingHalfStars ? 'var(--star-fg)' : 'currentColor'}
-            />
-            <span className="truncate tabular-nums">
-              {book.ratingHalfStars ? formatHalfStars(book.ratingHalfStars) : 'Avaliar'}
-            </span>
-          </button>
+            <button
+              type="button"
+              disabled={!canRate}
+              onClick={handleQuickEvaluate}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <Star
+                aria-hidden="true"
+                className="w-4 h-4 shrink-0"
+                fill={book.ratingHalfStars ? 'var(--star)' : 'none'}
+                stroke={book.ratingHalfStars ? 'var(--star-fg)' : 'currentColor'}
+              />
+              <span className="truncate tabular-nums">
+                {book.ratingHalfStars ? formatHalfStars(book.ratingHalfStars) : 'Avaliar'}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            disabled={bookNotes.busy}
-            onClick={bookNotes.openCreateModal}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
-          >
-            <PenLine aria-hidden="true" className="w-4 h-4 shrink-0" />
-            <span className="truncate">Anotar</span>
-          </button>
+            <button
+              type="button"
+              disabled={bookNotes.busy}
+              onClick={bookNotes.openCreateModal}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              <PenLine aria-hidden="true" className="w-4 h-4 shrink-0" />
+              <span className="truncate">Anotar</span>
+            </button>
+          </div>
+
+          {book.readingStatus === 'nao_iniciado' && (
+            <p className="text-[12px] text-[var(--muted)]">
+              Inicie a leitura para registrar Progresso de leitura, Avaliação e Favorito.
+            </p>
+          )}
         </div>
       </section>
 
@@ -1119,7 +1311,15 @@ export function BookDetailPage() {
                   : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--bg)]',
               ].join(' ')}
             >
-              {tab.label}
+              <span className="inline-flex items-center justify-center gap-1.5">
+                <span>{tab.label}</span>
+                {tab.key === 'detalhes' && isDetailsDirty && (
+                  <span
+                    aria-label="Alterações não salvas"
+                    className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"
+                  />
+                )}
+              </span>
             </button>
           );
         })}
@@ -1138,6 +1338,7 @@ export function BookDetailPage() {
           <ReadingProgressCard
             book={book}
             busy={updatingBook}
+            hideProgressButton
             onOpenProgress={() => setActiveModal('progress')}
             onOpenAbandonment={() => setActiveModal('abandonment')}
             onDateChange={(field, value) => void handleDateChange(field, value)}
@@ -1146,13 +1347,17 @@ export function BookDetailPage() {
           <BookEvaluationCard
             book={book}
             busy={updatingBook}
+            savingImpression={savingImpression}
+            hideFavoriteToggle
             impressionDraft={impressionDraft}
             sectionRef={evaluationSectionRef}
             onImpressionDraftChange={setImpressionDraft}
+            onImpressionBlur={() => void commitImpressionSave({ showToast: false })}
             onToggleFavorite={() => void handleToggleFavorite()}
             onRatingChange={(next) => void handleRatingChange(next)}
             onSaveImpression={() => void handleSaveImpression()}
             onClearImpression={() => {
+              clearImpressionTimer();
               setImpressionDraft('');
               void patchCurrentBook({ impressionText: null }, 'Impressão geral removida.');
             }}
@@ -1316,11 +1521,45 @@ export function BookDetailPage() {
             }}
           />
 
+          {confirmDiscardDetails && (
+            <div
+              role="alert"
+              className="rounded-2xl bg-[var(--accent-tint)] border border-[var(--border-danger)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+            >
+              <p className="text-[13px] font-medium text-[var(--ink-2)]">
+                Descartar as alterações feitas nos detalhes deste Livro?
+              </p>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDiscardDetails(false)}
+                  className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                >
+                  Continuar editando
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDiscardDetails(false);
+                    setForm(bookToFormState(book, linkedSeries?.name ?? ''));
+                  }}
+                  className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 transition-opacity cursor-pointer"
+                >
+                  Descartar
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[var(--border)]">
             <button
               type="button"
-              onClick={() => setForm(bookToFormState(book, linkedSeries?.name ?? ''))}
-              className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+              disabled={!isDetailsDirty || saving}
+              onClick={() => {
+                if (!isDetailsDirty) return;
+                setConfirmDiscardDetails(true);
+              }}
+              className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               Descartar alterações
             </button>
@@ -1355,6 +1594,16 @@ export function BookDetailPage() {
             book={book}
             busy={updatingBook}
             onSkip={() => setActiveModal(null)}
+            onUndo={
+              undoReadingStatus
+                ? () => {
+                    const prevPatch = undoReadingStatus.previousPatch;
+                    setUndoReadingStatus(null);
+                    setActiveModal(null);
+                    void patchCurrentBook(prevPatch, 'Estado de leitura restaurado.');
+                  }
+                : undefined
+            }
             onSave={handleSaveClosure}
           />
         )}
@@ -1364,6 +1613,16 @@ export function BookDetailPage() {
             book={book}
             busy={updatingBook}
             onSkip={() => setActiveModal(null)}
+            onUndo={
+              undoReadingStatus
+                ? () => {
+                    const prevPatch = undoReadingStatus.previousPatch;
+                    setUndoReadingStatus(null);
+                    setActiveModal(null);
+                    void patchCurrentBook(prevPatch, 'Estado de leitura restaurado.');
+                  }
+                : undefined
+            }
             onSave={handleSaveAbandonment}
           />
         )}

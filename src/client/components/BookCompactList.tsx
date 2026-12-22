@@ -61,21 +61,48 @@ export function BookCompactList({
                   />
                 </div>
 
-                <div className="min-w-0 flex-1">
-                  <h2 className="font-display text-[14px] sm:text-[15px] font-bold leading-snug text-[var(--ink)] truncate group-hover:text-[var(--accent-dark)] transition-colors">
-                    {book.title}
-                  </h2>
-                  <p className="text-[12px] text-[var(--muted)] truncate">
-                    {book.authors.join(', ')}
-                  </p>
-                  <div className="flex items-center gap-1.5 mt-0.5 text-[12px] text-[var(--muted)]">
-                    <span>{readingLabel}</span>
-                    {book.readingStatus === 'lendo' && (
-                      <span className="font-semibold text-[var(--accent-dark)] tabular-nums">
-                        · {book.progressPercent}%
-                      </span>
-                    )}
+                <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2">
+                  <div className="min-w-0">
+                    <h2 className="font-display text-[14px] sm:text-[15px] font-bold leading-snug text-[var(--ink)] truncate group-hover:text-[var(--accent-dark)] transition-colors">
+                      {book.title}
+                    </h2>
+                    <p className="text-[12px] text-[var(--muted)] truncate">
+                      {book.authors.join(', ')}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[12px] text-[var(--muted)]">
+                      <span>{readingLabel}</span>
+                      {book.readingStatus === 'lendo' && (
+                        <span className="font-semibold text-[var(--accent-dark)] tabular-nums">
+                          · {book.progressPercent}%
+                        </span>
+                      )}
+                    </div>
                   </div>
+
+                  {book.formats.length > 0 && (
+                    <span
+                      role="group"
+                      className="inline-flex items-center gap-1 text-[var(--muted)] shrink-0 mt-0.5 sm:mt-0"
+                      aria-label={`Formatos: ${book.formats.map((f) => BOOK_FORMAT_LABELS[f]).join(', ')}`}
+                    >
+                      {book.formats.map((format) => {
+                        const FormatIcon = FORMAT_ICONS[format];
+                        const formatLabel = BOOK_FORMAT_LABELS[format];
+                        return (
+                          <span
+                            key={format}
+                            data-format-icon={format}
+                            role="img"
+                            aria-label={formatLabel}
+                            title={formatLabel}
+                            className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[var(--bg)] text-[var(--ink-2)]"
+                          >
+                            <FormatIcon aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2} />
+                          </span>
+                        );
+                      })}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -122,31 +149,6 @@ export function BookCompactList({
                       </span>
                     );
                   })()}
-
-                  {book.formats.length > 0 && (
-                    <span
-                      role="group"
-                      className="inline-flex items-center gap-1 text-[var(--muted)]"
-                      aria-label={`Formatos: ${book.formats.map((f) => BOOK_FORMAT_LABELS[f]).join(', ')}`}
-                    >
-                      {book.formats.map((format) => {
-                        const FormatIcon = FORMAT_ICONS[format];
-                        const formatLabel = BOOK_FORMAT_LABELS[format];
-                        return (
-                          <span
-                            key={format}
-                            data-format-icon={format}
-                            role="img"
-                            aria-label={formatLabel}
-                            title={formatLabel}
-                            className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[var(--bg)] text-[var(--ink-2)]"
-                          >
-                            <FormatIcon aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2} />
-                          </span>
-                        );
-                      })}
-                    </span>
-                  )}
 
                   <span
                     data-ownership-icon={book.ownershipStatus}

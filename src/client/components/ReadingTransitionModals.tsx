@@ -9,6 +9,7 @@ import {
   type AbandonmentReason,
   type Book,
 } from '@shared/books';
+import { BookCover } from './BookCover';
 import { DatePickerInput } from './DatePickerInput';
 import { Dialog } from './Dialog';
 import { ProgressRing } from './ProgressRing';
@@ -96,9 +97,11 @@ export function ProgressModal({
     hasTotalPages ? initialPage : null,
   );
   const [previewPercent, setPreviewPercent] = useState<number>(book.progressPercent);
+  const [inputError, setInputError] = useState<string | null>(null);
 
   function handlePageChange(raw: string) {
     setPageInput(raw);
+    if (inputError) setInputError(null);
     if (!hasTotalPages || raw.trim() === '') return;
     const numeric = Number(raw);
     if (Number.isNaN(numeric)) return;
@@ -110,6 +113,7 @@ export function ProgressModal({
 
   function handlePercentChange(raw: string) {
     setPercentInput(raw);
+    if (inputError) setInputError(null);
     if (raw.trim() === '') return;
     const numeric = Number(raw);
     if (Number.isNaN(numeric)) return;
@@ -124,13 +128,33 @@ export function ProgressModal({
 
   async function handleSubmit() {
     if (mode === 'page' && hasTotalPages) {
-      const numeric = Number(pageInput);
-      const safePage = Number.isNaN(numeric) ? (previewPage ?? 0) : clamp(Math.round(numeric), 0, totalPages);
+      const trimmed = pageInput.trim();
+      if (trimmed === '') {
+        setInputError('Informe a página atual antes de salvar.');
+        return;
+      }
+      const numeric = Number(trimmed);
+      if (!Number.isFinite(numeric)) {
+        setInputError('Informe um número de página válido.');
+        return;
+      }
+      setInputError(null);
+      const safePage = clamp(Math.round(numeric), 0, totalPages);
       await onSaveProgress({ currentPage: safePage });
       return;
     }
-    const numeric = Number(percentInput);
-    const safePercent = Number.isNaN(numeric) ? previewPercent : clamp(Math.round(numeric), 0, 100);
+    const trimmed = percentInput.trim();
+    if (trimmed === '') {
+      setInputError('Informe o percentual concluído antes de salvar.');
+      return;
+    }
+    const numeric = Number(trimmed);
+    if (!Number.isFinite(numeric)) {
+      setInputError('Informe um percentual válido (0 a 100).');
+      return;
+    }
+    setInputError(null);
+    const safePercent = clamp(Math.round(numeric), 0, 100);
     await onSaveProgress({ progressPercent: safePercent });
   }
 
@@ -265,6 +289,15 @@ export function ProgressModal({
         </div>
       )}
 
+      {inputError && (
+        <p
+          role="alert"
+          className="rounded-xl px-3.5 py-2 text-[13px] font-medium bg-[var(--accent-tint)] text-[var(--danger)] border border-[var(--border-danger)]"
+        >
+          {inputError}
+        </p>
+      )}
+
       <div className="flex items-center justify-end gap-2.5 pt-2">
         <button
           type="button"
@@ -291,6 +324,7 @@ interface ClosureModalProps {
   book: Book;
   busy: boolean;
   onSkip: () => void;
+  onUndo?: () => void;
   onSave: (patch: {
     ratingHalfStars: number | null;
     isFavorite: boolean;
@@ -299,20 +333,99 @@ interface ClosureModalProps {
   }) => Promise<void>;
 }
 
-export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) {
+export function ClosureModal({ book, busy, onSkip, onUndo, onSave }: ClosureModalProps) {
+  const initialImpression = book.impressionText ?? '';
   const [ratingHalfStars, setRatingHalfStars] = useState<number | null>(book.ratingHalfStars);
   const [isFavorite, setIsFavorite] = useState<boolean>(book.isFavorite);
-  const [impressionText, setImpressionText] = useState<string>(book.impressionText ?? '');
+  const [impressionText, setImpressionText] = useState<string>(initialImpression);
   const [finishedAt, setFinishedAt] = useState<string | null>(book.finishedAt);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const hasTextDraft = impressionText.trim() !== initialImpression.trim();
+  const isDirty =
+    hasTextDraft ||
+    ratingHalfStars !== book.ratingHalfStars ||
+    isFavorite !== book.isFavorite ||
+    finishedAt !== book.finishedAt;
+
+  function requestClose() {
+    if (busy) return;
+    if (isDirty && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onSkip();
+  }
+
+  const milestoneSubtitle =
+    book.totalPages !== null && book.totalPages > 0
+      ? `Mais um Livro concluído (${book.totalPages.toLocaleString('pt-BR')} páginas). Quer registrar sua Avaliação agora?`
+      : 'Mais um Livro concluído — quer registrar sua Avaliação agora?';
 
   return (
     <ModalShell
       titleId="closure-modal-title"
       title="Leitura concluída"
-      subtitle={`${book.title} — quer registrar sua Avaliação agora?`}
-      onClose={onSkip}
+      subtitle={milestoneSubtitle}
+      onClose={requestClose}
       busy={busy}
     >
+      <div className="flex items-center gap-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--border)] p-3">
+        <div className="w-11 shrink-0">
+          <BookCover
+            title={book.title}
+            authors={book.authors}
+            coverUrl={book.coverUrl}
+            coverSource={book.coverSource}
+            compact
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-[14px] font-bold text-[var(--ink)] truncate">
+            {book.title}
+          </p>
+          <p className="text-[12px] text-[var(--muted)] truncate">
+            {book.authors.join(', ')}
+          </p>
+        </div>
+        {onUndo && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onUndo}
+            className="inline-flex items-center min-h-[44px] md:min-h-0 px-2.5 text-[12px] font-semibold text-[var(--accent-dark)] hover:underline shrink-0 cursor-pointer disabled:opacity-50"
+          >
+            Desfazer alteração
+          </button>
+        )}
+      </div>
+      {confirmDiscard && (
+        <div
+          role="alert"
+          className="rounded-2xl bg-[var(--accent-tint)] border border-[var(--border-danger)] px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+        >
+          <p className="text-[13px] font-medium text-[var(--ink-2)]">
+            Descartar rascunho? Sua Avaliação de fechamento ainda não foi salva.
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setConfirmDiscard(false)}
+              className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+            >
+              Continuar
+            </button>
+            <button
+              type="button"
+              onClick={onSkip}
+              className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              Descartar
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="space-y-4">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -344,7 +457,10 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
             id="closure-impression"
             rows={3}
             value={impressionText}
-            onChange={(e) => setImpressionText(e.target.value)}
+            onChange={(e) => {
+              setImpressionText(e.target.value);
+              if (confirmDiscard) setConfirmDiscard(false);
+            }}
             placeholder="O que mais ficou desse Livro para você?"
             className="soft-input resize-y"
           />
@@ -383,7 +499,7 @@ export function ClosureModal({ book, busy, onSkip, onSave }: ClosureModalProps) 
         <button
           type="button"
           disabled={busy}
-          onClick={onSkip}
+          onClick={requestClose}
           className="flex-1 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Agora não
@@ -412,6 +528,7 @@ interface AbandonmentModalProps {
   book: Book;
   busy: boolean;
   onSkip: () => void;
+  onUndo?: () => void;
   onSave: (patch: {
     abandonmentReason: AbandonmentReason | null;
     abandonmentNote: string | null;
@@ -419,10 +536,26 @@ interface AbandonmentModalProps {
   }) => Promise<void>;
 }
 
-export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModalProps) {
+export function AbandonmentModal({ book, busy, onSkip, onUndo, onSave }: AbandonmentModalProps) {
+  const initialNote = book.abandonmentNote ?? '';
   const [reason, setReason] = useState<AbandonmentReason | null>(book.abandonmentReason);
-  const [note, setNote] = useState<string>(book.abandonmentNote ?? '');
+  const [note, setNote] = useState<string>(initialNote);
   const [ratingHalfStars, setRatingHalfStars] = useState<number | null>(book.ratingHalfStars);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const isDirty =
+    reason !== book.abandonmentReason ||
+    note.trim() !== initialNote.trim() ||
+    ratingHalfStars !== book.ratingHalfStars;
+
+  function requestClose() {
+    if (busy) return;
+    if (isDirty && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onSkip();
+  }
 
   const progressSummary =
     book.totalPages && book.currentPage !== null
@@ -434,13 +567,52 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
       titleId="abandonment-modal-title"
       title="Pausa definitiva"
       subtitle={`${book.title} · ${progressSummary}`}
-      onClose={onSkip}
+      onClose={requestClose}
       busy={busy}
     >
-      <p className="text-[13px] text-[var(--muted)] leading-relaxed">
-        Tudo bem largar uma leitura que não encaixou. Se quiser, registre o Motivo de abandono
-        para calibrar suas futuras Recomendações.
-      </p>
+      {confirmDiscard && (
+        <div
+          role="alert"
+          className="rounded-2xl bg-[var(--accent-tint)] border border-[var(--border-danger)] px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+        >
+          <p className="text-[13px] font-medium text-[var(--ink-2)]">
+            Descartar rascunho? Suas alterações ainda não foram salvas.
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setConfirmDiscard(false)}
+              className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+            >
+              Continuar
+            </button>
+            <button
+              type="button"
+              onClick={onSkip}
+              className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              Descartar
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[13px] text-[var(--muted)] leading-relaxed flex-1 min-w-[200px]">
+          Tudo bem largar uma leitura que não encaixou. Se quiser, registre o Motivo de abandono
+          para calibrar suas futuras Recomendações.
+        </p>
+        {onUndo && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onUndo}
+            className="inline-flex items-center min-h-[44px] md:min-h-0 px-2.5 text-[12px] font-semibold text-[var(--accent-dark)] hover:underline shrink-0 cursor-pointer disabled:opacity-50"
+          >
+            Desfazer alteração
+          </button>
+        )}
+      </div>
 
       <div className="space-y-4">
         <div className="space-y-2">
@@ -455,12 +627,15 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
                   key={code}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => setReason((prev) => (prev === code ? null : code))}
+                  onClick={() => {
+                    setReason((prev) => (prev === code ? null : code));
+                    if (confirmDiscard) setConfirmDiscard(false);
+                  }}
                   className={[
                     'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
                     selected
-                      ? 'bg-[var(--accent)] text-[var(--surface)] border-transparent'
-                      : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border-strong)] hover:bg-[var(--soft)]',
+                      ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30'
+                      : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border-strong)] hover:bg-[var(--soft)]/60',
                   ].join(' ')}
                 >
                   {ABANDONMENT_REASON_LABELS[code]}
@@ -482,7 +657,10 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
             type="text"
             maxLength={500}
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(e) => {
+              setNote(e.target.value);
+              if (confirmDiscard) setConfirmDiscard(false);
+            }}
             placeholder="Ex.: talvez tente novamente em outro momento"
             className="soft-input"
           />
@@ -506,7 +684,7 @@ export function AbandonmentModal({ book, busy, onSkip, onSave }: AbandonmentModa
         <button
           type="button"
           disabled={busy}
-          onClick={onSkip}
+          onClick={requestClose}
           className="flex-1 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Agora não

@@ -1,5 +1,5 @@
-import { BookOpen, Compass, RefreshCw, ShieldCheck } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { BookOpen, Compass, RefreshCw, Settings, ShieldCheck } from 'lucide-react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getLocalTodayIsoDate, type Book, type CreateBookInput } from '@shared/books';
 import {
@@ -17,6 +17,7 @@ const RecommendationAlreadyReadModal = lazy(() =>
   })),
 );
 import { StatusBanner } from '../components/StatusBanner';
+import { Toast } from '../components/Toast';
 import { useSync } from '../context/SyncContext';
 import { createBook, fetchBootstrap } from '../lib/books-api';
 import {
@@ -24,6 +25,30 @@ import {
   generateRecommendations,
   updateRecommendationItem,
 } from '../lib/recommendations-api';
+
+interface PendingDismissState {
+  card: RecommendationCard;
+  previousCache: RecommendationsCache;
+  timerId: number;
+}
+
+function removeCardFromCache(
+  current: RecommendationsCache,
+  cardId: string,
+): RecommendationsCache {
+  return {
+    ...current,
+    payload: {
+      forYou: current.payload.forYou.filter((item) => item.id !== cardId),
+      becauseYouRead: current.payload.becauseYouRead
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((item) => item.id !== cardId),
+        }))
+        .filter((group) => group.items.length > 0),
+    },
+  };
+}
 
 export function RecommendationsPage() {
   const { isOnline, snapshot } = useSync();
@@ -37,6 +62,59 @@ export function RecommendationsPage() {
   const [alreadyReadCard, setAlreadyReadCard] = useState<RecommendationCard | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [undoDismissCard, setUndoDismissCard] = useState<RecommendationCard | null>(null);
+  const pendingDismissRef = useRef<PendingDismissState | null>(null);
+
+  const commitPendingDismiss = useCallback(async (options: { keepalive?: boolean } = {}) => {
+    const pending = pendingDismissRef.current;
+    if (!pending) return;
+    pendingDismissRef.current = null;
+    window.clearTimeout(pending.timerId);
+    setUndoDismissCard(null);
+
+    const payload = {
+      itemId: pending.card.id,
+      title: pending.card.title,
+      authors: pending.card.authors,
+      isbn: pending.card.isbn,
+    };
+
+    if (options.keepalive) {
+      if (isOnline && typeof fetch === 'function') {
+        void fetch('/api/recommendations/dismiss', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          keepalive: true,
+        }).catch(() => {});
+        return;
+      }
+      void dismissRecommendation(payload);
+      return;
+    }
+
+    const res = await dismissRecommendation(payload);
+    if (res.ok) {
+      setCache(res.data.cache);
+    } else {
+      setCache(pending.previousCache);
+      setErrorMessage(res.message);
+    }
+  }, [isOnline]);
+
+  const commitPendingDismissRef = useRef(commitPendingDismiss);
+  commitPendingDismissRef.current = commitPendingDismiss;
+
+  useEffect(() => {
+    function handlePageHide() {
+      void commitPendingDismissRef.current({ keepalive: true });
+    }
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      void commitPendingDismissRef.current({ keepalive: true });
+    };
+  }, []);
 
   const loadData = useCallback(async () => {
     if (!snapshot) {
@@ -57,6 +135,14 @@ export function RecommendationsPage() {
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!snapshot || pendingDismissRef.current) return;
+    setBooks(snapshot.books);
+    if (snapshot.recommendationsCache) {
+      setCache(snapshot.recommendationsCache);
+    }
+  }, [snapshot]);
+
   const signalCount = useMemo(() => countBooksWithRecommendationSignal(books), [books]);
   const hasEnoughSignal = signalCount >= MIN_BOOKS_WITH_SIGNAL;
   const shouldSuggestRefresh = useMemo(
@@ -65,6 +151,7 @@ export function RecommendationsPage() {
   );
 
   async function handleGenerate() {
+    await commitPendingDismiss();
     setGenerating(true);
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -102,6 +189,7 @@ export function RecommendationsPage() {
       successText: string;
     },
   ): Promise<boolean> {
+    await commitPendingDismiss();
     setBusyItemId(card.id);
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -182,24 +270,35 @@ export function RecommendationsPage() {
   }
 
   async function handleDismiss(card: RecommendationCard) {
-    setBusyItemId(card.id);
+    if (!cache) return;
+    await commitPendingDismiss();
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    const res = await dismissRecommendation({
-      itemId: card.id,
-      title: card.title,
-      authors: card.authors,
-      isbn: card.isbn,
-    });
+    const previousCache = cache;
+    const optimisticCache = removeCardFromCache(previousCache, card.id);
+    setCache(optimisticCache);
+    setUndoDismissCard(card);
 
-    if (res.ok) {
-      setCache(res.data.cache);
-    } else {
-      setErrorMessage(res.message);
-    }
+    const timerId = window.setTimeout(() => {
+      void commitPendingDismissRef.current();
+    }, 5500);
 
-    setBusyItemId(null);
+    pendingDismissRef.current = {
+      card,
+      previousCache,
+      timerId,
+    };
+  }
+
+  function handleUndoDismiss() {
+    const pending = pendingDismissRef.current;
+    if (!pending) return;
+    pendingDismissRef.current = null;
+    window.clearTimeout(pending.timerId);
+    setCache(pending.previousCache);
+    setUndoDismissCard(null);
+    setSuccessMessage(`"${pending.card.title}" restaurado nas Recomendações.`);
   }
 
   const hasCards =
@@ -210,41 +309,85 @@ export function RecommendationsPage() {
   return (
     <div className="space-y-6">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
-            Recomendações
-          </h1>
-          <p className="text-[14px] text-[var(--muted)] mt-1">
-            Descobertas fora da sua Biblioteca, mantendo suas Anotações e textos livres 100%
-            privados.
-          </p>
+        <div className="flex items-start justify-between gap-3 min-w-0">
+          <div className="min-w-0">
+            <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
+              Recomendações
+            </h1>
+            <p className="text-[14px] text-[var(--muted)] mt-1">
+              Descobertas fora da sua Biblioteca, mantendo suas Anotações e textos livres 100%
+              privados.
+            </p>
+            {cache?.generatedAt && (
+              <p className="text-[12px] text-[var(--muted)] mt-1 tabular-nums">
+                Geradas em{' '}
+                {new Intl.DateTimeFormat('pt-BR', {
+                  day: '2-digit',
+                  month: 'short',
+                  year: 'numeric',
+                }).format(new Date(cache.generatedAt))}
+              </p>
+            )}
+          </div>
+
+          <Link
+            to="/configuracoes"
+            aria-label="Configurações"
+            className="md:hidden w-11 h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] grid place-items-center shrink-0 hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors"
+          >
+            <Settings aria-hidden="true" className="w-[18px] h-[18px]" strokeWidth={2} />
+          </Link>
         </div>
 
         {!loading && hasEnoughSignal && (
           <button
             type="button"
-            disabled={generating}
+            disabled={generating || !isOnline}
+            aria-describedby={!isOnline ? 'recs-offline-banner' : undefined}
             onClick={() => void handleGenerate()}
             className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer self-start sm:self-auto"
           >
             <RefreshCw aria-hidden="true" className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
             {generating
-              ? 'Gerando recomendações...'
+              ? 'Gerando Recomendações...'
               : cache
-                ? 'Gerar novas recomendações'
-                : 'Gerar recomendações'}
+                ? 'Gerar novas Recomendações'
+                : 'Gerar Recomendações'}
           </button>
         )}
       </header>
 
       {!isOnline && (
         <StatusBanner
+          id="recs-offline-banner"
           tone="info"
           message="Você está sem conexão. Gerar novas Recomendações precisa de internet, mas sua última leva em cache continua disponível."
         />
       )}
-      {errorMessage && <StatusBanner tone="error" message={errorMessage} />}
-      {successMessage && <StatusBanner tone="success" message={successMessage} />}
+      {errorMessage && (
+        <Toast
+          tone="error"
+          message={errorMessage}
+          onDismiss={() => setErrorMessage(null)}
+        />
+      )}
+      {!errorMessage && undoDismissCard && (
+        <Toast
+          tone="info"
+          message={`"${undoDismissCard.title}" ocultado das Recomendações.`}
+          actionLabel="Desfazer"
+          onAction={handleUndoDismiss}
+          onDismiss={() => void commitPendingDismiss()}
+          autoHideMs={0}
+        />
+      )}
+      {!errorMessage && !undoDismissCard && successMessage && (
+        <Toast
+          tone="success"
+          message={successMessage}
+          onDismiss={() => setSuccessMessage(null)}
+        />
+      )}
 
       {shouldSuggestRefresh && (
         <div
@@ -257,9 +400,10 @@ export function RecommendationsPage() {
           </p>
           <button
             type="button"
-            disabled={generating}
+            disabled={generating || !isOnline}
+            aria-describedby={!isOnline ? 'recs-offline-banner' : undefined}
             onClick={() => void handleGenerate()}
-            className="inline-flex items-center min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-60"
+            className="inline-flex items-center min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             Atualizar agora
           </button>
@@ -339,12 +483,13 @@ export function RecommendationsPage() {
           </p>
           <button
             type="button"
-            disabled={generating}
+            disabled={generating || !isOnline}
+            aria-describedby={!isOnline ? 'recs-offline-banner' : undefined}
             onClick={() => void handleGenerate()}
             className="soft-btn-primary mt-5 inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-5 py-2.5 text-[13px] cursor-pointer"
           >
             <RefreshCw aria-hidden="true" className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
-            {generating ? 'Gerando recomendações...' : 'Gerar recomendações'}
+            {generating ? 'Gerando Recomendações...' : 'Gerar Recomendações'}
           </button>
         </section>
       ) : (

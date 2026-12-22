@@ -129,8 +129,8 @@ export function BookNotesTab({
                 className={[
                   'min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
                   active
-                    ? 'bg-[var(--accent)] text-[var(--surface)] border-transparent'
-                    : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)]',
+                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30'
+                    : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border)] hover:bg-[var(--soft)]/60 hover:text-[var(--accent-dark)]',
                 ].join(' ')}
               >
                 {option.label}

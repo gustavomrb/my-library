@@ -173,6 +173,12 @@ export function AddBookPage() {
     INITIAL_CONFIRM_SESSION,
   );
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerBanner, setScannerBanner] = useState<{
+    tone: 'success' | 'error' | 'info';
+    message: string;
+  } | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const initialFormJsonRef = useRef<string>('');
   const [changeCoverOpen, setChangeCoverOpen] = useState(false);
   const [busyScannedIsbn, setBusyScannedIsbn] = useState<string | null>(null);
   const [scanFallback, setScanFallback] = useState<ScanFallbackState | null>(null);
@@ -298,6 +304,8 @@ export function AddBookPage() {
       }));
       setScanFallback(null);
       setForm(nextForm);
+      initialFormJsonRef.current = JSON.stringify(nextForm);
+      setConfirmDiscard(false);
       setFeedback(null);
       setInvalidField(null);
       setMode('confirm');
@@ -391,10 +399,10 @@ export function AddBookPage() {
   }, []);
 
   useEffect(() => {
-    if (initialQueryParam) {
+    if (initialQueryParam && isOnline) {
       void executeSearch(initialQueryParam, 'pt');
     }
-  }, [executeSearch, initialQueryParam]);
+  }, [executeSearch, initialQueryParam, isOnline]);
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -457,6 +465,7 @@ export function AddBookPage() {
   function handleOpenScanner() {
     setFeedback(null);
     setScanFallback(null);
+    setScannerBanner(null);
     setScannerOpen(true);
   }
 
@@ -558,8 +567,25 @@ export function AddBookPage() {
     });
   }
 
-  function handleBackToSearch() {
+  const isConfirmDirty =
+    mode === 'confirm' &&
+    (JSON.stringify(form) !== initialFormJsonRef.current || selectedShelfIds.length > 0);
+
+  useEffect(() => {
+    if (!isConfirmDirty || saving) return;
+    function handleBeforeUnload(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [isConfirmDirty, saving]);
+
+  function performBackToSearch() {
     cancelBackgroundSeriesDetection();
+    setConfirmDiscard(false);
     setFeedback(null);
     setConfirmSession((prev) => ({
       ...prev,
@@ -567,6 +593,21 @@ export function AddBookPage() {
       scannedDuplicate: null,
     }));
     setMode('search');
+  }
+
+  function handleBackToSearch() {
+    if (saving) return;
+    if (isConfirmDirty && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    performBackToSearch();
+  }
+
+  function handleNavigateAway(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (!isConfirmDirty || saving) return;
+    event.preventDefault();
+    setConfirmDiscard(true);
   }
 
   function handleToggleShelf(shelfId: string) {
@@ -652,6 +693,10 @@ export function AddBookPage() {
     setSavingAction(null);
 
     if (options.scanNext) {
+      const nextMessage =
+        coverUploadWarning ??
+        `"${savedBook.title}" adicionado à Biblioteca. Pronto para escanear o próximo.`;
+      const nextTone: 'error' | 'success' = coverUploadWarning ? 'error' : 'success';
       setLibraryBooks((prev) => [savedBook, ...prev]);
       setSelectedShelfIds([]);
       setConfirmSession((prev) => ({
@@ -659,14 +704,13 @@ export function AddBookPage() {
         sessionKey: prev.sessionKey + 1,
       }));
       setScanFallback(null);
-      setForm(createEmptyBookFormState('no_acervo'));
+      setConfirmDiscard(false);
+      const resetForm = createEmptyBookFormState('no_acervo');
+      setForm(resetForm);
+      initialFormJsonRef.current = JSON.stringify(resetForm);
       setMode('search');
-      setFeedback({
-        tone: coverUploadWarning ? 'error' : 'success',
-        message:
-          coverUploadWarning ??
-          `"${savedBook.title}" adicionado à Biblioteca. Pronto para escanear o próximo.`,
-      });
+      setFeedback({ tone: nextTone, message: nextMessage });
+      setScannerBanner({ tone: nextTone, message: nextMessage });
       setScannerOpen(true);
       return;
     }
@@ -675,6 +719,7 @@ export function AddBookPage() {
       replace: true,
       state: {
         statusMessage: coverUploadWarning ?? 'Livro adicionado à Biblioteca.',
+        statusTone: coverUploadWarning ? 'error' : 'success',
       },
     });
   }
@@ -746,6 +791,7 @@ export function AddBookPage() {
         ) : (
           <Link
             to="/biblioteca"
+            onClick={handleNavigateAway}
             className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
           >
             <ArrowLeft aria-hidden="true" className="w-4 h-4" />
@@ -779,8 +825,9 @@ export function AddBookPage() {
         <div className="space-y-5">
           {!isOnline && (
             <StatusBanner
+              id="add-book-offline-banner"
               tone="info"
-              message="Você está sem conexão. A busca externa e a consulta de ISBN precisam de internet, mas o cadastro manual continua disponível."
+              message="Você está sem conexão. A busca externa e a consulta de ISBN precisam de internet, mas o cadastro manual (e a leitura do ISBN pela câmera) continuam disponíveis."
             />
           )}
           {/* Barra de busca + alternador de idioma + cadastro manual */}
@@ -807,8 +854,14 @@ export function AddBookPage() {
               </div>
               <button
                 type="submit"
-                disabled={searching}
-                className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-5 py-2.5 text-[14px] shrink-0 cursor-pointer"
+                disabled={searching || !isOnline}
+                aria-describedby={!isOnline ? 'add-book-offline-banner' : undefined}
+                className={[
+                  'inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-5 py-2.5 text-[14px] shrink-0 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed',
+                  isOnline
+                    ? 'soft-btn-primary'
+                    : 'rounded-xl font-semibold bg-[var(--soft)] text-[var(--accent-dark)]',
+                ].join(' ')}
               >
                 <Search aria-hidden="true" className="w-4 h-4" strokeWidth={2.2} />
                 <span>{searching ? 'Buscando...' : 'Buscar'}</span>
@@ -835,7 +888,12 @@ export function AddBookPage() {
                 <button
                   type="button"
                   onClick={() => openManualForm()}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-2 md:px-0 rounded-xl text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
+                  className={[
+                    'inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer',
+                    !isOnline
+                      ? 'soft-btn-primary px-3.5 py-2 md:py-1.5'
+                      : 'px-2 md:px-0 text-[var(--accent-dark)] hover:underline',
+                  ].join(' ')}
                 >
                   <PenLine aria-hidden="true" className="w-3.5 h-3.5" />
                   <span>Cadastrar manualmente</span>
@@ -1014,6 +1072,33 @@ export function AddBookPage() {
           noValidate
           className="soft-card rounded-[22px] p-5 sm:p-7 space-y-6"
         >
+          {confirmDiscard && (
+            <div
+              role="alert"
+              className="rounded-2xl bg-[var(--accent-tint)] border border-[var(--border-danger)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+            >
+              <p className="text-[13px] font-medium text-[var(--ink-2)]">
+                Descartar os dados preenchidos deste Livro?
+              </p>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDiscard(false)}
+                  className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                >
+                  Continuar editando
+                </button>
+                <button
+                  type="button"
+                  onClick={performBackToSearch}
+                  className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 transition-opacity cursor-pointer"
+                >
+                  Descartar
+                </button>
+              </div>
+            </div>
+          )}
+
           {scannedDuplicate && <ScannedDuplicateAlert book={scannedDuplicate} />}
           {seriesWarning && <StatusBanner tone="info" message={seriesWarning} />}
 
@@ -1146,13 +1231,16 @@ export function AddBookPage() {
           <BarcodeScannerModal
             open={scannerOpen}
             busyIsbn={busyScannedIsbn}
+            statusBanner={scannerBanner}
             onDetected={(code) => void handleBarcodeDetected(code)}
             onClose={() => {
               setScannerOpen(false);
+              setScannerBanner(null);
               setBusyScannedIsbn(null);
             }}
             onFallbackManual={() => {
               setScannerOpen(false);
+              setScannerBanner(null);
               setBusyScannedIsbn(null);
               openManualForm('');
             }}

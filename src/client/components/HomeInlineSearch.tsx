@@ -59,7 +59,11 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
           className="soft-card rounded-[20px] overflow-hidden"
         >
           <div className="flex items-center justify-between gap-2 px-4 py-1 md:py-2.5 bg-[var(--bg)]/60 border-b border-[var(--border)] text-[12px]">
-            <h2 className="font-[family-name:var(--body)] font-semibold text-[var(--ink-2)] tabular-nums">
+            <h2
+              aria-live="polite"
+              aria-atomic="true"
+              className="font-[family-name:var(--body)] font-semibold text-[var(--ink-2)] tabular-nums"
+            >
               Na sua Biblioteca ({totalCount})
             </h2>
             <Link

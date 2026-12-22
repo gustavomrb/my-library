@@ -1,4 +1,13 @@
-import { BookMarked, CheckCircle2, Compass, Heart, PenLine } from 'lucide-react';
+import {
+  BookMarked,
+  Bookmark,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  PenLine,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Book } from '@shared/books';
 import { BookCover } from './BookCover';
@@ -67,7 +76,7 @@ export function HomeReadingCarousel({
             to="/biblioteca?secao=lista_de_desejos"
             className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
           >
-            <Heart aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
+            <Bookmark aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
             <span>Lista de desejos</span>
           </Link>
 
@@ -84,6 +93,31 @@ export function HomeReadingCarousel({
   }
 
   const isSingle = readingBooks.length === 1;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || isSingle) return;
+    function updateArrows() {
+      const node = scrollRef.current;
+      if (!node) return;
+      setCanScrollLeft(node.scrollLeft > 4);
+      setCanScrollRight(node.scrollLeft + node.clientWidth < node.scrollWidth - 4);
+    }
+    updateArrows();
+    el.addEventListener('scroll', updateArrows, { passive: true });
+    window.addEventListener('resize', updateArrows);
+    return () => {
+      el.removeEventListener('scroll', updateArrows);
+      window.removeEventListener('resize', updateArrows);
+    };
+  }, [isSingle, readingBooks.length]);
+
+  function scrollByCard(direction: -1 | 1) {
+    scrollRef.current?.scrollBy({ left: direction * 360, behavior: 'smooth' });
+  }
 
   return (
     <section aria-labelledby="reading-now-heading" className="space-y-3">
@@ -94,15 +128,40 @@ export function HomeReadingCarousel({
         >
           Lendo agora
         </h2>
-        <Link
-          to="/biblioteca?estado=lendo"
-          className="inline-flex items-center min-h-[44px] md:min-h-0 px-1 md:px-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline shrink-0"
-        >
-          Ver todos
-        </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          {!isSingle && (canScrollLeft || canScrollRight) && (
+            <div className="hidden md:flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="Rolar leituras para a esquerda"
+                disabled={!canScrollLeft}
+                onClick={() => scrollByCard(-1)}
+                className="w-8 h-8 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--ink-2)] hover:bg-[var(--soft)] disabled:opacity-40 disabled:cursor-not-allowed grid place-items-center transition-colors cursor-pointer"
+              >
+                <ChevronLeft aria-hidden="true" className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Rolar leituras para a direita"
+                disabled={!canScrollRight}
+                onClick={() => scrollByCard(1)}
+                className="w-8 h-8 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--ink-2)] hover:bg-[var(--soft)] disabled:opacity-40 disabled:cursor-not-allowed grid place-items-center transition-colors cursor-pointer"
+              >
+                <ChevronRight aria-hidden="true" className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+          <Link
+            to="/biblioteca?estado=lendo"
+            className="inline-flex items-center min-h-[44px] md:min-h-0 px-1 md:px-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline shrink-0"
+          >
+            Ver todos
+          </Link>
+        </div>
       </div>
 
       <div
+        ref={scrollRef}
         role="list"
         aria-label="Livros em Lendo"
         className={

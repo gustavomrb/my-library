@@ -22,9 +22,9 @@ export function AppShell() {
   const appName = import.meta.env.VITE_APP_NAME || 'Biblioteca Pessoal';
   const location = useLocation();
   const isAddRoute = location.pathname === '/adicionar';
-  const { isOnline, isSyncing, pendingCount, syncNow } = useSync();
+  const { isOnline, isSyncing, pendingCount, lastError, syncNow } = useSync();
 
-  const showSyncIndicator = !isOnline || pendingCount > 0;
+  const showSyncIndicator = !isOnline || pendingCount > 0 || Boolean(lastError);
   const pendingLabel =
     pendingCount === 1 ? '1 alteração pendente' : `${pendingCount} alterações pendentes`;
 
@@ -67,7 +67,7 @@ export function AppShell() {
                 ].join(' ')
               }
             >
-              <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
+              <Icon aria-hidden="true" className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
               <span>{label}</span>
             </NavLink>
           ))}
@@ -106,44 +106,78 @@ export function AppShell() {
         className="flex-1 min-w-0 px-4 pt-5 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:px-10 md:py-8 md:pb-16 max-w-[1120px] focus:outline-none"
       >
         {showSyncIndicator && (
-          <div
-            role="status"
-            aria-live="polite"
-            data-testid="sync-status-indicator"
-            className="mb-4 inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--ink-2)] shadow-[var(--shadow-sm)]"
-          >
-            {!isOnline ? (
-              <>
-                <CloudOff aria-hidden="true" className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" strokeWidth={2.2} />
-                <span>
-                  Modo offline
-                  {pendingCount > 0 ? ` · ${pendingLabel}` : ' · Biblioteca disponível'}
-                </span>
-              </>
-            ) : isSyncing ? (
-              <>
-                <RefreshCw
-                  aria-hidden="true"
-                  className="w-3.5 h-3.5 text-[var(--accent)] animate-spin shrink-0"
-                  strokeWidth={2.2}
-                />
-                <span>
-                  Sincronizando{pendingCount > 0 ? ` (${pendingLabel})` : '...'}
-                </span>
-              </>
-            ) : (
-              <>
-                <RefreshCw aria-hidden="true" className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" strokeWidth={2.2} />
-                <span>{pendingLabel}</span>
-                <button
-                  type="button"
-                  onClick={() => void syncNow()}
-                  className="ml-1 inline-flex items-center min-h-[44px] md:min-h-0 px-1.5 md:px-0 -my-1.5 md:my-0 font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer shrink-0"
-                >
-                  Sincronizar
-                </button>
-              </>
-            )}
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div
+              role={lastError && isOnline && !isSyncing ? 'alert' : 'status'}
+              aria-live={lastError && isOnline && !isSyncing ? 'assertive' : 'polite'}
+              data-testid="sync-status-indicator"
+              className={[
+                'inline-flex flex-wrap items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] font-medium shadow-[var(--shadow-sm)]',
+                lastError && isOnline && !isSyncing
+                  ? 'border-[var(--border-danger)] bg-[var(--accent-tint)] text-[var(--danger)]'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)]',
+              ].join(' ')}
+            >
+              {!isOnline ? (
+                <>
+                  <CloudOff
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 text-[var(--accent)] shrink-0"
+                    strokeWidth={2.2}
+                  />
+                  <span>
+                    Modo offline
+                    {pendingCount > 0 ? ` · ${pendingLabel}` : ' · Biblioteca disponível'}
+                  </span>
+                </>
+              ) : isSyncing ? (
+                <>
+                  <RefreshCw
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 text-[var(--accent)] animate-spin shrink-0"
+                    strokeWidth={2.2}
+                  />
+                  <span>
+                    Sincronizando{pendingCount > 0 ? ` (${pendingLabel})` : '...'}
+                  </span>
+                </>
+              ) : lastError ? (
+                <>
+                  <RefreshCw
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 text-[var(--danger)] shrink-0"
+                    strokeWidth={2.2}
+                  />
+                  <span>
+                    Falha ao sincronizar: {lastError}
+                    {pendingCount > 0 ? ` (${pendingLabel})` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void syncNow()}
+                    className="ml-1 inline-flex items-center min-h-[44px] md:min-h-0 px-1.5 md:px-0 -my-1.5 md:my-0 font-semibold text-[var(--danger)] hover:underline cursor-pointer shrink-0"
+                  >
+                    Tentar novamente
+                  </button>
+                </>
+              ) : (
+                <>
+                  <RefreshCw
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 text-[var(--accent)] shrink-0"
+                    strokeWidth={2.2}
+                  />
+                  <span>{pendingLabel}</span>
+                  <button
+                    type="button"
+                    onClick={() => void syncNow()}
+                    className="ml-1 inline-flex items-center min-h-[44px] md:min-h-0 px-1.5 md:px-0 -my-1.5 md:my-0 font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer shrink-0"
+                  >
+                    Sincronizar
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         )}
         <Suspense
@@ -173,19 +207,17 @@ export function AppShell() {
               end={end}
               className={({ isActive }) =>
                 [
-                  'flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] rounded-full text-[13px] font-semibold transition-colors',
+                  'flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[60px] px-2 sm:px-3.5 py-1.5 rounded-full transition-colors shrink-0',
                   isActive
-                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] px-2.5 sm:px-3.5 min-w-0'
-                    : 'text-[var(--muted)] px-2.5 sm:px-3 hover:text-[var(--ink)] shrink-0',
+                    ? 'bg-[var(--soft)] text-[var(--accent-dark)]'
+                    : 'text-[var(--muted)] hover:text-[var(--ink)]',
                 ].join(' ')
               }
             >
-              {({ isActive }) => (
-                <>
-                  <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={2.1} />
-                  <span className={isActive ? 'inline truncate' : 'sr-only'}>{label}</span>
-                </>
-              )}
+              <Icon aria-hidden="true" className="w-[18px] h-[18px] shrink-0" strokeWidth={2.1} />
+              <span className="text-[12px] font-semibold leading-none whitespace-nowrap">
+                {label}
+              </span>
             </NavLink>
           ))}
         </nav>

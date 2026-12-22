@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Eye, EyeOff } from 'lucide-react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { StatusBanner } from '../components/StatusBanner';
 import { useAuth } from '../context/AuthContext';
@@ -10,6 +10,7 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [emailInvalid, setEmailInvalid] = useState(false);
   const [passwordInvalid, setPasswordInvalid] = useState(false);
@@ -117,23 +118,38 @@ export function LoginPage() {
             >
               Senha
             </label>
-            <input
-              ref={passwordInputRef}
-              id="login-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              aria-invalid={passwordInvalid || undefined}
-              aria-describedby={passwordInvalid && error ? errorId : undefined}
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (passwordInvalid) setPasswordInvalid(false);
-              }}
-              placeholder="Sua senha"
-              className={['soft-input', passwordInvalid ? '!border-[var(--danger)]' : ''].join(' ')}
-            />
+            <div className="relative">
+              <input
+                ref={passwordInputRef}
+                id="login-password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                aria-invalid={passwordInvalid || undefined}
+                aria-describedby={passwordInvalid && error ? errorId : undefined}
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (passwordInvalid) setPasswordInvalid(false);
+                }}
+                placeholder="Sua senha"
+                className={['soft-input !pr-12', passwordInvalid ? '!border-[var(--danger)]' : ''].join(' ')}
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 md:w-9 md:h-9 rounded-xl text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center transition-colors cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff aria-hidden="true" className="w-4 h-4" />
+                ) : (
+                  <Eye aria-hidden="true" className="w-4 h-4" />
+                )}
+              </button>
+            </div>
           </div>
 
           {error && <StatusBanner id={errorId} tone="error" message={error} />}
@@ -145,6 +161,11 @@ export function LoginPage() {
           >
             {submitting ? 'Entrando...' : 'Entrar'}
           </button>
+
+          <p className="text-[12px] text-[var(--muted)] text-center pt-1 leading-relaxed">
+            Acesso exclusivo da leitora. Em caso de esquecimento, redefina a senha pelo CLI do
+            servidor.
+          </p>
         </form>
       </div>
     </main>

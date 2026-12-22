@@ -111,79 +111,95 @@ export async function signInWithEmail(
   email: string,
   password: string,
 ): Promise<ApiResult<AccountProfile>> {
-  const res = await fetch('/api/auth/sign-in/email', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
+  try {
+    const res = await fetch('/api/auth/sign-in/email', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
 
-  if (!res.ok) {
-    const message = await parseErrorMessage(res, 'E-mail ou senha incorretos.');
-    return { ok: false, message };
-  }
+    if (!res.ok) {
+      const message = await parseErrorMessage(res, 'E-mail ou senha incorretos.');
+      return { ok: false, message };
+    }
 
-  const profile = await fetchCurrentProfile();
-  if (!profile) {
-    return { ok: false, message: 'Não foi possível carregar sua conta.' };
+    const profile = await fetchCurrentProfile();
+    if (!profile) {
+      return { ok: false, message: 'Não foi possível carregar sua conta.' };
+    }
+    return { ok: true, data: profile };
+  } catch {
+    return { ok: false, message: 'Não foi possível conectar ao servidor.' };
   }
-  return { ok: true, data: profile };
 }
 
 export async function updateAccountName(name: string): Promise<ApiResult<AccountProfile>> {
-  const res = await fetch('/api/account/profile', {
-    method: 'PATCH',
-    credentials: 'include',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name }),
-  });
+  try {
+    const res = await fetch('/api/account/profile', {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
 
-  if (!res.ok) {
-    const message = await parseErrorMessage(res, 'Não foi possível atualizar seu nome.');
-    return { ok: false, message };
+    if (!res.ok) {
+      const message = await parseErrorMessage(res, 'Não foi possível atualizar seu nome.');
+      return { ok: false, message };
+    }
+
+    const data = (await res.json()) as AccountProfileResponse;
+    return { ok: true, data: data.user };
+  } catch {
+    return { ok: false, message: 'Não foi possível conectar ao servidor.' };
   }
-
-  const data = (await res.json()) as AccountProfileResponse;
-  return { ok: true, data: data.user };
 }
 
 export async function changeAccountPassword(
   currentPassword: string,
   newPassword: string,
 ): Promise<ApiResult> {
-  const res = await fetch('/api/auth/change-password', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      currentPassword,
-      newPassword,
-      revokeOtherSessions: false,
-    }),
-  });
+  try {
+    const res = await fetch('/api/auth/change-password', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        currentPassword,
+        newPassword,
+        revokeOtherSessions: false,
+      }),
+    });
 
-  if (!res.ok) {
-    const message = await parseErrorMessage(res, 'Não foi possível alterar a senha.');
-    return { ok: false, message };
+    if (!res.ok) {
+      const message = await parseErrorMessage(res, 'Não foi possível alterar a senha.');
+      return { ok: false, message };
+    }
+
+    return { ok: true, data: undefined };
+  } catch {
+    return { ok: false, message: 'Não foi possível conectar ao servidor.' };
   }
-
-  return { ok: true, data: undefined };
 }
 
 export async function signOutAccount(): Promise<ApiResult> {
-  const res = await fetch('/api/auth/sign-out', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({}),
-  });
+  try {
+    const res = await fetch('/api/auth/sign-out', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
 
-  if (!res.ok) {
-    const message = await parseErrorMessage(res, 'Não foi possível encerrar a sessão.');
-    return { ok: false, message };
+    if (!res.ok) {
+      const message = await parseErrorMessage(res, 'Não foi possível encerrar a sessão.');
+      return { ok: false, message };
+    }
+
+    return { ok: true, data: undefined };
+  } catch {
+    return { ok: false, message: 'Não foi possível conectar ao servidor.' };
   }
-
-  return { ok: true, data: undefined };
 }
 
 export type ExportLibraryResult =

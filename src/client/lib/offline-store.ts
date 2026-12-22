@@ -265,6 +265,16 @@ export async function clearLocalMirror(): Promise<void> {
   await clearOfflineDb();
 }
 
+export async function clearLocalMirrorIfNoPending(): Promise<boolean> {
+  const pending = await listOutboxFromDb();
+  if (pending.length > 0) {
+    emitStatus({ pendingCount: pending.length });
+    return false;
+  }
+  await clearLocalMirror();
+  return true;
+}
+
 interface DrainResult {
   drainedCount: number;
   remainingCount: number;

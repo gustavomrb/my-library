@@ -67,20 +67,37 @@ export function NoteFormModal({
 }: NoteFormModalProps) {
   const initialRef = getInitialFormRef(mode, book, initialNote);
 
-  const [type, setType] = useState<NoteType>(
-    mode === 'edit' && initialNote ? initialNote.type : 'pensamento',
-  );
-  const [content, setContent] = useState<string>(
-    mode === 'edit' && initialNote ? initialNote.content : '',
-  );
+  const initialType: NoteType = mode === 'edit' && initialNote ? initialNote.type : 'pensamento';
+  const initialContent = mode === 'edit' && initialNote ? initialNote.content : '';
+
+  const [type, setType] = useState<NoteType>(initialType);
+  const [content, setContent] = useState<string>(initialContent);
   const [refMode, setRefMode] = useState<'page' | 'percent'>(initialRef.mode);
   const [refValue, setRefValue] = useState<string>(initialRef.value);
   const [prefillTouched, setPrefillTouched] = useState<boolean>(!initialRef.prefilled);
   const [localError, setLocalError] = useState<string | null>(null);
   const [invalidField, setInvalidField] = useState<'content' | 'ref' | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const contentInputRef = useRef<HTMLTextAreaElement>(null);
   const refInputRef = useRef<HTMLInputElement>(null);
   const errorId = 'note-form-error';
+
+  const isDirty =
+    mode === 'edit'
+      ? content !== initialContent ||
+        type !== initialType ||
+        refMode !== initialRef.mode ||
+        refValue !== initialRef.value
+      : content.trim().length > 0 || (prefillTouched && refValue !== initialRef.value);
+
+  function requestClose() {
+    if (busy) return;
+    if (isDirty && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onClose();
+  }
 
   const showingPrefillHint =
     mode === 'create' &&
@@ -179,7 +196,7 @@ export function NoteFormModal({
       titleId="note-form-modal-title"
       busy={busy}
       sheetOnMobile
-      onClose={onClose}
+      onClose={requestClose}
       dialogClassName="soft-card w-full sm:max-w-[500px] max-h-[90vh] overflow-y-auto rounded-t-[26px] sm:rounded-[24px] px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4"
     >
       <div className="flex items-start justify-between gap-3">
@@ -197,12 +214,39 @@ export function NoteFormModal({
           type="button"
           aria-label="Fechar"
           disabled={busy}
-          onClick={onClose}
+          onClick={requestClose}
           className="w-11 h-11 md:w-8 md:h-8 rounded-full bg-[var(--bg)] text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
         >
           <X aria-hidden="true" className="w-4 h-4" />
         </button>
       </div>
+
+      {confirmDiscard && (
+        <div
+          role="alert"
+          className="rounded-2xl bg-[var(--accent-tint)] border border-[var(--border-danger)] px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+        >
+          <p className="text-[13px] font-medium text-[var(--ink-2)]">
+            Descartar rascunho? Suas alterações ainda não foram salvas.
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setConfirmDiscard(false)}
+              className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+            >
+              Continuar editando
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              Descartar
+            </button>
+          </div>
+        </div>
+      )}
 
       {visibleError && <StatusBanner id={errorId} tone="error" message={visibleError} />}
 
@@ -263,6 +307,7 @@ export function NoteFormModal({
             value={content}
             onChange={(e) => {
               setContent(e.target.value);
+              if (confirmDiscard) setConfirmDiscard(false);
               if (localError) setLocalError(null);
               if (invalidField === 'content') setInvalidField(null);
             }}
@@ -378,7 +423,7 @@ export function NoteFormModal({
           <button
             type="button"
             disabled={busy}
-            onClick={onClose}
+            onClick={requestClose}
             className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
           >
             Cancelar

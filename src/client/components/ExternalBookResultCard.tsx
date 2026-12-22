@@ -37,13 +37,15 @@ export function ExternalRatingBadge({
   const titleText = sourceLabel
     ? `Média externa · ${sourceLabel}`
     : 'Média externa nas bases';
-  const resolvedAriaLabel = ariaLabel
-    ? sourceLabel
-      ? `${ariaLabel} · ${sourceLabel}`
-      : ariaLabel
-    : sourceLabel
-      ? `Média externa ${formatExternalRating(rating)} · ${sourceLabel}`
-      : undefined;
+  const formattedRating = formatExternalRating(rating);
+  const countLabel =
+    count !== null && count > 0 ? ` (${count.toLocaleString('pt-BR')} votos)` : '';
+  const resolvedAriaLabel = [
+    `${ariaLabel ?? 'Média externa'} ${formattedRating}${countLabel}`,
+    sourceLabel,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <span

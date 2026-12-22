@@ -488,7 +488,7 @@ test('WAI-ARIA tablist/menu: navegação por teclado, typeahead e restauração 
   await expect(bookMenu.getByRole('menuitem', { name: 'Trocar capa' })).toBeFocused();
   // Typeahead: 'i' -> Identificar série
   await page.keyboard.press('i');
-  await expect(bookMenu.getByRole('menuitem', { name: 'Identificar série' })).toBeFocused();
+  await expect(bookMenu.getByRole('menuitem', { name: 'Identificar Série' })).toBeFocused();
   // Escape fecha e restaura foco no botão gatilho
   await page.keyboard.press('Escape');
   await expect(bookMenu).toBeHidden();

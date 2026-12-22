@@ -1,11 +1,13 @@
 import {
   BookCheck,
   Bookmark,
+  ChevronLeft,
+  ChevronRight,
   FolderOpen,
   Plus,
   Settings,
 } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getLocalTodayIsoDate, type Book, type UpdateBookInput } from '@shared/books';
 import {
@@ -22,6 +24,7 @@ import { HomeInlineSearch } from '../components/HomeInlineSearch';
 import { HomeReadingCarousel } from '../components/HomeReadingCarousel';
 import type { NoteFormPayload } from '../components/NoteModals';
 import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+import { Toast } from '../components/Toast';
 
 const NoteFormModal = lazy(() =>
   import('../components/NoteModals').then((m) => ({ default: m.NoteFormModal })),
@@ -59,6 +62,9 @@ export function HomePage() {
   const [activeModal, setActiveModal] = useState<ActiveHomeModal>(null);
   const [busyBookId, setBusyBookId] = useState<string | null>(null);
   const [noteModalError, setNoteModalError] = useState<string | null>(null);
+  const recentScrollRef = useRef<HTMLUListElement>(null);
+  const [recentCanScrollLeft, setRecentCanScrollLeft] = useState(false);
+  const [recentCanScrollRight, setRecentCanScrollRight] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!snapshot) {
@@ -81,9 +87,34 @@ export function HomePage() {
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!snapshot) return;
+    setBooks(snapshot.books);
+    setNotes(snapshot.notes);
+    setShelves(snapshot.shelves);
+  }, [snapshot]);
+
   const viewState = useMemo(() => getHomeViewState(books), [books]);
   const readingBooks = useMemo(() => getReadingBooks(books), [books]);
   const recentBooks = useMemo(() => getRecentBooks(books, 10), [books]);
+
+  useEffect(() => {
+    const el = recentScrollRef.current;
+    if (!el) return;
+    function updateArrows() {
+      const node = recentScrollRef.current;
+      if (!node) return;
+      setRecentCanScrollLeft(node.scrollLeft > 4);
+      setRecentCanScrollRight(node.scrollLeft + node.clientWidth < node.scrollWidth - 4);
+    }
+    updateArrows();
+    el.addEventListener('scroll', updateArrows, { passive: true });
+    window.addEventListener('resize', updateArrows);
+    return () => {
+      el.removeEventListener('scroll', updateArrows);
+      window.removeEventListener('resize', updateArrows);
+    };
+  }, [recentBooks.length, loading]);
   const noteCountsByBookId = useMemo(() => countNotesByBookId(notes), [notes]);
   const shortcutCounts = useMemo(
     () => getHomeShortcutCounts(books, shelves),
@@ -209,7 +240,13 @@ export function HomePage() {
         </Link>
       </header>
 
-      {status && <StatusBanner tone={status.tone} message={status.message} />}
+      {status && (
+        <Toast
+          tone={status.tone}
+          message={status.message}
+          onDismiss={() => setStatus(null)}
+        />
+      )}
 
       {loadError ? (
         <section className="soft-card rounded-[22px] p-6 space-y-3">
@@ -319,7 +356,7 @@ export function HomePage() {
                   </span>
                 </div>
                 <div className="min-w-0">
-                  <span className="block font-display text-[14px] sm:text-[15px] font-bold text-[var(--ink)] truncate">
+                  <span className="block font-display text-[13px] sm:text-[15px] font-bold leading-tight text-[var(--ink)] line-clamp-2 sm:truncate">
                     {label}
                   </span>
                   <span className="hidden sm:block text-[12px] text-[var(--muted)] truncate">
@@ -338,15 +375,44 @@ export function HomePage() {
               >
                 Adicionados recentemente
               </h2>
-              <Link
-                to="/biblioteca"
-                className="inline-flex items-center min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline"
-              >
-                Abrir Biblioteca
-              </Link>
+              <div className="flex items-center gap-2 shrink-0">
+                {(recentCanScrollLeft || recentCanScrollRight) && (
+                  <div className="hidden md:flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label="Rolar livros recentes para a esquerda"
+                      disabled={!recentCanScrollLeft}
+                      onClick={() =>
+                        recentScrollRef.current?.scrollBy({ left: -320, behavior: 'smooth' })
+                      }
+                      className="w-8 h-8 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--ink-2)] hover:bg-[var(--soft)] disabled:opacity-40 disabled:cursor-not-allowed grid place-items-center transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft aria-hidden="true" className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Rolar livros recentes para a direita"
+                      disabled={!recentCanScrollRight}
+                      onClick={() =>
+                        recentScrollRef.current?.scrollBy({ left: 320, behavior: 'smooth' })
+                      }
+                      className="w-8 h-8 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--ink-2)] hover:bg-[var(--soft)] disabled:opacity-40 disabled:cursor-not-allowed grid place-items-center transition-colors cursor-pointer"
+                    >
+                      <ChevronRight aria-hidden="true" className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+                <Link
+                  to="/biblioteca"
+                  className="inline-flex items-center min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline"
+                >
+                  Abrir Biblioteca
+                </Link>
+              </div>
             </div>
 
             <ul
+              ref={recentScrollRef}
               aria-label="Livros adicionados recentemente"
               className="flex gap-3 sm:gap-3.5 overflow-x-auto pb-2 -mx-1 px-1 snap-x snap-mandatory"
             >

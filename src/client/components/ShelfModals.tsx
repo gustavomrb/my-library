@@ -221,6 +221,25 @@ export function ManageShelfBooksModal({
 }: ManageShelfBooksModalProps) {
   const [query, setQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set(initialBookIds));
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const initialIdSet = useMemo(() => new Set(initialBookIds), [initialBookIds]);
+  const isDirty = useMemo(() => {
+    if (selectedIds.size !== initialIdSet.size) return true;
+    for (const id of selectedIds) {
+      if (!initialIdSet.has(id)) return true;
+    }
+    return false;
+  }, [selectedIds, initialIdSet]);
+
+  function requestClose() {
+    if (busy) return;
+    if (isDirty && !confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    onClose();
+  }
 
   const filteredBooks = useMemo(
     () => books.filter((book) => matchesBookSearch(book, query)),
@@ -228,6 +247,7 @@ export function ManageShelfBooksModal({
   );
 
   function toggleBook(bookId: string) {
+    if (confirmDiscard) setConfirmDiscard(false);
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(bookId)) {
@@ -244,7 +264,7 @@ export function ManageShelfBooksModal({
       titleId="manage-shelf-books-title"
       busy={busy}
       sheetOnMobile
-      onClose={onClose}
+      onClose={requestClose}
       dialogClassName="soft-card w-full sm:max-w-[540px] max-h-[88vh] rounded-t-[26px] sm:rounded-[24px] flex flex-col overflow-hidden"
     >
       {/* Cabeçalho do modal/sheet */}
@@ -255,7 +275,7 @@ export function ManageShelfBooksModal({
               id="manage-shelf-books-title"
               className="font-display text-[19px] font-bold text-[var(--ink)]"
             >
-              Gerenciar livros
+              Gerenciar Livros
             </h2>
             <p className="text-[13px] text-[var(--muted)] mt-0.5 truncate">
               {shelfName} ·{' '}
@@ -268,12 +288,39 @@ export function ManageShelfBooksModal({
             type="button"
             aria-label="Fechar"
             disabled={busy}
-            onClick={onClose}
+            onClick={requestClose}
             className="w-11 h-11 md:w-8 md:h-8 rounded-xl text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center transition-colors cursor-pointer shrink-0"
           >
             <X aria-hidden="true" className="w-4 h-4" />
           </button>
         </div>
+
+        {confirmDiscard && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-[var(--accent-tint)] border border-[var(--border-danger)] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+          >
+            <p className="text-[13px] font-medium text-[var(--ink-2)]">
+              Descartar alterações na seleção de Livros?
+            </p>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setConfirmDiscard(false)}
+                className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+              >
+                Continuar
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 transition-opacity cursor-pointer"
+              >
+                Descartar
+              </button>
+            </div>
+          </div>
+        )}
 
         {errorMessage && <StatusBanner tone="error" message={errorMessage} />}
 
@@ -374,7 +421,7 @@ export function ManageShelfBooksModal({
         <button
           type="button"
           disabled={busy}
-          onClick={onClose}
+          onClick={requestClose}
           className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
         >
           Cancelar

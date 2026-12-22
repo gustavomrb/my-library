@@ -130,8 +130,8 @@ test('Prateleiras livres sem pré-criação, unicidade normalizada, gestão em l
   const shelfUrl = page.url();
 
   // Gestão em lote com "Gerenciar livros": busca sem acento, adiciona Pachinko e A Hora da Estrela e remove Torto Arado de uma só vez
-  await page.getByRole('button', { name: 'Gerenciar livros' }).click();
-  const manageDialog = page.getByRole('dialog', { name: 'Gerenciar livros' });
+  await page.getByRole('button', { name: 'Gerenciar Livros' }).click();
+  const manageDialog = page.getByRole('dialog', { name: 'Gerenciar Livros' });
   await expect(manageDialog).toBeVisible();
 
   // Busca por "estrela" e marca A Hora da Estrela

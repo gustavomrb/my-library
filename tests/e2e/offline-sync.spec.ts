@@ -91,7 +91,7 @@ test('navegação completa offline via IndexedDB, mutações no outbox FIFO, avi
 
   // Gera uma leva de Recomendações online para popular o cache no IndexedDB
   await page.goto('/recomendacoes');
-  await page.getByRole('button', { name: 'Gerar recomendações' }).first().click();
+  await page.getByRole('button', { name: 'Gerar Recomendações' }).first().click();
   await expect(page.getByRole('heading', { name: 'Circe' })).toBeVisible();
 
   // Visita Início online para garantir o espelho completo no IndexedDB

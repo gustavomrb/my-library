@@ -101,6 +101,7 @@ function ReadingDateField({
 interface ReadingProgressCardProps {
   book: Book;
   busy: boolean;
+  hideProgressButton?: boolean;
   onOpenProgress: () => void;
   onOpenAbandonment: () => void;
   onDateChange: (field: 'startedAt' | 'finishedAt', value: string | null) => void;
@@ -109,6 +110,7 @@ interface ReadingProgressCardProps {
 export function ReadingProgressCard({
   book,
   busy,
+  hideProgressButton = false,
   onOpenProgress,
   onOpenAbandonment,
   onDateChange,
@@ -143,7 +145,7 @@ export function ReadingProgressCard({
           </div>
         </div>
 
-        {canUpdateProgress && (
+        {canUpdateProgress && !hideProgressButton && (
           <button
             type="button"
             disabled={busy}
@@ -208,9 +210,12 @@ export function ReadingProgressCard({
 interface BookEvaluationCardProps {
   book: Book;
   busy: boolean;
+  savingImpression?: boolean;
+  hideFavoriteToggle?: boolean;
   impressionDraft: string;
   sectionRef: RefObject<HTMLElement | null>;
   onImpressionDraftChange: (value: string) => void;
+  onImpressionBlur?: () => void;
   onToggleFavorite: () => void;
   onRatingChange: (next: number | null) => void;
   onSaveImpression: () => void;
@@ -220,9 +225,12 @@ interface BookEvaluationCardProps {
 export function BookEvaluationCard({
   book,
   busy,
+  savingImpression = false,
+  hideFavoriteToggle = false,
   impressionDraft,
   sectionRef,
   onImpressionDraftChange,
+  onImpressionBlur,
   onToggleFavorite,
   onRatingChange,
   onSaveImpression,
@@ -230,6 +238,8 @@ export function BookEvaluationCard({
 }: BookEvaluationCardProps) {
   const canRate = canRateReadingStatus(book.readingStatus);
   const canFavorite = canFavoriteReadingStatus(book.readingStatus);
+  const isImpressionDirty =
+    (impressionDraft.trim() || null) !== (book.impressionText ?? null);
 
   return (
     <section
@@ -240,13 +250,19 @@ export function BookEvaluationCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-[15px] font-bold text-[var(--ink)]">Sua Avaliação</h2>
 
-        {canFavorite ? (
-          <FavoriteTogglePill
-            isFavorite={book.isFavorite}
-            disabled={busy}
-            onClick={onToggleFavorite}
-          />
-        ) : (
+        {!hideFavoriteToggle &&
+          (canFavorite ? (
+            <FavoriteTogglePill
+              isFavorite={book.isFavorite}
+              disabled={busy}
+              onClick={onToggleFavorite}
+            />
+          ) : (
+            <span className="text-[12px] text-[var(--muted)]">
+              Favorito indisponível em {READING_STATUS_LABELS[book.readingStatus]}
+            </span>
+          ))}
+        {hideFavoriteToggle && !canFavorite && (
           <span className="text-[12px] text-[var(--muted)]">
             Favorito indisponível em {READING_STATUS_LABELS[book.readingStatus]}
           </span>
@@ -262,18 +278,44 @@ export function BookEvaluationCard({
           />
 
           <div className="space-y-2">
-            <label
-              htmlFor="book-impression-text"
-              className="block text-[13px] font-semibold text-[var(--ink-2)]"
-            >
-              Impressão geral (100% privada)
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="book-impression-text"
+                className="block text-[13px] font-semibold text-[var(--ink-2)]"
+              >
+                Impressão geral (100% privada)
+              </label>
+              <span
+                aria-live="polite"
+                className={[
+                  'text-[12px] font-medium',
+                  savingImpression
+                    ? 'text-[var(--muted)]'
+                    : isImpressionDirty
+                      ? 'text-[var(--accent-dark)]'
+                      : 'text-[var(--acervo-fg)]',
+                ].join(' ')}
+              >
+                {savingImpression
+                  ? 'Salvando...'
+                  : isImpressionDirty
+                    ? 'Alterações não salvas'
+                    : book.impressionText
+                      ? 'Salvo automaticamente'
+                      : ''}
+              </span>
+            </div>
             <textarea
               id="book-impression-text"
               rows={3}
               disabled={busy}
               value={impressionDraft}
               onChange={(e) => onImpressionDraftChange(e.target.value)}
+              onBlur={() => {
+                if (isImpressionDirty && !savingImpression) {
+                  onImpressionBlur?.();
+                }
+              }}
               placeholder="O que ficou desse Livro para você?"
               className="soft-input resize-y"
             />
@@ -281,7 +323,7 @@ export function BookEvaluationCard({
               {book.impressionText && (
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || savingImpression}
                   onClick={onClearImpression}
                   className="min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-xl text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
                 >
@@ -290,13 +332,11 @@ export function BookEvaluationCard({
               )}
               <button
                 type="button"
-                disabled={
-                  busy || (impressionDraft.trim() || null) === (book.impressionText ?? null)
-                }
+                disabled={busy || savingImpression || !isImpressionDirty}
                 onClick={onSaveImpression}
                 className="min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
-                Salvar impressão
+                {savingImpression ? 'Salvando...' : 'Salvar impressão'}
               </button>
             </div>
           </div>

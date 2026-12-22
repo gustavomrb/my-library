@@ -73,6 +73,10 @@ async function toggleFilterOption(
     await group.getByRole('button', { name: optionLabel, exact: true }).click();
   } else {
     const bar = page.getByRole('region', { name: 'Barra de filtros' });
+    if (!(await bar.isVisible())) {
+      await page.getByRole('button', { name: /^Filtros/ }).click();
+      await expect(bar).toBeVisible();
+    }
     const trigger = bar.getByRole('button', { name: new RegExp(`^${dimensionLabel}`) });
     const group = bar.getByRole('group', { name: `Filtrar por ${dimensionLabel}` });
     if (!(await group.isVisible())) {
@@ -579,6 +583,7 @@ test('Exibe painel global de Páginas lidas na Biblioteca, lista excluídos e n�
   const panel = page.getByRole('region', { name: 'Páginas lidas' });
   await expect(panel).toBeVisible();
   await expect(panel).toContainText('500 de 1.200');
+  await panel.getByRole('button', { name: 'Detalhes' }).click();
   await expect(panel).toContainText('Lidas: 500');
   await expect(panel).toContainText('Falta nas leituras em andamento: 200');
   await expect(panel).toContainText('Ainda não lidas: 500');

@@ -5,13 +5,21 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Settings,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import type { Book, OwnershipStatus } from '@shared/books';
 import {
+  BOOK_FORMAT_LABELS,
+  OWNERSHIP_STATUS_LABELS,
+  READING_STATUS_LABELS,
+  type Book,
+  type OwnershipStatus,
+} from '@shared/books';
+import {
+  RATING_FILTER_OPTIONS,
   buildLibrarySearchParams,
   collectLibraryGenres,
   countActiveFilters,
@@ -43,7 +51,8 @@ import { ShelvesSection } from '../components/ShelvesSection';
 const ShelfNameModal = lazy(() =>
   import('../components/ShelfModals').then((m) => ({ default: m.ShelfNameModal })),
 );
-import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+import { type StatusBannerProps } from '../components/StatusBanner';
+import { Toast } from '../components/Toast';
 import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
 import { useRovingTabs } from '../hooks/useRovingTabs';
 import { useSync } from '../context/SyncContext';
@@ -146,7 +155,31 @@ export function LibraryPage() {
   );
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [desktopFiltersOpen, setDesktopFiltersOpen] = useState(false);
   const [createShelfOpen, setCreateShelfOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (searchInputRef.current) {
+        event.preventDefault();
+        searchInputRef.current.focus();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
   const [creatingShelf, setCreatingShelf] = useState(false);
   const [createShelfError, setCreateShelfError] = useState<string | null>(null);
 
@@ -318,6 +351,80 @@ export function LibraryPage() {
     return map;
   }, [bookShelves]);
 
+  const shelfNameById = useMemo(
+    () => new Map(shelves.map((item) => [item.id, item.name])),
+    [shelves],
+  );
+
+  const activeFilterChips = useMemo(() => {
+    const chips: { key: string; label: string; onRemove: () => void }[] = [];
+    if (filters.favoritesOnly) {
+      chips.push({
+        key: 'favoritos',
+        label: 'Favoritos',
+        onRemove: () => handleToggleFavorites(),
+      });
+    }
+    if (showOwnershipFilter) {
+      for (const status of filters.ownershipStatuses) {
+        chips.push({
+          key: `posse-${status}`,
+          label: OWNERSHIP_STATUS_LABELS[status],
+          onRemove: () => handleToggleFilter('ownershipStatuses', status),
+        });
+      }
+    }
+    for (const status of filters.readingStatuses) {
+      chips.push({
+        key: `estado-${status}`,
+        label: READING_STATUS_LABELS[status],
+        onRemove: () => handleToggleFilter('readingStatuses', status),
+      });
+    }
+    for (const genre of filters.genres) {
+      chips.push({
+        key: `genero-${genre}`,
+        label: genre,
+        onRemove: () => handleToggleFilter('genres', genre),
+      });
+    }
+    for (const format of filters.formats) {
+      chips.push({
+        key: `formato-${format}`,
+        label: BOOK_FORMAT_LABELS[format],
+        onRemove: () => handleToggleFilter('formats', format),
+      });
+    }
+    for (const shelfId of filters.shelfIds) {
+      const name = shelfNameById.get(shelfId);
+      if (!name) continue;
+      chips.push({
+        key: `prateleira-${shelfId}`,
+        label: name,
+        onRemove: () => handleToggleFilter('shelfIds', shelfId),
+      });
+    }
+    for (const ratingKey of filters.ratingFilters) {
+      const option = RATING_FILTER_OPTIONS.find((item) => item.key === ratingKey);
+      if (!option) continue;
+      chips.push({
+        key: `avaliacao-${ratingKey}`,
+        label: option.label,
+        onRemove: () => handleToggleFilter('ratingFilters', ratingKey),
+      });
+    }
+    return chips;
+  }, [filters, showOwnershipFilter, shelfNameById]);
+
+  useEffect(() => {
+    if (!snapshot) return;
+    setBooks(snapshot.books);
+    setShelves(snapshot.shelves);
+    setBookShelves(snapshot.bookShelves);
+    setSeriesList(snapshot.series);
+    setSeriesKnownVolumes(snapshot.seriesKnownVolumes);
+  }, [snapshot]);
+
   const seriesNameById = useMemo(
     () => new Map(seriesList.map((item) => [item.id, item.name])),
     [seriesList],
@@ -417,39 +524,47 @@ export function LibraryPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
+      <header className="flex items-start justify-between gap-3 sm:items-center">
+        <div className="min-w-0">
           <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
             Biblioteca
           </h1>
-          <p className="text-[14px] text-[var(--muted)] mt-1">
+          <p className="hidden sm:block text-[14px] text-[var(--muted)] mt-1">
             Todos os seus Livros, Acervo, Lista de desejos, Prateleiras e Séries.
           </p>
         </div>
 
-        {section === 'prateleiras' ? (
-          <button
-            type="button"
-            onClick={openCreateShelfModal}
-            className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] self-start sm:self-auto cursor-pointer"
-          >
-            <FolderPlus aria-hidden="true" className="w-4 h-4" strokeWidth={2.2} />
-            <span>Nova Prateleira</span>
-          </button>
-        ) : (
+        <div className="flex items-center gap-2 shrink-0">
+          {section === 'prateleiras' && (
+            <button
+              type="button"
+              onClick={openCreateShelfModal}
+              className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer"
+            >
+              <FolderPlus aria-hidden="true" className="w-4 h-4" strokeWidth={2.2} />
+              <span>Nova Prateleira</span>
+            </button>
+          )}
+
           <Link
-            to={addBookLink}
-            className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] self-start sm:self-auto"
+            to="/configuracoes"
+            aria-label="Configurações"
+            className="md:hidden w-11 h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] grid place-items-center shrink-0 hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors"
           >
-            <Plus aria-hidden="true" className="w-4 h-4" strokeWidth={2.4} />
-            <span>Adicionar Livro</span>
+            <Settings aria-hidden="true" className="w-[18px] h-[18px]" strokeWidth={2} />
           </Link>
-        )}
+        </div>
       </header>
 
       {!loading && <PagesReadPanel books={books} returnTo={currentReturnTo} />}
 
-      {feedback && <StatusBanner tone={feedback.tone} message={feedback.message} />}
+      {feedback && (
+        <Toast
+          tone={feedback.tone}
+          message={feedback.message}
+          onDismiss={() => setFeedback(null)}
+        />
+      )}
 
       <div
         role="tablist"
@@ -515,6 +630,7 @@ export function LibraryPage() {
                   strokeWidth={2}
                 />
                 <input
+                  ref={searchInputRef}
                   type="search"
                   aria-label="Buscar na Biblioteca"
                   value={query}
@@ -573,6 +689,27 @@ export function LibraryPage() {
                   </span>
                 )}
               </button>
+
+              <button
+                type="button"
+                aria-expanded={desktopFiltersOpen}
+                aria-controls="desktop-filters-panel"
+                onClick={() => setDesktopFiltersOpen((prev) => !prev)}
+                className={[
+                  'hidden md:inline-flex h-9 px-3 rounded-xl items-center gap-1.5 text-[13px] font-semibold border transition-colors shrink-0 cursor-pointer shadow-[var(--shadow-sm)]',
+                  desktopFiltersOpen || activeFilterCount > 0
+                    ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/35'
+                    : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border-strong)] hover:bg-[var(--bg)]',
+                ].join(' ')}
+              >
+                <SlidersHorizontal aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
+                <span>Filtros</span>
+                {activeFilterCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[12px] leading-none tabular-nums bg-[var(--surface)]/80 text-[var(--accent-dark)]">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
             </div>
 
             <div className="flex items-center justify-between lg:justify-end gap-2">
@@ -585,7 +722,39 @@ export function LibraryPage() {
             </div>
           </div>
 
-          <DesktopFilterBar {...sharedFilterBarProps} />
+          {desktopFiltersOpen && (
+            <div id="desktop-filters-panel">
+              <DesktopFilterBar {...sharedFilterBarProps} />
+            </div>
+          )}
+
+          {activeFilterChips.length > 0 && !desktopFiltersOpen && (
+            <div
+              aria-label="Filtros ativos"
+              className="flex items-center gap-1.5 overflow-x-auto pb-0.5 md:flex-wrap md:overflow-visible"
+            >
+              {activeFilterChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={chip.onRemove}
+                  aria-label={`Remover filtro ${chip.label}`}
+                  className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 md:h-7 px-3 md:px-2.5 rounded-full text-[12px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  <span>{chip.label}</span>
+                  <X aria-hidden="true" className="w-3 h-3 shrink-0" strokeWidth={2.4} />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={handleClearFiltersOnly}
+                className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 md:h-7 px-3 md:px-2.5 rounded-full text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] hover:bg-[var(--soft)] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <RotateCcw aria-hidden="true" className="w-3 h-3" strokeWidth={2.2} />
+                <span>Limpar filtros</span>
+              </button>
+            </div>
+          )}
 
           {!loading && hasSearchOrFilters && visibleBooks.length > 0 && (
             <p className="text-[12px] text-[var(--muted)] tabular-nums">
@@ -623,7 +792,7 @@ export function LibraryPage() {
           </p>
         </section>
       ) : loading ? (
-        <div aria-busy="true" className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-5">
+        <div aria-busy="true" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-5">
           {Array.from({ length: 6 }).map((_, index) => (
             <div key={index} className="space-y-2 animate-pulse">
               <div className="aspect-[2/3] w-full rounded-[var(--radius-cover)] bg-[var(--soft)]" />

@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Star,
 } from 'lucide-react';
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   OWNERSHIP_STATUS_LABELS,
@@ -31,7 +31,8 @@ import { ExternalRatingBadge } from '../components/ExternalBookResultCard';
 const RenameSeriesModal = lazy(() =>
   import('../components/SeriesModals').then((m) => ({ default: m.RenameSeriesModal })),
 );
-import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+import { type StatusBannerProps } from '../components/StatusBanner';
+import { Toast } from '../components/Toast';
 import { useSync } from '../context/SyncContext';
 import { useMenuButton } from '../hooks/useMenuButton';
 import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
@@ -88,6 +89,51 @@ export function SeriesDetailPage() {
   const [renaming, setRenaming] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyVolumeId, setBusyVolumeId] = useState<string | null>(null);
+  const [undoDismissVolume, setUndoDismissVolume] = useState<SeriesKnownVolume | null>(null);
+  const pendingDismissRef = useRef<{
+    seriesId: string;
+    volume: SeriesKnownVolume;
+    previousVolumes: SeriesKnownVolume[];
+    timerId: number;
+  } | null>(null);
+
+  const commitPendingDismiss = useCallback(async () => {
+    const pending = pendingDismissRef.current;
+    if (!pending) return;
+    pendingDismissRef.current = null;
+    window.clearTimeout(pending.timerId);
+    setUndoDismissVolume(null);
+
+    const result = await dismissSeriesKnownVolume(pending.seriesId, pending.volume.id);
+    if (!result.ok) {
+      setKnownVolumes(pending.previousVolumes);
+      setFeedback({ tone: 'error', message: result.message });
+      return;
+    }
+    setKnownVolumes((prev) =>
+      prev.map((item) => (item.id === pending.volume.id ? result.data.volume : item)),
+    );
+  }, []);
+
+  const commitPendingDismissRef = useRef(commitPendingDismiss);
+  commitPendingDismissRef.current = commitPendingDismiss;
+
+  useEffect(() => {
+    return () => {
+      void commitPendingDismissRef.current();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!snapshot || !id || pendingDismissRef.current) return;
+    const syncedSeries = snapshot.series.find((item) => item.id === id);
+    if (!syncedSeries) return;
+    setSeries(syncedSeries);
+    setBooks(snapshot.books.filter((book) => book.seriesId === syncedSeries.id));
+    setKnownVolumes(
+      snapshot.seriesKnownVolumes.filter((volume) => volume.seriesId === syncedSeries.id),
+    );
+  }, [snapshot, id]);
 
   const menu = useMenuButton();
   const { returnTo: currentReturnTo, onBookOpen: handleBookOpen } =
@@ -301,23 +347,37 @@ export function SeriesDetailPage() {
 
   async function handleDismissKnownVolume(volume: SeriesKnownVolume) {
     if (!series) return;
-    setBusyVolumeId(volume.id);
+    await commitPendingDismiss();
     setFeedback(null);
 
-    const result = await dismissSeriesKnownVolume(series.id, volume.id);
-    setBusyVolumeId(null);
-
-    if (!result.ok) {
-      setFeedback({ tone: 'error', message: result.message });
-      return;
-    }
-
+    const previousVolumes = knownVolumes;
     setKnownVolumes((prev) =>
-      prev.map((item) => (item.id === volume.id ? result.data.volume : item)),
+      prev.map((item) => (item.id === volume.id ? { ...item, dismissed: true } : item)),
     );
+    setUndoDismissVolume(volume);
+
+    const timerId = window.setTimeout(() => {
+      void commitPendingDismissRef.current();
+    }, 5500);
+
+    pendingDismissRef.current = {
+      seriesId: series.id,
+      volume,
+      previousVolumes,
+      timerId,
+    };
+  }
+
+  function handleUndoDismissVolume() {
+    const pending = pendingDismissRef.current;
+    if (!pending) return;
+    pendingDismissRef.current = null;
+    window.clearTimeout(pending.timerId);
+    setKnownVolumes(pending.previousVolumes);
+    setUndoDismissVolume(null);
     setFeedback({
       tone: 'success',
-      message: `"${volume.title}" dispensado desta Série.`,
+      message: `"${pending.volume.title}" restaurado nesta Série.`,
     });
   }
 
@@ -635,7 +695,23 @@ export function SeriesDetailPage() {
         </dl>
       </header>
 
-      {feedback && <StatusBanner tone={feedback.tone} message={feedback.message} />}
+      {undoDismissVolume && (
+        <Toast
+          tone="info"
+          message={`"${undoDismissVolume.title}" dispensado desta Série.`}
+          actionLabel="Desfazer"
+          onAction={handleUndoDismissVolume}
+          onDismiss={() => void commitPendingDismiss()}
+          autoHideMs={0}
+        />
+      )}
+      {!undoDismissVolume && feedback && (
+        <Toast
+          tone={feedback.tone}
+          message={feedback.message}
+          onDismiss={() => setFeedback(null)}
+        />
+      )}
 
       <section aria-label="Volumes da Série" className="space-y-6">
         {mainItems.length > 0 && (

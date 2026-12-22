@@ -33,7 +33,7 @@ test.beforeEach(async ({ request }) => {
   expect(res.ok()).toBe(true);
 });
 
-test('início a frio, geração pós-validada, sinopse expansível, ações Quero ler / Já li / Não tenho interesse, aviso de atualização e fallback calmo', async ({
+test('início a frio, geração pós-validada, sinopse expansível, ações Lista de desejos / Já li / Não tenho interesse com Desfazer, aviso de atualização e fallback calmo', async ({
   page,
 }) => {
   await signIn(page);
@@ -52,7 +52,7 @@ test('início a frio, geração pós-validada, sinopse expansível, ações Quer
   await page.goto('/recomendacoes');
   await expect(page.getByText('Falta pouco para calibrar seu gosto')).toBeVisible();
   await expect(page.getByText('1 de 3 Livros com sinal')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Gerar recomendações/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Gerar Recomendações/ })).toHaveCount(0);
 
   // 2. Completa 3 Livros com sinal (2 Lidos positivos + 1 Lendo) e gera Recomendações
   await seedBook(page, {
@@ -72,8 +72,8 @@ test('início a frio, geração pós-validada, sinopse expansível, ações Quer
   });
 
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Gerar recomendações' }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Gerar recomendações' }).first().click();
+  await expect(page.getByRole('button', { name: 'Gerar Recomendações' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Gerar Recomendações' }).first().click();
 
   // Bloco "Para você" (5 títulos válidos; alucinação descartada) e 2 faixas "Porque você leu"
   await expect(page.getByRole('heading', { name: 'Para você' })).toBeVisible();
@@ -92,8 +92,8 @@ test('início a frio, geração pós-validada, sinopse expansível, ações Quer
   await circeCard.getByRole('button', { name: 'Ocultar sinopse' }).click();
   await expect(circeCard.getByText(/ninfa que descobre o poder da feitiçaria/)).toHaveCount(0);
 
-  // 3. Ação "Quero ler" em 1 toque -> salva na Lista de desejos e atualiza cartão
-  await circeCard.getByRole('button', { name: 'Quero ler' }).click();
+  // 3. Ação "Lista de desejos" em 1 toque -> salva na Lista de desejos e atualiza cartão
+  await circeCard.getByRole('button', { name: 'Lista de desejos' }).click();
   await expect(circeCard.getByText('Salvo na Lista de desejos')).toBeVisible();
   await expect(circeCard.getByRole('link', { name: 'Abrir ficha' })).toBeVisible();
 
@@ -115,12 +115,20 @@ test('início a frio, geração pós-validada, sinopse expansível, ações Quer
     page.getByText(/Você registrou novas leituras ou Avaliações desde esta leva/),
   ).toBeVisible();
 
-  // 5. Ação "Não tenho interesse" -> remove imediatamente e persiste após reload
+  // 5. Ação "Não tenho interesse" -> oculta com opção Desfazer e persiste após reload
   const nomeDoVentoCard = page.locator('article[data-recommendation-card]', {
     hasText: 'O Nome do Vento',
   });
   await nomeDoVentoCard.getByRole('button', { name: 'Não tenho interesse' }).click();
   await expect(page.getByRole('heading', { name: 'O Nome do Vento' })).toHaveCount(0);
+  const undoToast = page.getByTestId('floating-toast');
+  await expect(undoToast.getByRole('button', { name: 'Desfazer' })).toBeVisible();
+  await undoToast.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(page.getByRole('heading', { name: 'O Nome do Vento' })).toBeVisible();
+
+  await nomeDoVentoCard.getByRole('button', { name: 'Não tenho interesse' }).click();
+  await expect(page.getByRole('heading', { name: 'O Nome do Vento' })).toHaveCount(0);
+  await page.getByTestId('floating-toast').getByRole('button', { name: 'Fechar aviso' }).click();
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'O Nome do Vento' })).toHaveCount(0);
@@ -143,7 +151,7 @@ test('início a frio, geração pós-validada, sinopse expansível, ações Quer
     ownershipStatus: 'no_acervo',
     readingStatus: 'lido',
   });
-  await page.getByRole('button', { name: 'Gerar novas recomendações' }).click();
+  await page.getByRole('button', { name: 'Gerar novas Recomendações' }).click();
   await expect(
     page.getByRole('alert').filter({ hasText: /limite temporário do provedor de IA/ }),
   ).toBeVisible();

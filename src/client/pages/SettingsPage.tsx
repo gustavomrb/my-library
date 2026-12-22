@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Download, LogOut } from 'lucide-react';
+import { Download, Eye, EyeOff, LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { Dialog } from '../components/Dialog';
 import { StatusBanner } from '../components/StatusBanner';
 import { useAuth } from '../context/AuthContext';
 import { useSync } from '../context/SyncContext';
@@ -26,7 +27,7 @@ function triggerBlobDownload(blob: Blob, filename: string) {
 
 export function SettingsPage() {
   const { user, updateName, signOut } = useAuth();
-  const { isOnline } = useSync();
+  const { isOnline, isSyncing, pendingCount, syncNow } = useSync();
   const navigate = useNavigate();
 
   const [name, setName] = useState(user?.name ?? '');
@@ -40,6 +41,7 @@ export function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
   const [currentPasswordInvalid, setCurrentPasswordInvalid] = useState(false);
   const [newPasswordInvalid, setNewPasswordInvalid] = useState(false);
   const [confirmPasswordInvalid, setConfirmPasswordInvalid] = useState(false);
@@ -63,6 +65,8 @@ export function SettingsPage() {
 
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [confirmSignOutOpen, setConfirmSignOutOpen] = useState(false);
+  const offlineBannerId = 'settings-offline-banner';
 
   useEffect(() => {
     if (isOnline && exportStatus?.tone === 'info') {
@@ -187,19 +191,29 @@ export function SettingsPage() {
     }
   }
 
-  async function handleSignOut() {
+  async function performSignOut() {
     setSignOutError(null);
     setSigningOut(true);
     try {
       const result = await signOut();
       if (!result.ok) {
+        setConfirmSignOutOpen(false);
         setSignOutError(result.message);
         return;
       }
+      setConfirmSignOutOpen(false);
       navigate('/login', { replace: true });
     } finally {
       setSigningOut(false);
     }
+  }
+
+  function handleSignOutClick() {
+    if (pendingCount > 0) {
+      setConfirmSignOutOpen(true);
+      return;
+    }
+    void performSignOut();
   }
 
   return (
@@ -215,6 +229,7 @@ export function SettingsPage() {
 
       {!isOnline && (
         <StatusBanner
+          id={offlineBannerId}
           tone="info"
           message="Você está sem conexão. Alterações de conta e senha exigem conexão com a internet."
         />
@@ -263,7 +278,8 @@ export function SettingsPage() {
 
           <button
             type="submit"
-            disabled={savingName}
+            disabled={savingName || !isOnline}
+            aria-describedby={!isOnline ? offlineBannerId : undefined}
             className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] cursor-pointer"
           >
             {savingName ? 'Salvando...' : 'Salvar nome'}
@@ -282,17 +298,37 @@ export function SettingsPage() {
 
         <form onSubmit={handleChangePassword} className="mt-4 space-y-3.5" noValidate>
           <div>
-            <label
-              htmlFor="settings-current-password"
-              className="block text-[13px] font-semibold text-[var(--ink-2)] mb-1.5"
-            >
-              Senha atual
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label
+                htmlFor="settings-current-password"
+                className="block text-[13px] font-semibold text-[var(--ink-2)]"
+              >
+                Senha atual
+              </label>
+              <button
+                type="button"
+                aria-pressed={showPasswords}
+                onClick={() => setShowPasswords((prev) => !prev)}
+                className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-2 -my-2 md:my-0 rounded-lg text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] cursor-pointer"
+              >
+                {showPasswords ? (
+                  <>
+                    <EyeOff aria-hidden="true" className="w-3.5 h-3.5" />
+                    <span>Ocultar senhas</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye aria-hidden="true" className="w-3.5 h-3.5" />
+                    <span>Mostrar senhas</span>
+                  </>
+                )}
+              </button>
+            </div>
             <input
               ref={currentPasswordInputRef}
               id="settings-current-password"
               name="currentPassword"
-              type="password"
+              type={showPasswords ? 'text' : 'password'}
               autoComplete="current-password"
               required
               aria-invalid={currentPasswordInvalid || undefined}
@@ -323,7 +359,7 @@ export function SettingsPage() {
               ref={newPasswordInputRef}
               id="settings-new-password"
               name="newPassword"
-              type="password"
+              type={showPasswords ? 'text' : 'password'}
               autoComplete="new-password"
               required
               minLength={8}
@@ -355,7 +391,7 @@ export function SettingsPage() {
               ref={confirmPasswordInputRef}
               id="settings-confirm-password"
               name="confirmPassword"
-              type="password"
+              type={showPasswords ? 'text' : 'password'}
               autoComplete="new-password"
               required
               aria-invalid={confirmPasswordInvalid || undefined}
@@ -385,7 +421,8 @@ export function SettingsPage() {
 
           <button
             type="submit"
-            disabled={savingPassword}
+            disabled={savingPassword || !isOnline}
+            aria-describedby={!isOnline ? offlineBannerId : undefined}
             className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] cursor-pointer"
           >
             {savingPassword ? 'Alterando...' : 'Alterar senha'}
@@ -414,8 +451,9 @@ export function SettingsPage() {
         <button
           type="button"
           onClick={handleExportLibrary}
-          disabled={exporting}
-          className="mt-4 inline-flex items-center gap-2 soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] cursor-pointer disabled:opacity-60"
+          disabled={exporting || !isOnline}
+          aria-describedby={!isOnline ? offlineBannerId : undefined}
+          className="mt-4 inline-flex items-center gap-2 soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <Download aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
           <span>{exporting ? 'Exportando...' : 'Exportar Biblioteca (JSON)'}</span>
@@ -435,7 +473,7 @@ export function SettingsPage() {
 
         <button
           type="button"
-          onClick={handleSignOut}
+          onClick={handleSignOutClick}
           disabled={signingOut}
           className="mt-4 inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[14px] font-semibold bg-[var(--accent-tint)] text-[var(--danger)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
         >
@@ -443,6 +481,68 @@ export function SettingsPage() {
           <span>{signingOut ? 'Saindo...' : 'Sair da conta'}</span>
         </button>
       </section>
+
+      {confirmSignOutOpen && (
+        <Dialog
+          titleId="confirm-signout-title"
+          busy={signingOut || isSyncing}
+          onClose={() => setConfirmSignOutOpen(false)}
+          dialogClassName="soft-card w-full max-w-[440px] rounded-[24px] p-6 space-y-4"
+        >
+          <div className="space-y-1.5">
+            <h2
+              id="confirm-signout-title"
+              className="font-display text-[19px] font-bold text-[var(--ink)]"
+            >
+              Há alterações não sincronizadas
+            </h2>
+            <p className="text-[14px] text-[var(--muted)] leading-relaxed">
+              Você tem{' '}
+              <strong className="text-[var(--ink)]">
+                {pendingCount === 1
+                  ? '1 alteração pendente'
+                  : `${pendingCount} alterações pendentes`}
+              </strong>{' '}
+              salvas apenas neste dispositivo. Sair agora apagará esses dados locais.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              disabled={signingOut || isSyncing}
+              onClick={() => setConfirmSignOutOpen(false)}
+              className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+            >
+              Cancelar
+            </button>
+
+            {isOnline && (
+              <button
+                type="button"
+                disabled={signingOut || isSyncing}
+                onClick={() => {
+                  void syncNow().then(() => {
+                    setConfirmSignOutOpen(false);
+                  });
+                }}
+                className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer"
+              >
+                {isSyncing ? 'Sincronizando...' : 'Sincronizar antes'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={signingOut || isSyncing}
+              onClick={() => void performSignOut()}
+              className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-display font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+            >
+              {signingOut ? 'Saindo...' : 'Sair e descartar'}
+            </button>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

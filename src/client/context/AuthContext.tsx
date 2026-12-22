@@ -17,6 +17,7 @@ import {
 } from '../lib/api';
 import {
   clearLocalMirror,
+  clearLocalMirrorIfNoPending,
   ensureLocalMirrorLoaded,
   rehydrateFromServer,
   updateCachedProfile,
@@ -61,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (result.status === 'unauthenticated') {
       setUser(null);
       setLoading(false);
-      await clearLocalMirror();
+      await clearLocalMirrorIfNoPending();
       return;
     }
 

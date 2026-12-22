@@ -227,6 +227,14 @@ interface BookMetadataFieldsProps {
   onClearInvalidField?: (field: BookFormErrorField) => void;
 }
 
+function normalizeGenreSearch(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLocaleLowerCase('pt-BR')
+    .trim();
+}
+
 export function BookMetadataFields({
   value,
   onChange,
@@ -245,11 +253,19 @@ export function BookMetadataFields({
   const [detailsOpen, setDetailsOpen] = useState(
     defaultDetailsOpen !== undefined ? defaultDetailsOpen : !collapsibleDetails,
   );
+  const [genresOpen, setGenresOpen] = useState(false);
   const [customGenreInput, setCustomGenreInput] = useState('');
 
-  const customGenres = value.genres.filter(
-    (genre) => !BASE_GENRES_LOWER.has(genre.toLocaleLowerCase('pt-BR')),
-  );
+  const normalizedGenreQuery = normalizeGenreSearch(customGenreInput);
+  const showGenreCatalog = genresOpen || normalizedGenreQuery.length > 0;
+  const filteredGenreGroups = normalizedGenreQuery
+    ? BASE_GENRE_GROUPS.map((group) => ({
+        ...group,
+        genres: group.genres.filter((genre) =>
+          normalizeGenreSearch(genre).includes(normalizedGenreQuery),
+        ),
+      })).filter((group) => group.genres.length > 0)
+    : BASE_GENRE_GROUPS;
 
   function updateAuthor(index: number, nextAuthor: string) {
     const authors = [...value.authors];
@@ -492,66 +508,66 @@ export function BookMetadataFields({
 
       {/* Gêneros */}
       <fieldset className="space-y-3 pt-2 border-t border-[var(--border)]">
-        <legend className="text-[13px] font-semibold text-[var(--ink-2)]">
-          Gêneros <span className="font-normal text-[var(--muted)]">(toque para selecionar ou adicione livremente)</span>
-        </legend>
-
-        <div className="space-y-2.5">
-          {BASE_GENRE_GROUPS.map((group) => (
-            <div key={group.id} className="space-y-1.5">
-              <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                {group.label}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {group.genres.map((genre) => {
-                  const selected = value.genres.some(
-                    (item) => item.toLocaleLowerCase('pt-BR') === genre.toLocaleLowerCase('pt-BR'),
-                  );
-                  return (
-                    <button
-                      key={genre}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => toggleGenre(genre)}
-                      className={[
-                        'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-medium border transition-colors cursor-pointer',
-                        selected
-                          ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30 font-semibold'
-                          : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
-                      ].join(' ')}
-                    >
-                      {genre}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-
-          {customGenres.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--muted)]">
-                Personalizados
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {customGenres.map((genre) => (
-                  <button
-                    key={genre}
-                    type="button"
-                    aria-pressed={true}
-                    onClick={() => toggleGenre(genre)}
-                    className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border bg-[var(--accent-tint)] text-[var(--accent-dark)] border-[var(--accent)]/30 cursor-pointer"
-                  >
-                    <span>{genre}</span>
-                    <X aria-hidden="true" className="w-3.5 h-3.5" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+        <div className="flex items-center justify-between gap-2">
+          <legend className="text-[13px] font-semibold text-[var(--ink-2)]">
+            Gêneros{' '}
+            <span className="font-normal text-[var(--muted)]">
+              ({value.genres.length === 0 ? 'opcional' : value.genres.length === 1 ? '1 selecionado' : `${value.genres.length} selecionados`})
+            </span>
+          </legend>
+          <button
+            type="button"
+            aria-expanded={showGenreCatalog}
+            onClick={() => {
+              if (showGenreCatalog && normalizedGenreQuery.length > 0) {
+                setCustomGenreInput('');
+              }
+              setGenresOpen((prev) => !prev);
+            }}
+            className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
+          >
+            <span>{showGenreCatalog ? 'Ocultar lista' : 'Escolher Gêneros'}</span>
+            {showGenreCatalog ? (
+              <ChevronUp aria-hidden="true" className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown aria-hidden="true" className="w-3.5 h-3.5" />
+            )}
+          </button>
         </div>
 
-        <div className="flex items-center gap-2 max-w-md">
+        {/* Selecionados (sempre visíveis e removíveis em 1 toque) */}
+        {value.genres.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {value.genres.map((genre) => {
+              const isCustom = !BASE_GENRES_LOWER.has(genre.toLocaleLowerCase('pt-BR'));
+              return (
+                <button
+                  key={genre}
+                  type="button"
+                  aria-pressed={true}
+                  title={`Remover ${genre}`}
+                  onClick={() => toggleGenre(genre)}
+                  className={[
+                    'inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
+                    isCustom
+                      ? 'bg-[var(--accent-tint)] text-[var(--accent-dark)] border-[var(--accent)]/30'
+                      : 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30',
+                  ].join(' ')}
+                >
+                  <span>{genre}</span>
+                  <X aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-[13px] text-[var(--muted)]">
+            Nenhum Gênero selecionado. Busque abaixo ou abra a lista.
+          </p>
+        )}
+
+        {/* Busca / adição rápida */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 max-w-lg">
           <input
             id={`${idPrefix}-custom-genre`}
             type="text"
@@ -559,8 +575,8 @@ export function BookMetadataFields({
             value={customGenreInput}
             onChange={(e) => setCustomGenreInput(e.target.value)}
             onKeyDown={handleCustomGenreKeyDown}
-            placeholder="Adicionar Gênero personalizado..."
-            className="soft-input !py-2 text-[14px]"
+            placeholder="Buscar ou adicionar Gênero..."
+            className="soft-input !py-2 text-[14px] flex-1"
           />
           <button
             type="button"
@@ -570,6 +586,49 @@ export function BookMetadataFields({
             Adicionar Gênero
           </button>
         </div>
+
+        {/* Catálogo recolhível / filtrado */}
+        {showGenreCatalog && (
+          <div className="rounded-2xl bg-[var(--bg)] border border-[var(--border)] p-3.5 space-y-3">
+            {filteredGenreGroups.length === 0 ? (
+              <p className="text-[13px] text-[var(--muted)]">
+                Nenhum Gênero padrão encontrado para &ldquo;{customGenreInput.trim()}&rdquo;. Toque
+                em <strong>Adicionar Gênero</strong> para criar como personalizado.
+              </p>
+            ) : (
+              filteredGenreGroups.map((group) => (
+                <div key={group.id} className="space-y-1.5">
+                  <p className="text-[12px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    {group.label}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {group.genres.map((genre) => {
+                      const selected = value.genres.some(
+                        (item) => item.toLocaleLowerCase('pt-BR') === genre.toLocaleLowerCase('pt-BR'),
+                      );
+                      return (
+                        <button
+                          key={genre}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => toggleGenre(genre)}
+                          className={[
+                            'min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-medium border transition-colors cursor-pointer',
+                            selected
+                              ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30 font-semibold'
+                              : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--soft)]/60 hover:text-[var(--ink)]',
+                          ].join(' ')}
+                        >
+                          {genre}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </fieldset>
 
       {/* Série (opcional) */}

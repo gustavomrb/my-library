@@ -32,7 +32,8 @@ const ManageShelfBooksModal = lazy(() =>
 const ShelfNameModal = lazy(() =>
   import('../components/ShelfModals').then((m) => ({ default: m.ShelfNameModal })),
 );
-import { StatusBanner, type StatusBannerProps } from '../components/StatusBanner';
+import { type StatusBannerProps } from '../components/StatusBanner';
+import { Toast } from '../components/Toast';
 import { useSync } from '../context/SyncContext';
 import { useMenuButton } from '../hooks/useMenuButton';
 import { useReturnScrollRestoration } from '../hooks/useReturnScrollRestoration';
@@ -135,6 +136,15 @@ export function ShelfDetailPage() {
       active = false;
     };
   }, [id]);
+
+  useEffect(() => {
+    if (!snapshot || !id) return;
+    const syncedShelf = snapshot.shelves.find((item) => item.id === id);
+    if (!syncedShelf) return;
+    setShelf(syncedShelf);
+    setBooks(snapshot.books);
+    setBookShelves(snapshot.bookShelves);
+  }, [snapshot, id]);
 
   const shelfBookIds = useMemo(() => {
     if (!shelf) return [];
@@ -328,7 +338,13 @@ export function ShelfDetailPage() {
         </div>
       </div>
 
-      {feedback && <StatusBanner tone={feedback.tone} message={feedback.message} />}
+      {feedback && (
+        <Toast
+          tone={feedback.tone}
+          message={feedback.message}
+          onDismiss={() => setFeedback(null)}
+        />
+      )}
 
       {/* Cabeçalho da Prateleira */}
       <header className="soft-card rounded-[22px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -350,7 +366,7 @@ export function ShelfDetailPage() {
           className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] self-start sm:self-auto cursor-pointer shrink-0"
         >
           <FolderKanban aria-hidden="true" className="w-4 h-4" strokeWidth={2.2} />
-          <span>Gerenciar livros</span>
+          <span>Gerenciar Livros</span>
         </button>
       </header>
 
@@ -402,7 +418,7 @@ export function ShelfDetailPage() {
             Nenhum Livro nesta Prateleira ainda
           </h2>
           <p className="text-[14px] text-[var(--muted)] mt-1 max-w-[44ch]">
-            Use &ldquo;Gerenciar livros&rdquo; para selecionar vários Livros da sua Biblioteca de
+            Use &ldquo;Gerenciar Livros&rdquo; para selecionar vários Livros da sua Biblioteca de
             uma única vez.
           </p>
           <button
@@ -414,7 +430,7 @@ export function ShelfDetailPage() {
             className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] mt-5 cursor-pointer"
           >
             <FolderKanban aria-hidden="true" className="w-4 h-4" strokeWidth={2.2} />
-            <span>Gerenciar livros</span>
+            <span>Gerenciar Livros</span>
           </button>
         </section>
       ) : visibleBooks.length === 0 ? (
