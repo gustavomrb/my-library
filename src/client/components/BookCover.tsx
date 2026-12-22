@@ -66,6 +66,7 @@ export function BookCover({
             <div
               className={
                 compact
+                  // impeccable-disable-next-line design-system-font-size -- intentional miniature typographic cover artwork (aria-hidden; accessible name on role="img")
                   ? 'font-display text-[7px] leading-[1.15] font-bold tracking-[-0.01em] line-clamp-3 break-words'
                   : 'font-display text-[12px] sm:text-[13px] leading-[1.18] font-bold tracking-[-0.02em] line-clamp-4 break-words'
               }
@@ -76,6 +77,7 @@ export function BookCover({
           {!compact && (
             <div
               aria-hidden="true"
+              // impeccable-disable-next-line design-system-font-size -- intentional miniature typographic cover artwork (aria-hidden; accessible name on role="img")
               className="text-[9.5px] sm:text-[10px] font-semibold text-[var(--cover-author)] line-clamp-2 break-words"
             >
               {authorLabel}

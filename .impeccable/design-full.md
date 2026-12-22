@@ -216,6 +216,8 @@ A warm, literary light-mode palette anchored by rose-berry accents over blush-ti
 - **Label** (`600`, `12.5px–14px`, `1.25` line-height): Navigation links, section tab pills, button copy, and form field labels.
 - **Caption** (`500`, `11px–12.5px`, `1.3` line-height): Author lines, reading status metadata, filter counts, and cover overlay badges (`10px–10.5px`).
 
+Miniature typographic fallback cover text (`7px` compact title and `9.5px–10px` standard author) is artwork-only inside `aria-hidden="true"` layers and intentionally excluded from the UI type ramp; see **Signature Components → Book Cover (`BookCover`)**.
+
 ### Named Rules
 **The Tabular Figures Rule.** Apply `tabular-nums` to all live counters, page progress readouts, percentages, and half-star scores so numbers never jitter during updates.
 
@@ -288,7 +290,7 @@ Dual-mode navigation tailored to desktop browsing and one-handed mobile use.
 - **Mobile Floating Dock:** Centered `.soft-dock` frosted-glass pill (`5px` inner padding, `backdrop-filter: blur(18px)`) showing icon + label only for the active route, paired alongside a detached `48px` circular Berry Bookmark `+` button with soft berry glow.
 
 ### Signature Components
-- **Book Cover (`BookCover`):** `2:3` aspect ratio, `11px` radius, `--shadow-cover`. When no image exists or loading fails, renders a typographic book jacket on a soft rose gradient (`linear-gradient(160deg, var(--cover-from) 0%, var(--cover-to) 100%)`) topped by a `22px × 3px` Berry Bookmark accent rule, `Plus Jakarta Sans` bold title in Cover Plum (`var(--cover-ink)`), and author in Cover Author (`var(--cover-author)`).
+- **Book Cover (`BookCover`):** `2:3` aspect ratio, `11px` radius, `--shadow-cover`. When no image exists or loading fails, renders a typographic book jacket on a soft rose gradient (`linear-gradient(160deg, var(--cover-from) 0%, var(--cover-to) 100%)`) topped by a `22px × 3px` Berry Bookmark accent rule (`10px × 2px` in `compact` mode), `Plus Jakarta Sans` bold title in Cover Plum (`var(--cover-ink)`), and author in Cover Author (`var(--cover-author)`). **Artwork-only micro-type exception:** the inner text layers are `aria-hidden="true"` beneath a `role="img"` wrapper (`aria-label="Capa tipográfica de …"`), so standard covers use `12px–13px` titles with `9.5px–10px` author lines, and `compact` thumbnails (`36px–42px` wide in compact lists, inline search, shelf/series previews, and shelf pickers) scale down to `7px` titles with the author omitted. These sizes are scoped strictly to `BookCover` and waived via inline `impeccable-disable-next-line design-system-font-size` comments—never reuse them for UI copy.
 - **Progress Ring (`ProgressRing`):** Circular SVG ring (`50px–58px`, `4.2px–4.5px` rounded stroke) with Pressed Petal track, Berry Bookmark progress arc (`200ms ease-out` stroke transition), and centered `Plus Jakarta Sans` `tabular-nums` percentage.
 - **Half-Star Rating (`StarRatingInput`):** Five `24px–28px` custom SVG stars split into left/right half-star hit targets, filling from Pressed Petal to Amber Gilt (`#C9822B`) with live hover preview and one-tap clear.
 - **Modal / Bottom Sheet (`Dialog`):** Responsive dialog that slides up as a bottom sheet (`26px` top radius) on mobile and centers (`24px` radius, `460px` max-width) on `sm+` over a warm plum `var(--scrim)` (`rgba(29, 22, 25, 0.35)`) `blur(2px)` scrim (or `var(--scrim-strong)` for the barcode scanner).
