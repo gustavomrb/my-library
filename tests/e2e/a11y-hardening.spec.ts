@@ -954,7 +954,11 @@ test('HomeInlineSearch e BarcodeScannerModal: hierarquia de headings e overlay r
     els.map((el) => Number(el.tagName.slice(1))),
   );
   for (let i = 1; i < headingLevels.length; i++) {
-    expect(headingLevels[i]).toBeLessThanOrEqual(headingLevels[i - 1] + 1);
+    const prev = headingLevels[i - 1];
+    const curr = headingLevels[i];
+    if (prev !== undefined && curr !== undefined) {
+      expect(curr).toBeLessThanOrEqual(prev + 1);
+    }
   }
 
   // 2. BarcodeScannerModal: overlay de consulta com role="status" e aria-live="polite"

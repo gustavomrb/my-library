@@ -1,4 +1,4 @@
-import { ArrowUpDown, LayoutGrid, List } from 'lucide-react';
+import { ArrowUpDown, ChevronDown, LayoutGrid, List } from 'lucide-react';
 import {
   LIBRARY_SORT_OPTIONS,
   type LibrarySortKey,
@@ -22,6 +22,7 @@ export function LibraryViewControls({
     <div className="flex items-center gap-2 shrink-0">
       <div className="relative flex items-center">
         <ArrowUpDown
+          aria-hidden="true"
           className="w-3.5 h-3.5 text-[var(--muted)] absolute left-3 pointer-events-none"
           strokeWidth={2}
         />
@@ -29,13 +30,7 @@ export function LibraryViewControls({
           aria-label="Ordenar Livros"
           value={sort}
           onChange={(event) => onSortChange(event.target.value as LibrarySortKey)}
-          className="h-11 md:h-9 pl-8 pr-7 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] text-[13px] font-semibold text-[var(--ink-2)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30 cursor-pointer appearance-none shadow-[var(--shadow-sm)]"
-          style={{
-            backgroundImage:
-              "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2376646B' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
-            backgroundRepeat: 'no-repeat',
-            backgroundPosition: 'right 0.55rem center',
-          }}
+          className="h-11 md:h-9 pl-8 pr-8 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] hover:bg-[var(--bg)] text-[13px] font-semibold text-[var(--ink-2)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30 transition-colors cursor-pointer appearance-none shadow-[var(--shadow-sm)]"
         >
           {LIBRARY_SORT_OPTIONS.map((option) => (
             <option key={option.key} value={option.key}>
@@ -43,6 +38,11 @@ export function LibraryViewControls({
             </option>
           ))}
         </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="w-3.5 h-3.5 text-[var(--muted)] absolute right-2.5 pointer-events-none"
+          strokeWidth={2.2}
+        />
       </div>
 
       <div
@@ -63,7 +63,7 @@ export function LibraryViewControls({
               : 'text-[var(--muted)] hover:text-[var(--ink)]',
           ].join(' ')}
         >
-          <LayoutGrid className="w-4 h-4" strokeWidth={2} />
+          <LayoutGrid aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
           <span className="hidden sm:inline">Grade</span>
         </button>
 
@@ -80,7 +80,7 @@ export function LibraryViewControls({
               : 'text-[var(--muted)] hover:text-[var(--ink)]',
           ].join(' ')}
         >
-          <List className="w-4 h-4" strokeWidth={2} />
+          <List aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
           <span className="hidden sm:inline">Lista</span>
         </button>
       </div>
