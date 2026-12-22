@@ -516,7 +516,7 @@ export function DatePickerInput({
                 onClick={goToPreviousMonth}
                 className="w-11 h-11 md:w-8 md:h-8 rounded-xl bg-[var(--bg)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer shrink-0"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft aria-hidden="true" className="w-4 h-4" />
               </button>
 
               <div className="flex items-center gap-1.5 min-w-0">
@@ -553,7 +553,7 @@ export function DatePickerInput({
                 onClick={goToNextMonth}
                 className="w-11 h-11 md:w-8 md:h-8 rounded-xl bg-[var(--bg)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer shrink-0"
               >
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight aria-hidden="true" className="w-4 h-4" />
               </button>
             </div>
 
@@ -675,7 +675,7 @@ export function DatePickerInput({
           onClick={toggleCalendar}
           className="absolute right-0.5 md:right-1.5 w-11 h-11 md:w-8 md:h-8 rounded-lg text-[var(--muted)] hover:text-[var(--accent-dark)] hover:bg-[var(--soft)] disabled:opacity-40 disabled:cursor-not-allowed grid place-items-center transition-colors cursor-pointer"
         >
-          <Calendar className="w-4 h-4" />
+          <Calendar aria-hidden="true" className="w-4 h-4" />
         </button>
       </div>
       {invalid && (

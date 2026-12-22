@@ -117,24 +117,33 @@ export interface ParsedBookFormPayload {
   synopsis: string | null;
 }
 
+export type BookFormErrorField =
+  | 'title'
+  | 'author'
+  | 'publishedYear'
+  | 'totalPages'
+  | 'seriesVolume';
+
 export function parseBookFormState(
   state: BookFormState,
-): { ok: true; data: ParsedBookFormPayload } | { ok: false; message: string } {
+):
+  | { ok: true; data: ParsedBookFormPayload }
+  | { ok: false; message: string; field: BookFormErrorField } {
   const title = state.title.trim();
   if (!title) {
-    return { ok: false, message: 'Informe o título do Livro.' };
+    return { ok: false, message: 'Informe o título do Livro.', field: 'title' };
   }
 
   const authors = state.authors.map((a) => a.trim()).filter(Boolean);
   if (authors.length === 0) {
-    return { ok: false, message: 'Informe ao menos um Autor.' };
+    return { ok: false, message: 'Informe ao menos um Autor.', field: 'author' };
   }
 
   let publishedYear: number | null = null;
   if (state.publishedYear.trim()) {
     const parsedYear = Number(state.publishedYear.trim());
     if (!Number.isInteger(parsedYear) || parsedYear < 1 || parsedYear > 9999) {
-      return { ok: false, message: 'Informe um ano de publicação válido.' };
+      return { ok: false, message: 'Informe um ano de publicação válido.', field: 'publishedYear' };
     }
     publishedYear = parsedYear;
   }
@@ -143,7 +152,11 @@ export function parseBookFormState(
   if (state.totalPages.trim()) {
     const parsedPages = Number(state.totalPages.trim());
     if (!Number.isInteger(parsedPages) || parsedPages < 1 || parsedPages > 100000) {
-      return { ok: false, message: 'O total de páginas deve ser um número inteiro maior que zero.' };
+      return {
+        ok: false,
+        message: 'O total de páginas deve ser um número inteiro maior que zero.',
+        field: 'totalPages',
+      };
     }
     totalPages = parsedPages;
   }
@@ -153,7 +166,7 @@ export function parseBookFormState(
   if (seriesName && state.seriesVolume.trim()) {
     const parsedVolume = parseSeriesVolumeInput(state.seriesVolume);
     if (!parsedVolume.ok) {
-      return { ok: false, message: parsedVolume.message };
+      return { ok: false, message: parsedVolume.message, field: 'seriesVolume' };
     }
     seriesVolume = parsedVolume.value;
   }
@@ -183,6 +196,21 @@ const BASE_GENRES_LOWER = new Set<string>(
   BASE_GENRES.map((genre) => genre.toLocaleLowerCase('pt-BR')),
 );
 
+export function getBookFormFieldId(idPrefix: string, field: BookFormErrorField): string {
+  switch (field) {
+    case 'title':
+      return `${idPrefix}-title`;
+    case 'author':
+      return `${idPrefix}-author-0`;
+    case 'publishedYear':
+      return `${idPrefix}-published-year`;
+    case 'totalPages':
+      return `${idPrefix}-total-pages`;
+    case 'seriesVolume':
+      return `${idPrefix}-series-volume`;
+  }
+}
+
 interface BookMetadataFieldsProps {
   value: BookFormState;
   onChange: (next: BookFormState) => void;
@@ -194,6 +222,9 @@ interface BookMetadataFieldsProps {
   seriesSuggested?: boolean;
   seriesDetecting?: boolean;
   onSeriesManualEdit?: () => void;
+  invalidField?: BookFormErrorField | null;
+  errorId?: string;
+  onClearInvalidField?: (field: BookFormErrorField) => void;
 }
 
 export function BookMetadataFields({
@@ -207,6 +238,9 @@ export function BookMetadataFields({
   seriesSuggested = false,
   seriesDetecting = false,
   onSeriesManualEdit,
+  invalidField = null,
+  errorId,
+  onClearInvalidField,
 }: BookMetadataFieldsProps) {
   const [detailsOpen, setDetailsOpen] = useState(
     defaultDetailsOpen !== undefined ? defaultDetailsOpen : !collapsibleDetails,
@@ -274,6 +308,17 @@ export function BookMetadataFields({
     }
   }
 
+  const isDetailFieldInvalid = invalidField === 'publishedYear' || invalidField === 'totalPages';
+  const showDetails = detailsOpen || isDetailFieldInvalid;
+
+  function invalidProps(field: BookFormErrorField) {
+    const active = invalidField === field;
+    return {
+      'aria-invalid': active || undefined,
+      'aria-describedby': active && errorId ? errorId : undefined,
+    };
+  }
+
   return (
     <div className="space-y-6">
       {/* Título e Autores */}
@@ -289,10 +334,16 @@ export function BookMetadataFields({
             id={`${idPrefix}-title`}
             type="text"
             required
+            {...invalidProps('title')}
             value={value.title}
-            onChange={(e) => onChange({ ...value, title: e.target.value })}
+            onChange={(e) => {
+              onChange({ ...value, title: e.target.value });
+              if (invalidField === 'title') onClearInvalidField?.('title');
+            }}
             placeholder="Ex.: Torto Arado"
-            className="soft-input"
+            className={['soft-input', invalidField === 'title' ? '!border-[var(--danger)]' : '']
+              .filter(Boolean)
+              .join(' ')}
           />
         </div>
 
@@ -309,7 +360,7 @@ export function BookMetadataFields({
               onClick={addAuthorField}
               className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" strokeWidth={2.4} />
+              <Plus aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2.4} />
               <span>Adicionar outro Autor</span>
             </button>
           </div>
@@ -321,10 +372,19 @@ export function BookMetadataFields({
                 type="text"
                 required={index === 0}
                 aria-label={index === 0 ? 'Autor' : `Autor ${index + 1}`}
+                {...(index === 0 ? invalidProps('author') : {})}
                 value={author}
-                onChange={(e) => updateAuthor(index, e.target.value)}
+                onChange={(e) => {
+                  updateAuthor(index, e.target.value);
+                  if (invalidField === 'author') onClearInvalidField?.('author');
+                }}
                 placeholder={index === 0 ? 'Ex.: Itamar Vieira Junior' : 'Nome do coautor'}
-                className="soft-input"
+                className={[
+                  'soft-input',
+                  index === 0 && invalidField === 'author' ? '!border-[var(--danger)]' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
               />
               {value.authors.length > 1 && (
                 <button
@@ -333,7 +393,7 @@ export function BookMetadataFields({
                   aria-label={`Remover Autor ${index + 1}`}
                   className="w-11 h-11 md:w-10 md:h-10 shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--danger)] grid place-items-center transition-colors cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X aria-hidden="true" className="w-4 h-4" />
                 </button>
               )}
             </div>
@@ -358,7 +418,7 @@ export function BookMetadataFields({
                   aria-pressed={selected}
                   onClick={() => onChange({ ...value, ownershipStatus: status })}
                   className={[
-                    'px-3.5 py-2 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
+                    'min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
                     selected
                       ? OWNERSHIP_PILL_STYLE[status]
                       : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
@@ -385,7 +445,7 @@ export function BookMetadataFields({
                   aria-pressed={selected}
                   onClick={() => onChange({ ...value, readingStatus: status })}
                   className={[
-                    'px-3.5 py-2 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
+                    'min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-full text-[13px] font-semibold border transition-colors cursor-pointer',
                     selected
                       ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30'
                       : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
@@ -416,13 +476,13 @@ export function BookMetadataFields({
                 aria-pressed={selected}
                 onClick={() => toggleFormat(format)}
                 className={[
-                  'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-[13px] font-semibold border transition-colors cursor-pointer',
+                  'inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-xl text-[13px] font-semibold border transition-colors cursor-pointer',
                   selected
                     ? 'bg-[var(--soft)] text-[var(--accent-dark)] border-[var(--accent)]/30'
                     : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--border)] hover:bg-[var(--bg)] hover:text-[var(--ink)]',
                 ].join(' ')}
               >
-                <Icon className="w-4 h-4" strokeWidth={2} />
+                <Icon aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
                 <span>{BOOK_FORMAT_LABELS[format]}</span>
               </button>
             );
@@ -483,7 +543,7 @@ export function BookMetadataFields({
                     className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 md:py-1.5 rounded-full text-[13px] font-semibold border bg-[var(--accent-tint)] text-[var(--accent-dark)] border-[var(--accent)]/30 cursor-pointer"
                   >
                     <span>{genre}</span>
-                    <X className="w-3.5 h-3.5" />
+                    <X aria-hidden="true" className="w-3.5 h-3.5" />
                   </button>
                 ))}
               </div>
@@ -521,7 +581,7 @@ export function BookMetadataFields({
             </span>
             {seriesSuggested && value.seriesName.trim().length > 0 && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
-                <Sparkles className="w-3 h-3" />
+                <Sparkles aria-hidden="true" className="w-3 h-3" />
                 <span>Sugerido</span>
               </span>
             )}
@@ -573,13 +633,17 @@ export function BookMetadataFields({
               id={`${idPrefix}-series-volume`}
               type="text"
               inputMode="decimal"
+              {...invalidProps('seriesVolume')}
               value={value.seriesVolume}
               onChange={(e) => {
                 onSeriesManualEdit?.();
                 onChange({ ...value, seriesVolume: e.target.value });
+                if (invalidField === 'seriesVolume') onClearInvalidField?.('seriesVolume');
               }}
               placeholder="Ex.: 1 ou 1,5"
-              className="soft-input"
+              className={['soft-input', invalidField === 'seriesVolume' ? '!border-[var(--danger)]' : '']
+                .filter(Boolean)
+                .join(' ')}
             />
           </div>
         </div>
@@ -590,17 +654,17 @@ export function BookMetadataFields({
         {collapsibleDetails ? (
           <button
             type="button"
-            aria-expanded={detailsOpen}
+            aria-expanded={showDetails}
             onClick={() => setDetailsOpen((prev) => !prev)}
             className="w-full flex items-center justify-between min-h-[44px] md:min-h-0 py-2 text-left text-[14px] font-display font-bold text-[var(--ink)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
           >
             <span>Mais detalhes</span>
             <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--muted)]">
-              <span>{detailsOpen ? 'Ocultar' : 'ISBN, editora, páginas, sinopse'}</span>
-              {detailsOpen ? (
-                <ChevronUp className="w-4 h-4" />
+              <span>{showDetails ? 'Ocultar' : 'ISBN, editora, páginas, sinopse'}</span>
+              {showDetails ? (
+                <ChevronUp aria-hidden="true" className="w-4 h-4" />
               ) : (
-                <ChevronDown className="w-4 h-4" />
+                <ChevronDown aria-hidden="true" className="w-4 h-4" />
               )}
             </span>
           </button>
@@ -610,7 +674,7 @@ export function BookMetadataFields({
           </h3>
         )}
 
-        {detailsOpen && (
+        {showDetails && (
           <div className="mt-3 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -678,10 +742,19 @@ export function BookMetadataFields({
                     inputMode="numeric"
                     min={1}
                     max={9999}
+                    {...invalidProps('publishedYear')}
                     value={value.publishedYear}
-                    onChange={(e) => onChange({ ...value, publishedYear: e.target.value })}
+                    onChange={(e) => {
+                      onChange({ ...value, publishedYear: e.target.value });
+                      if (invalidField === 'publishedYear') onClearInvalidField?.('publishedYear');
+                    }}
                     placeholder="Ex.: 2019"
-                    className="soft-input"
+                    className={[
+                      'soft-input',
+                      invalidField === 'publishedYear' ? '!border-[var(--danger)]' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                   />
                 </div>
 
@@ -698,10 +771,19 @@ export function BookMetadataFields({
                     inputMode="numeric"
                     min={1}
                     max={100000}
+                    {...invalidProps('totalPages')}
                     value={value.totalPages}
-                    onChange={(e) => onChange({ ...value, totalPages: e.target.value })}
+                    onChange={(e) => {
+                      onChange({ ...value, totalPages: e.target.value });
+                      if (invalidField === 'totalPages') onClearInvalidField?.('totalPages');
+                    }}
                     placeholder="Ex.: 264"
-                    className="soft-input"
+                    className={[
+                      'soft-input',
+                      invalidField === 'totalPages' ? '!border-[var(--danger)]' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                   />
                 </div>
               </div>

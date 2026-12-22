@@ -45,7 +45,9 @@ import { Dialog } from '../components/Dialog';
 import {
   BookMetadataFields,
   bookToFormState,
+  getBookFormFieldId,
   parseBookFormState,
+  type BookFormErrorField,
   type BookFormState,
 } from '../components/BookMetadataFields';
 import { BookNotesTab } from '../components/BookNotesTab';
@@ -159,6 +161,8 @@ export function BookDetailPage() {
       ? { tone: 'success', message: locationState.statusMessage }
       : null,
   );
+  const [invalidField, setInvalidField] = useState<BookFormErrorField | null>(null);
+  const feedbackId = 'book-detail-feedback';
 
   const menu = useMenuButton();
   const { setTabRef, handleKeyDown: handleTablistKeyDown } = useRovingTabs({
@@ -547,10 +551,16 @@ export function BookDetailPage() {
     event.preventDefault();
     if (!book || !form) return;
     setFeedback(null);
+    setInvalidField(null);
 
     const parsed = parseBookFormState(form);
     if (!parsed.ok) {
+      setInvalidField(parsed.field);
       setFeedback({ tone: 'error', message: parsed.message });
+      const fieldId = getBookFormFieldId('edit-book', parsed.field);
+      requestAnimationFrame(() => {
+        document.getElementById(fieldId)?.focus();
+      });
       return;
     }
 
@@ -814,7 +824,9 @@ export function BookDetailPage() {
         </div>
       </div>
 
-      {feedback && <StatusBanner tone={feedback.tone} message={feedback.message} />}
+      {feedback && (
+        <StatusBanner id={feedbackId} tone={feedback.tone} message={feedback.message} />
+      )}
 
       {/* Variante B: Cabeçalho horizontal compacto com Favorito, pílulas independentes e faixa de ações rápidas */}
       <section aria-label="Cabeçalho do Livro" className="soft-card rounded-[22px] p-4 sm:p-6 space-y-4">
@@ -841,9 +853,9 @@ export function BookDetailPage() {
                 {linkedSeries && (
                   <Link
                     to={`/biblioteca/series/${linkedSeries.id}`}
-                    className="inline-flex items-center gap-1.5 mt-1.5 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 mt-1.5 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline transition-colors"
                   >
-                    <LibraryBig className="w-3.5 h-3.5 shrink-0" />
+                    <LibraryBig aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {linkedSeries.name}
                       {book.seriesVolume !== null
@@ -955,6 +967,7 @@ export function BookDetailPage() {
 
         {/* Faixa de ações rápidas (Variante B) */}
         <div
+          role="group"
           aria-label="Ações rápidas"
           className="grid grid-cols-3 gap-2 pt-3 border-t border-[var(--border)]"
         >
@@ -1294,6 +1307,11 @@ export function BookDetailPage() {
             showStatusControls={false}
             idPrefix="edit-book"
             seriesSuggestions={seriesList.map((item) => item.name)}
+            invalidField={invalidField}
+            errorId={feedback?.tone === 'error' ? feedbackId : undefined}
+            onClearInvalidField={(field) => {
+              if (invalidField === field) setInvalidField(null);
+            }}
           />
 
           <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[var(--border)]">
@@ -1454,7 +1472,7 @@ export function BookDetailPage() {
               type="button"
               disabled={deleting}
               onClick={() => setConfirmDeleteOpen(false)}
-              className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+              className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
             >
               Cancelar
             </button>
@@ -1462,7 +1480,7 @@ export function BookDetailPage() {
               type="button"
               disabled={deleting}
               onClick={() => void handleConfirmDelete()}
-              className="px-4 py-2.5 rounded-xl text-[13px] font-display font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
+              className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-display font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 disabled:opacity-60 transition-opacity cursor-pointer"
             >
               {deleting ? 'Excluindo...' : 'Confirmar exclusão'}
             </button>

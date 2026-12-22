@@ -21,7 +21,7 @@ export function ScannedDuplicateAlert({ book }: { book: Book }) {
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
-          <AlertTriangle className="w-4 h-4 text-[var(--accent-dark)] shrink-0 mt-0.5" />
+          <AlertTriangle aria-hidden="true" className="w-4 h-4 text-[var(--accent-dark)] shrink-0 mt-0.5" />
           <div className="space-y-1">
             <p className="text-[14px] font-semibold text-[var(--ink)]">
               Este Livro já está na sua Biblioteca
@@ -39,7 +39,7 @@ export function ScannedDuplicateAlert({ book }: { book: Book }) {
           to={`/livros/${book.id}`}
           className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors shrink-0"
         >
-          <ExternalLink className="w-3.5 h-3.5" />
+          <ExternalLink aria-hidden="true" className="w-3.5 h-3.5" />
           <span>Abrir na Biblioteca</span>
         </Link>
       </div>
@@ -76,17 +76,17 @@ export function ScanFallbackCard({
         <button
           type="button"
           onClick={onRegisterManually}
-          className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13px] cursor-pointer"
+          className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer"
         >
-          <PenLine className="w-4 h-4" />
+          <PenLine aria-hidden="true" className="w-4 h-4" />
           <span>Cadastrar manualmente</span>
         </button>
         <button
           type="button"
           onClick={onScanAnother}
-          className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+          className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
         >
-          <ScanBarcode className="w-4 h-4" />
+          <ScanBarcode aria-hidden="true" className="w-4 h-4" />
           <span>Escanear outro código</span>
         </button>
       </div>

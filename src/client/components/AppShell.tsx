@@ -47,7 +47,7 @@ export function AppShell() {
           className="flex items-center gap-2.5 px-2.5 pb-6 font-display font-bold text-[15px] tracking-[-0.02em] text-[var(--ink)]"
         >
           <span className="w-8 h-8 rounded-[10px] bg-[var(--soft)] text-[var(--accent)] grid place-items-center shrink-0">
-            <BookOpen className="w-[18px] h-[18px]" strokeWidth={2.2} />
+            <BookOpen aria-hidden="true" className="w-[18px] h-[18px]" strokeWidth={2.2} />
           </span>
           <span className="truncate">{appName}</span>
         </Link>
@@ -78,7 +78,7 @@ export function AppShell() {
             to="/adicionar"
             className="soft-btn-primary flex items-center justify-center gap-2 px-4 py-3 text-[14px] rounded-[14px] shadow-[var(--shadow-accent)]"
           >
-            <Plus className="w-[18px] h-[18px]" strokeWidth={2.4} />
+            <Plus aria-hidden="true" className="w-[18px] h-[18px]" strokeWidth={2.4} />
             <span>Adicionar Livro</span>
           </Link>
 
@@ -93,7 +93,7 @@ export function AppShell() {
               ].join(' ')
             }
           >
-            <Settings className="w-4 h-4 shrink-0" strokeWidth={2} />
+            <Settings aria-hidden="true" className="w-4 h-4 shrink-0" strokeWidth={2} />
             <span>Configurações</span>
           </NavLink>
         </div>
@@ -114,7 +114,7 @@ export function AppShell() {
           >
             {!isOnline ? (
               <>
-                <CloudOff className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" strokeWidth={2.2} />
+                <CloudOff aria-hidden="true" className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" strokeWidth={2.2} />
                 <span>
                   Modo offline
                   {pendingCount > 0 ? ` · ${pendingLabel}` : ' · Biblioteca disponível'}
@@ -123,6 +123,7 @@ export function AppShell() {
             ) : isSyncing ? (
               <>
                 <RefreshCw
+                  aria-hidden="true"
                   className="w-3.5 h-3.5 text-[var(--accent)] animate-spin shrink-0"
                   strokeWidth={2.2}
                 />
@@ -132,7 +133,7 @@ export function AppShell() {
               </>
             ) : (
               <>
-                <RefreshCw className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" strokeWidth={2.2} />
+                <RefreshCw aria-hidden="true" className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" strokeWidth={2.2} />
                 <span>{pendingLabel}</span>
                 <button
                   type="button"
@@ -198,7 +199,7 @@ export function AppShell() {
             isAddRoute ? 'bg-[var(--accent-dark)]' : 'bg-[var(--accent)] hover:bg-[var(--accent-dark)]',
           ].join(' ')}
         >
-          <Plus className="w-5 h-5" strokeWidth={2.5} />
+          <Plus aria-hidden="true" className="w-5 h-5" strokeWidth={2.5} />
         </Link>
       </div>
     </div>

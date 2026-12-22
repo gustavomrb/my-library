@@ -36,6 +36,7 @@ export function FavoriteTogglePill({
       ].join(' ')}
     >
       <Heart
+        aria-hidden="true"
         className="w-3.5 h-3.5"
         fill={isFavorite ? 'var(--accent)' : 'none'}
         stroke={isFavorite ? 'var(--accent)' : 'currentColor'}
@@ -69,7 +70,7 @@ function ReadingDateField({
           htmlFor={id}
           className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--ink-2)]"
         >
-          <Calendar className="w-3.5 h-3.5 text-[var(--muted)]" />
+          <Calendar aria-hidden="true" className="w-3.5 h-3.5 text-[var(--muted)]" />
           <span>{label}</span>
         </label>
         {value && (
@@ -80,7 +81,7 @@ function ReadingDateField({
             onClick={() => onChange(null)}
             className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-2 -mr-2 md:px-0 md:mr-0 rounded-lg text-[12px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <X aria-hidden="true" className="w-3.5 h-3.5" />
             <span>Limpar</span>
           </button>
         )}

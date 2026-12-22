@@ -1,5 +1,5 @@
 import { Check, PenLine, Quote, X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { Book } from '@shared/books';
 import {
   NOTE_TYPES,
@@ -77,6 +77,10 @@ export function NoteFormModal({
   const [refValue, setRefValue] = useState<string>(initialRef.value);
   const [prefillTouched, setPrefillTouched] = useState<boolean>(!initialRef.prefilled);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<'content' | 'ref' | null>(null);
+  const contentInputRef = useRef<HTMLTextAreaElement>(null);
+  const refInputRef = useRef<HTMLInputElement>(null);
+  const errorId = 'note-form-error';
 
   const showingPrefillHint =
     mode === 'create' &&
@@ -118,6 +122,8 @@ export function NoteFormModal({
             ? 'A página de referência deve ser um número inteiro.'
             : 'O percentual de referência deve ser um número inteiro.',
         );
+        setInvalidField('ref');
+        refInputRef.current?.focus();
         return;
       }
       if (refMode === 'page') {
@@ -135,10 +141,20 @@ export function NoteFormModal({
     });
     if (!validated.ok) {
       setLocalError(validated.message);
+      const isRefError = !content.trim()
+        ? false
+        : /página|percentual|referência/i.test(validated.message);
+      setInvalidField(isRefError ? 'ref' : 'content');
+      if (isRefError) {
+        refInputRef.current?.focus();
+      } else {
+        contentInputRef.current?.focus();
+      }
       return;
     }
 
     setLocalError(null);
+    setInvalidField(null);
     await onSubmit({
       type: validated.data.type,
       content: validated.data.content,
@@ -164,7 +180,7 @@ export function NoteFormModal({
       busy={busy}
       sheetOnMobile
       onClose={onClose}
-      dialogClassName="soft-card w-full sm:max-w-[500px] max-h-[90vh] overflow-y-auto rounded-t-[26px] sm:rounded-[24px] p-5 sm:p-6 space-y-4"
+      dialogClassName="soft-card w-full sm:max-w-[500px] max-h-[90vh] overflow-y-auto rounded-t-[26px] sm:rounded-[24px] px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -184,11 +200,11 @@ export function NoteFormModal({
           onClick={onClose}
           className="w-11 h-11 md:w-8 md:h-8 rounded-full bg-[var(--bg)] text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
         >
-          <X className="w-4 h-4" />
+          <X aria-hidden="true" className="w-4 h-4" />
         </button>
       </div>
 
-      {visibleError && <StatusBanner tone="error" message={visibleError} />}
+      {visibleError && <StatusBanner id={errorId} tone="error" message={visibleError} />}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {/* Tipo da Anotação */}
@@ -235,22 +251,29 @@ export function NoteFormModal({
             Texto da Anotação
           </label>
           <textarea
+            ref={contentInputRef}
             id="note-content-input"
             autoFocus
             rows={4}
             maxLength={10000}
             disabled={busy}
+            required
+            aria-invalid={invalidField === 'content' || undefined}
+            aria-describedby={invalidField === 'content' && visibleError ? errorId : undefined}
             value={content}
             onChange={(e) => {
               setContent(e.target.value);
               if (localError) setLocalError(null);
+              if (invalidField === 'content') setInvalidField(null);
             }}
             placeholder={
               type === 'citacao'
                 ? 'Registre um trecho ou frase marcante do Livro...'
                 : 'Registre uma reflexão, teoria ou detalhe sobre a leitura...'
             }
-            className="soft-input resize-y min-h-[112px]"
+            className={['soft-input resize-y min-h-[112px]', invalidField === 'content' ? '!border-[var(--danger)]' : '']
+              .filter(Boolean)
+              .join(' ')}
           />
         </div>
 
@@ -301,17 +324,21 @@ export function NoteFormModal({
               {refMode === 'page' ? 'Página de referência' : 'Percentual de referência (%)'}
             </label>
             <input
+              ref={refInputRef}
               id="note-progress-ref-input"
               type="number"
               inputMode="numeric"
               min={0}
               max={refMode === 'page' ? 100000 : 100}
               disabled={busy}
+              aria-invalid={invalidField === 'ref' || undefined}
+              aria-describedby={invalidField === 'ref' && visibleError ? errorId : undefined}
               value={refValue}
               onChange={(e) => {
                 setRefValue(e.target.value);
                 setPrefillTouched(true);
                 if (localError) setLocalError(null);
+                if (invalidField === 'ref') setInvalidField(null);
               }}
               placeholder={
                 refMode === 'page'
@@ -320,7 +347,9 @@ export function NoteFormModal({
                     : 'Ex.: 120'
                   : 'Ex.: 45'
               }
-              className="soft-input flex-1 !bg-[var(--surface)]"
+              className={['soft-input flex-1 !bg-[var(--surface)]', invalidField === 'ref' ? '!border-[var(--danger)]' : '']
+                .filter(Boolean)
+                .join(' ')}
             />
             {refValue.trim().length > 0 && (
               <button
@@ -359,7 +388,7 @@ export function NoteFormModal({
             disabled={busy}
             className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer"
           >
-            <Check className="w-4 h-4" strokeWidth={2.5} />
+            <Check aria-hidden="true" className="w-4 h-4" strokeWidth={2.5} />
             <span>{submitLabel}</span>
           </button>
         </div>

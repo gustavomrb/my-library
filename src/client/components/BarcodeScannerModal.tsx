@@ -87,13 +87,13 @@ export function BarcodeScannerModal({
       ariaLabel="Escanear código de barras"
       busy={Boolean(busyIsbn)}
       onClose={onClose}
-      backdropClassName="bg-[var(--scrim-strong)] backdrop-blur-sm"
+      backdropClassName="bg-[var(--scrim-strong)]"
       dialogClassName="soft-card w-full max-w-[480px] rounded-[24px] p-5 sm:p-6 space-y-4 shadow-[var(--shadow-modal)]"
     >
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <h2 className="font-display text-[19px] font-bold text-[var(--ink)] flex items-center gap-2">
-              <ScanBarcode className="w-5 h-5 text-[var(--accent-dark)]" />
+              <ScanBarcode aria-hidden="true" className="w-5 h-5 text-[var(--accent-dark)]" />
               <span>Escanear código de barras</span>
             </h2>
             <p className="text-[13px] text-[var(--muted)]">
@@ -107,7 +107,7 @@ export function BarcodeScannerModal({
             aria-label="Fechar leitor"
             className="w-11 h-11 md:w-9 md:h-9 rounded-xl text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
           >
-            <X className="w-4 h-4" />
+            <X aria-hidden="true" className="w-4 h-4" />
           </button>
         </div>
 
@@ -127,7 +127,7 @@ export function BarcodeScannerModal({
                 onClick={onFallbackManual}
                 className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 text-[13px] cursor-pointer"
               >
-                <PenLine className="w-4 h-4" />
+                <PenLine aria-hidden="true" className="w-4 h-4" />
                 <span>Cadastrar manualmente</span>
               </button>
             </div>

@@ -91,12 +91,12 @@ export function RecommendationCardItem({
             {synopsisExpanded ? (
               <>
                 Ocultar sinopse
-                <ChevronUp className="w-3.5 h-3.5" />
+                <ChevronUp aria-hidden="true" className="w-3.5 h-3.5" />
               </>
             ) : (
               <>
                 Ver sinopse
-                <ChevronDown className="w-3.5 h-3.5" />
+                <ChevronDown aria-hidden="true" className="w-3.5 h-3.5" />
               </>
             )}
           </button>
@@ -113,7 +113,7 @@ export function RecommendationCardItem({
         {card.status === 'saved_wishlist' ? (
           <div className="flex flex-wrap items-center justify-between gap-2 w-full rounded-[14px] bg-[var(--desejos-bg)] px-3 py-2">
             <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--desejos-fg)]">
-              <BookmarkCheck className="w-4 h-4" />
+              <BookmarkCheck aria-hidden="true" className="w-4 h-4" />
               Salvo na Lista de desejos
             </span>
             {card.savedBookId && (
@@ -128,7 +128,7 @@ export function RecommendationCardItem({
         ) : card.status === 'saved_read' ? (
           <div className="flex flex-wrap items-center justify-between gap-2 w-full rounded-[14px] bg-[var(--acervo-bg)] px-3 py-2">
             <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--acervo-fg)]">
-              <BookCheck className="w-4 h-4" />
+              <BookCheck aria-hidden="true" className="w-4 h-4" />
               Registrado como Lido
             </span>
             {card.savedBookId && (
@@ -148,7 +148,7 @@ export function RecommendationCardItem({
               onClick={() => onSaveWishlist(card)}
               className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 md:px-3.5 py-2 text-[13px] cursor-pointer"
             >
-              <BookmarkPlus className="w-3.5 h-3.5" />
+              <BookmarkPlus aria-hidden="true" className="w-3.5 h-3.5" />
               Quero ler
             </button>
 
@@ -158,7 +158,7 @@ export function RecommendationCardItem({
               onClick={() => onOpenAlreadyRead(card)}
               className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 rounded-xl bg-[var(--soft)] text-[var(--accent-dark)] px-4 md:px-3.5 py-2 text-[13px] font-semibold hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
             >
-              <BookCheck className="w-3.5 h-3.5" />
+              <BookCheck aria-hidden="true" className="w-3.5 h-3.5" />
               Já li
             </button>
 
@@ -168,7 +168,7 @@ export function RecommendationCardItem({
               onClick={() => onDismiss(card)}
               className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 rounded-xl px-3 md:px-2.5 py-2 text-[12px] font-medium text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 ml-auto"
             >
-              <X className="w-3.5 h-3.5" />
+              <X aria-hidden="true" className="w-3.5 h-3.5" />
               Não tenho interesse
             </button>
           </>

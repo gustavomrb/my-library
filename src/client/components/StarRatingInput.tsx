@@ -42,7 +42,7 @@ export function StarRatingInput({
         onPointerLeave={(e) => {
           if (e.pointerType === 'mouse') setHovered(null);
         }}
-        className="inline-flex items-center gap-0.5"
+        className="inline-flex items-center gap-0 sm:gap-0.5"
       >
         {[1, 2, 3, 4, 5].map((starIndex) => {
           const leftHalf = starIndex * 2 - 1;
@@ -58,7 +58,7 @@ export function StarRatingInput({
           return (
             <div
               key={starIndex}
-              className="relative inline-flex items-center justify-center w-[48px] h-11 shrink-0"
+              className="relative inline-flex items-center justify-center w-[54px] sm:w-[48px] h-11 shrink-0"
             >
               <svg
                 width={iconPx}

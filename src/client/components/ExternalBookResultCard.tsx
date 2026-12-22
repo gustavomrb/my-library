@@ -47,6 +47,7 @@ export function ExternalRatingBadge({
 
   return (
     <span
+      role="img"
       aria-label={resolvedAriaLabel}
       title={titleText}
       className={[
@@ -55,16 +56,20 @@ export function ExternalRatingBadge({
         className,
       ].join(' ')}
     >
-      <Star className={iconClass} strokeWidth={2} />
-      <span>
+      <Star aria-hidden="true" className={iconClass} strokeWidth={2} />
+      <span aria-hidden="true">
         {prefix ? `${prefix}: ` : ''}
         {formatExternalRating(rating)}
       </span>
       {count !== null && count > 0 && (
-        <span className="font-normal opacity-80">({count.toLocaleString('pt-BR')})</span>
+        <span aria-hidden="true" className="font-normal opacity-80">
+          ({count.toLocaleString('pt-BR')})
+        </span>
       )}
       {showSource && sourceLabel && (
-        <span className="font-medium opacity-85">· {sourceLabel}</span>
+        <span aria-hidden="true" className="font-medium opacity-85">
+          · {sourceLabel}
+        </span>
       )}
     </span>
   );

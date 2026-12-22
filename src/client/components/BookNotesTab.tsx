@@ -56,7 +56,7 @@ export function BookNotesTab({
         className="soft-card rounded-[22px] p-6 sm:p-8 text-center space-y-3"
       >
         <div className="w-11 h-11 rounded-2xl bg-[var(--soft)] text-[var(--accent-dark)] grid place-items-center mx-auto">
-          <PenLine className="w-5 h-5" strokeWidth={2} />
+          <PenLine aria-hidden="true" className="w-5 h-5" strokeWidth={2} />
         </div>
         <div className="space-y-1">
           <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
@@ -75,7 +75,7 @@ export function BookNotesTab({
             onClick={onCreateClick}
             className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer"
           >
-            <Plus className="w-4 h-4" strokeWidth={2.4} />
+            <Plus aria-hidden="true" className="w-4 h-4" strokeWidth={2.4} />
             <span>Registrar primeira Anotação</span>
           </button>
         </div>
@@ -185,7 +185,7 @@ export function BookNotesTab({
                       onClick={() => onEditClick(note)}
                       className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 rounded-lg text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] hover:bg-[var(--soft)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                     >
-                      <Pencil className="w-3.5 h-3.5" strokeWidth={2} />
+                      <Pencil aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2} />
                       <span>Editar</span>
                     </button>
                     <button
@@ -195,7 +195,7 @@ export function BookNotesTab({
                       onClick={() => onDeleteClick(note)}
                       className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 rounded-lg text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--accent-tint)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
+                      <Trash2 aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2} />
                       <span>Excluir</span>
                     </button>
                   </div>

@@ -1,5 +1,5 @@
 import { Sparkles, X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   formatSeriesVolume,
   parseSeriesVolumeInput,
@@ -25,12 +25,15 @@ export function RenameSeriesModal({
 }: RenameSeriesModalProps) {
   const [name, setName] = useState(initialName);
   const [localError, setLocalError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const errorId = 'rename-series-error';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
       setLocalError('Informe o nome da Série.');
+      inputRef.current?.focus();
       return;
     }
     setLocalError(null);
@@ -65,11 +68,11 @@ export function RenameSeriesModal({
             aria-label="Fechar modal"
             className="w-11 h-11 md:w-8 md:h-8 rounded-lg text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X aria-hidden="true" className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div>
             <label
               htmlFor="rename-series-input"
@@ -78,18 +81,27 @@ export function RenameSeriesModal({
               Nome da Série
             </label>
             <input
+              ref={inputRef}
               id="rename-series-input"
               type="text"
               autoFocus
+              required
+              aria-invalid={Boolean(displayedError) || undefined}
+              aria-describedby={displayedError ? errorId : undefined}
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => {
+                setName(event.target.value);
+                if (localError) setLocalError(null);
+              }}
               placeholder="Ex.: Crônicas de Duna"
-              className="soft-input"
+              className={['soft-input', displayedError ? '!border-[var(--danger)]' : '']
+                .filter(Boolean)
+                .join(' ')}
             />
           </div>
 
           {displayedError && (
-            <p role="alert" className="text-[13px] text-[var(--danger)] font-medium">
+            <p id={errorId} role="alert" className="text-[13px] text-[var(--danger)] font-medium">
               {displayedError}
             </p>
           )}
@@ -140,20 +152,29 @@ export function IdentifySeriesModal({
     detection.volumeNumber !== null ? formatSeriesVolume(detection.volumeNumber) : '',
   );
   const [localError, setLocalError] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<'name' | 'volume' | null>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const volumeInputRef = useRef<HTMLInputElement>(null);
+  const errorId = 'identify-series-error';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = seriesName.trim();
     if (!trimmed) {
       setLocalError('Informe o nome da Série.');
+      setInvalidField('name');
+      nameInputRef.current?.focus();
       return;
     }
     const parsedVol = parseSeriesVolumeInput(volumeInput);
     if (!parsedVol.ok) {
       setLocalError(parsedVol.message);
+      setInvalidField('volume');
+      volumeInputRef.current?.focus();
       return;
     }
     setLocalError(null);
+    setInvalidField(null);
     await onConfirm({
       seriesName: trimmed,
       seriesVolume: parsedVol.value,
@@ -173,7 +194,7 @@ export function IdentifySeriesModal({
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)]">
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles aria-hidden="true" className="w-3.5 h-3.5" />
               <span>Sugerido</span>
             </div>
             <h2
@@ -192,11 +213,11 @@ export function IdentifySeriesModal({
             aria-label="Fechar modal"
             className="w-11 h-11 md:w-8 md:h-8 rounded-lg text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X aria-hidden="true" className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_120px] gap-3">
             <div>
               <label
@@ -206,11 +227,21 @@ export function IdentifySeriesModal({
                 Série
               </label>
               <input
+                ref={nameInputRef}
                 id="identify-series-name"
                 type="text"
+                required
+                aria-invalid={invalidField === 'name' || undefined}
+                aria-describedby={invalidField === 'name' && displayedError ? errorId : undefined}
                 value={seriesName}
-                onChange={(event) => setSeriesName(event.target.value)}
-                className="soft-input"
+                onChange={(event) => {
+                  setSeriesName(event.target.value);
+                  if (localError) setLocalError(null);
+                  if (invalidField === 'name') setInvalidField(null);
+                }}
+                className={['soft-input', invalidField === 'name' ? '!border-[var(--danger)]' : '']
+                  .filter(Boolean)
+                  .join(' ')}
               />
             </div>
 
@@ -222,13 +253,22 @@ export function IdentifySeriesModal({
                 Volume
               </label>
               <input
+                ref={volumeInputRef}
                 id="identify-series-volume"
                 type="text"
                 inputMode="decimal"
+                aria-invalid={invalidField === 'volume' || undefined}
+                aria-describedby={invalidField === 'volume' && displayedError ? errorId : undefined}
                 value={volumeInput}
-                onChange={(event) => setVolumeInput(event.target.value)}
+                onChange={(event) => {
+                  setVolumeInput(event.target.value);
+                  if (localError) setLocalError(null);
+                  if (invalidField === 'volume') setInvalidField(null);
+                }}
                 placeholder="Ex.: 1,5"
-                className="soft-input"
+                className={['soft-input', invalidField === 'volume' ? '!border-[var(--danger)]' : '']
+                  .filter(Boolean)
+                  .join(' ')}
               />
             </div>
           </div>
@@ -242,7 +282,7 @@ export function IdentifySeriesModal({
           )}
 
           {displayedError && (
-            <p role="alert" className="text-[13px] text-[var(--danger)] font-medium">
+            <p id={errorId} role="alert" className="text-[13px] text-[var(--danger)] font-medium">
               {displayedError}
             </p>
           )}

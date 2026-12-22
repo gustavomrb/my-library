@@ -377,12 +377,13 @@ export function SeriesDetailPage() {
 
               {book.ratingHalfStars !== null && (
                 <span
+                  role="img"
                   aria-label={`Avaliação ${formatHalfStars(book.ratingHalfStars)} estrelas`}
                   title="Sua Avaliação"
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--star-bg)] text-[var(--star-fg)] text-[12px] font-bold tabular-nums"
                 >
-                  <Star className="w-3 h-3 fill-current" strokeWidth={2} />
-                  <span>{formatHalfStars(book.ratingHalfStars)}</span>
+                  <Star aria-hidden="true" className="w-3 h-3 fill-current" strokeWidth={2} />
+                  <span aria-hidden="true">{formatHalfStars(book.ratingHalfStars)}</span>
                 </span>
               )}
             </div>

@@ -38,7 +38,7 @@ function ModalShell({
       busy={busy}
       sheetOnMobile
       onClose={onClose}
-      dialogClassName="soft-card w-full sm:max-w-[460px] rounded-t-[26px] sm:rounded-[24px] p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+      dialogClassName="soft-card w-full sm:max-w-[460px] rounded-t-[26px] sm:rounded-[24px] px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -59,7 +59,7 @@ function ModalShell({
           onClick={onClose}
           className="w-11 h-11 md:w-8 md:h-8 rounded-full bg-[var(--bg)] text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
         >
-          <X className="w-4 h-4" />
+          <X aria-hidden="true" className="w-4 h-4" />
         </button>
       </div>
 
@@ -259,7 +259,7 @@ export function ProgressModal({
             onClick={() => void onMarkAsRead()}
             className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-1.5 text-[13px] shrink-0 cursor-pointer"
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
+            <CheckCircle2 aria-hidden="true" className="w-3.5 h-3.5" />
             <span>Marcar como Lido</span>
           </button>
         </div>

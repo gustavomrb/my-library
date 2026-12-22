@@ -338,7 +338,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
             onClick={onClose}
             className="w-11 h-11 md:w-8 md:h-8 rounded-xl text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-4 h-4" />
+            <X aria-hidden="true" className="w-4 h-4" />
           </button>
         </div>
 
@@ -347,6 +347,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
             <form onSubmit={handleSearchSubmit} className="flex gap-2">
               <div className="relative flex-1">
                 <Search
+                  aria-hidden="true"
                   className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                   strokeWidth={2}
                 />
@@ -431,7 +432,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
                             onClick={() => void handlePickCandidate(candidate)}
                             className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 text-[13px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                           >
-                            <Check className="w-3.5 h-3.5" strokeWidth={2.4} />
+                            <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2.4} />
                             <span>{isSelectingThis ? 'Carregando...' : 'Selecionar'}</span>
                           </button>
                         }
@@ -450,7 +451,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
               onClick={() => setSelected(null)}
               className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft aria-hidden="true" className="w-3.5 h-3.5" />
               <span>Voltar aos resultados</span>
             </button>
 
@@ -535,7 +536,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
             onClick={() => void handleConfirmApply()}
             className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer disabled:opacity-50"
           >
-            <Check className="w-4 h-4" strokeWidth={2.5} />
+            <Check aria-hidden="true" className="w-4 h-4" strokeWidth={2.5} />
             <span>{busy ? 'Aplicando...' : 'Aplicar dados'}</span>
           </button>
         )}

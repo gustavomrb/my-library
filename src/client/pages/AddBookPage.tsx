@@ -46,7 +46,9 @@ import {
   BookMetadataFields,
   createEmptyBookFormState,
   externalBookToFormState,
+  getBookFormFieldId,
   parseBookFormState,
+  type BookFormErrorField,
   type BookFormState,
 } from '../components/BookMetadataFields';
 import {
@@ -179,6 +181,8 @@ export function AddBookPage() {
   );
   const [savingAction, setSavingAction] = useState<'save' | 'save_and_scan' | null>(null);
   const [feedback, setFeedback] = useState<StatusBannerProps | null>(null);
+  const [invalidField, setInvalidField] = useState<BookFormErrorField | null>(null);
+  const feedbackId = 'add-book-feedback';
 
   const {
     sessionKey: formSessionKey,
@@ -295,6 +299,7 @@ export function AddBookPage() {
       setScanFallback(null);
       setForm(nextForm);
       setFeedback(null);
+      setInvalidField(null);
       setMode('confirm');
 
       if (options.detectInBackground && !nextForm.seriesName.trim() && isOnline) {
@@ -584,10 +589,16 @@ export function AddBookPage() {
 
   async function saveBook(options: { scanNext: boolean }) {
     setFeedback(null);
+    setInvalidField(null);
 
     const parsed = parseBookFormState(form);
     if (!parsed.ok) {
+      setInvalidField(parsed.field);
       setFeedback({ tone: 'error', message: parsed.message });
+      const fieldId = getBookFormFieldId('add-book', parsed.field);
+      requestAnimationFrame(() => {
+        document.getElementById(fieldId)?.focus();
+      });
       return;
     }
 
@@ -760,7 +771,9 @@ export function AddBookPage() {
         </div>
       </header>
 
-      {feedback && <StatusBanner tone={feedback.tone} message={feedback.message} />}
+      {feedback && (
+        <StatusBanner id={feedbackId} tone={feedback.tone} message={feedback.message} />
+      )}
 
       {mode === 'search' ? (
         <div className="space-y-5">
@@ -1064,6 +1077,11 @@ export function AddBookPage() {
             onSeriesManualEdit={() => {
               seriesManuallyEditedRef.current = true;
               setSeriesSuggested(false);
+            }}
+            invalidField={invalidField}
+            errorId={feedback?.tone === 'error' ? feedbackId : undefined}
+            onClearInvalidField={(field) => {
+              if (invalidField === field) setInvalidField(null);
             }}
           />
 

@@ -119,6 +119,7 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
 
                           {book.formats.length > 0 && (
                             <span
+                              role="group"
                               className="inline-flex items-center gap-1"
                               aria-label={`Formatos: ${book.formats.map((f) => BOOK_FORMAT_LABELS[f]).join(', ')}`}
                             >
@@ -134,7 +135,7 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
                                     title={formatLabel}
                                     className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)]"
                                   >
-                                    <FormatIcon className="w-3.5 h-3.5" strokeWidth={2} />
+                                    <FormatIcon aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2} />
                                   </span>
                                 );
                               })}

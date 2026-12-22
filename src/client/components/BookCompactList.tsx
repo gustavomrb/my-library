@@ -44,7 +44,7 @@ export function BookCompactList({
           const showExternalRating = shouldShowExternalRating(book);
 
           return (
-            <li key={book.id}>
+            <li key={book.id} className="[content-visibility:auto] [contain-intrinsic-size:auto_76px]">
               <Link
                 to={`/livros/${book.id}`}
                 state={returnTo ? { returnTo } : undefined}
@@ -81,24 +81,26 @@ export function BookCompactList({
                 <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                   {book.isFavorite && (
                     <span
+                      role="img"
                       data-badge="favorite"
                       aria-label="Favorito"
                       title="Favorito"
                       className="text-[var(--accent)]"
                     >
-                      <Heart className="w-3.5 h-3.5 fill-current" strokeWidth={2} />
+                      <Heart aria-hidden="true" className="w-3.5 h-3.5 fill-current" strokeWidth={2} />
                     </span>
                   )}
 
                   {showUserRating && book.ratingHalfStars !== null && (
                     <span
+                      role="img"
                       data-badge="user-rating"
                       aria-label={`Avaliação ${formatHalfStars(book.ratingHalfStars)} estrelas`}
                       title="Sua Avaliação"
                       className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--star-bg)] text-[var(--star-fg)] text-[12px] font-bold tabular-nums"
                     >
-                      <Star className="w-3 h-3 fill-current" strokeWidth={2} />
-                      <span>{formatHalfStars(book.ratingHalfStars)}</span>
+                      <Star aria-hidden="true" className="w-3 h-3 fill-current" strokeWidth={2} />
+                      <span aria-hidden="true">{formatHalfStars(book.ratingHalfStars)}</span>
                     </span>
                   )}
 
@@ -109,19 +111,21 @@ export function BookCompactList({
                     );
                     return (
                       <span
+                        role="img"
                         data-badge="external-rating"
                         aria-label={badge.ariaLabel}
                         title={badge.title}
                         className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--bg)] text-[var(--muted)] border border-[var(--border)] text-[12px] font-semibold tabular-nums"
                       >
-                        <Star className="w-2.5 h-2.5" strokeWidth={2} />
-                        <span>{badge.formatted}</span>
+                        <Star aria-hidden="true" className="w-2.5 h-2.5" strokeWidth={2} />
+                        <span aria-hidden="true">{badge.formatted}</span>
                       </span>
                     );
                   })()}
 
                   {book.formats.length > 0 && (
                     <span
+                      role="group"
                       className="inline-flex items-center gap-1 text-[var(--muted)]"
                       aria-label={`Formatos: ${book.formats.map((f) => BOOK_FORMAT_LABELS[f]).join(', ')}`}
                     >
@@ -137,7 +141,7 @@ export function BookCompactList({
                             title={formatLabel}
                             className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[var(--bg)] text-[var(--ink-2)]"
                           >
-                            <FormatIcon className="w-3.5 h-3.5" strokeWidth={2} />
+                            <FormatIcon aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2} />
                           </span>
                         );
                       })}
@@ -154,7 +158,7 @@ export function BookCompactList({
                       OWNERSHIP_ICON_STYLE[book.ownershipStatus],
                     ].join(' ')}
                   >
-                    <OwnershipIcon className="w-3.5 h-3.5" strokeWidth={2.2} />
+                    <OwnershipIcon aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2.2} />
                   </span>
                 </div>
               </Link>

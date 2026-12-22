@@ -156,6 +156,7 @@ function DesktopFilterDropdown<T extends string>({
           </span>
         )}
         <ChevronDown
+          aria-hidden="true"
           className={['w-3.5 h-3.5 transition-transform', isOpen ? 'rotate-180' : ''].join(' ')}
           strokeWidth={2.2}
         />
@@ -188,7 +189,7 @@ function DesktopFilterDropdown<T extends string>({
                   ].join(' ')}
                 >
                   <span className="truncate">{option.label}</span>
-                  {isSelected && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />}
+                  {isSelected && <Check aria-hidden="true" className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />}
                 </button>
               );
             })
@@ -314,7 +315,7 @@ export function DesktopFilterBar({
           }}
           className="inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-[12px] font-semibold text-[var(--accent-dark)] hover:bg-[var(--soft)] transition-colors cursor-pointer"
         >
-          <RotateCcw className="w-3 h-3" strokeWidth={2.2} />
+          <RotateCcw aria-hidden="true" className="w-3 h-3" strokeWidth={2.2} />
           <span>Limpar filtros</span>
         </button>
       )}
@@ -357,7 +358,7 @@ function FilterChipGroup<T extends string>({
               ].join(' ')}
             >
               <span>{option.label}</span>
-              {isSelected && <Check className="w-3.5 h-3.5" strokeWidth={2.4} />}
+              {isSelected && <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2.4} />}
             </button>
           );
         })}
@@ -386,6 +387,27 @@ export function MobileFiltersSheet({
   onToggleFavorites,
   onClearFilters,
 }: MobileFiltersSheetProps) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open || typeof window === 'undefined' || !window.matchMedia) return;
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+    if (mediaQuery.matches) {
+      onCloseRef.current();
+      return;
+    }
+    const handleChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        onCloseRef.current();
+      }
+    };
+    mediaQuery.addEventListener('change', handleChange);
+    return () => {
+      mediaQuery.removeEventListener('change', handleChange);
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const { genreOptions, shelfOptions } = buildDynamicOptions(availableGenres, shelves);
@@ -419,7 +441,7 @@ export function MobileFiltersSheet({
             onClick={onClose}
             className="w-11 h-11 rounded-xl text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] grid place-items-center cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X aria-hidden="true" className="w-4 h-4" />
           </button>
         </div>
 
@@ -440,6 +462,7 @@ export function MobileFiltersSheet({
               ].join(' ')}
             >
               <Heart
+                aria-hidden="true"
                 className={['w-3.5 h-3.5', filters.favoritesOnly ? 'fill-current' : ''].join(' ')}
                 strokeWidth={2.2}
               />

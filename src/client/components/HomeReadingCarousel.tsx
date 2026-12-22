@@ -59,7 +59,7 @@ export function HomeReadingCarousel({
             to="/biblioteca?secao=acervo&estado=nao_iniciado"
             className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px]"
           >
-            <BookMarked className="w-4 h-4" strokeWidth={2.2} />
+            <BookMarked aria-hidden="true" className="w-4 h-4" strokeWidth={2.2} />
             <span>Não iniciados no Acervo</span>
           </Link>
 
@@ -67,7 +67,7 @@ export function HomeReadingCarousel({
             to="/biblioteca?secao=lista_de_desejos"
             className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
           >
-            <Heart className="w-4 h-4" strokeWidth={2} />
+            <Heart aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
             <span>Lista de desejos</span>
           </Link>
 
@@ -75,7 +75,7 @@ export function HomeReadingCarousel({
             to="/recomendacoes"
             className="inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors"
           >
-            <Compass className="w-4 h-4" strokeWidth={2} />
+            <Compass aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
             <span>Recomendações</span>
           </Link>
         </div>
@@ -174,7 +174,7 @@ export function HomeReadingCarousel({
                     onClick={() => onMarkAsRead(book)}
                     className="soft-btn-primary w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 text-[13px] cursor-pointer"
                   >
-                    <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={2.2} />
+                    <CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" strokeWidth={2.2} />
                     <span>Marcar como Lido</span>
                   </button>
                 )}
@@ -194,7 +194,7 @@ export function HomeReadingCarousel({
                     onClick={() => onOpenNote(book)}
                     className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    <PenLine className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
+                    <PenLine aria-hidden="true" className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
                     <span>Anotar</span>
                   </button>
                 </div>

@@ -27,7 +27,7 @@ export function BookGrid({ books, ariaLabel, returnTo, onBookOpen }: BookGridPro
         const showProgressBar = book.readingStatus === 'lendo';
 
         return (
-          <li key={book.id}>
+          <li key={book.id} className="[content-visibility:auto] [contain-intrinsic-size:auto_260px]">
             <Link
               to={`/livros/${book.id}`}
               state={returnTo ? { returnTo } : undefined}
@@ -44,24 +44,26 @@ export function BookGrid({ books, ariaLabel, returnTo, onBookOpen }: BookGridPro
 
                 {book.isFavorite && (
                   <span
+                    role="img"
                     data-badge="favorite"
                     aria-label="Favorito"
                     title="Favorito"
                     className="absolute top-1.5 left-1.5 w-6 h-6 rounded-full bg-[var(--badge-favorite-bg)] text-[var(--badge-favorite-fg)] grid place-items-center shadow-[var(--shadow-badge)]"
                   >
-                    <Heart className="w-3.5 h-3.5 fill-current" strokeWidth={2} />
+                    <Heart aria-hidden="true" className="w-3.5 h-3.5 fill-current" strokeWidth={2} />
                   </span>
                 )}
 
                 {showUserRating && book.ratingHalfStars !== null && (
                   <span
+                    role="img"
                     data-badge="user-rating"
                     aria-label={`Avaliação ${formatHalfStars(book.ratingHalfStars)} estrelas`}
                     title="Sua Avaliação"
                     className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--badge-dark-bg)] text-[var(--badge-star-fg)] text-[12px] font-bold leading-none tabular-nums shadow-[var(--shadow-badge)]"
                   >
-                    <Star className="w-2.5 h-2.5 fill-current shrink-0" strokeWidth={2} />
-                    <span>{formatHalfStars(book.ratingHalfStars)}</span>
+                    <Star aria-hidden="true" className="w-2.5 h-2.5 fill-current shrink-0" strokeWidth={2} />
+                    <span aria-hidden="true">{formatHalfStars(book.ratingHalfStars)}</span>
                   </span>
                 )}
 
@@ -72,13 +74,14 @@ export function BookGrid({ books, ariaLabel, returnTo, onBookOpen }: BookGridPro
                   );
                   return (
                     <span
+                      role="img"
                       data-badge="external-rating"
                       aria-label={badge.ariaLabel}
                       title={badge.title}
                       className="absolute top-1.5 right-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[var(--surface)] text-[var(--muted)] border border-[var(--border-strong)] text-[12px] font-semibold leading-none tabular-nums shadow-[var(--shadow-badge)]"
                     >
-                      <Star className="w-2.5 h-2.5 shrink-0" strokeWidth={2} />
-                      <span>{badge.formatted}</span>
+                      <Star aria-hidden="true" className="w-2.5 h-2.5 shrink-0" strokeWidth={2} />
+                      <span aria-hidden="true">{badge.formatted}</span>
                     </span>
                   );
                 })()}

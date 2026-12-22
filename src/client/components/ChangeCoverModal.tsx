@@ -189,7 +189,7 @@ export function ChangeCoverModal({
           aria-label="Fechar"
           className="w-11 h-11 md:w-8 md:h-8 rounded-xl text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
         >
-          <X className="w-4 h-4" />
+          <X aria-hidden="true" className="w-4 h-4" />
         </button>
       </div>
 
@@ -206,7 +206,7 @@ export function ChangeCoverModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)]/60 p-3.5 flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-xl bg-[var(--soft)] text-[var(--accent-dark)] grid place-items-center shrink-0">
-              <Camera className="w-5 h-5" />
+              <Camera aria-hidden="true" className="w-5 h-5" />
             </div>
             <div className="flex-1 min-w-0 space-y-1.5">
               <div>
@@ -234,12 +234,12 @@ export function ChangeCoverModal({
               >
                 {compressing || applyingAction === 'upload' ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 aria-hidden="true" className="w-3.5 h-3.5 animate-spin" />
                     <span>{compressing ? 'Comprimindo...' : 'Enviando...'}</span>
                   </>
                 ) : (
                   <>
-                    <ImageIcon className="w-3.5 h-3.5" />
+                    <ImageIcon aria-hidden="true" className="w-3.5 h-3.5" />
                     <span>Escolher imagem</span>
                   </>
                 )}
@@ -272,17 +272,17 @@ export function ChangeCoverModal({
               >
                 {applyingAction === 'typographic' ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 aria-hidden="true" className="w-3.5 h-3.5 animate-spin" />
                     <span>Aplicando...</span>
                   </>
                 ) : currentCoverSource === 'typographic' ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[var(--accent-dark)]" />
+                    <Check aria-hidden="true" className="w-3.5 h-3.5 text-[var(--accent-dark)]" />
                     <span>Em uso</span>
                   </>
                 ) : (
                   <>
-                    <Type className="w-3.5 h-3.5" />
+                    <Type aria-hidden="true" className="w-3.5 h-3.5" />
                     <span>Usar capa tipográfica</span>
                   </>
                 )}
@@ -304,7 +304,7 @@ export function ChangeCoverModal({
 
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search aria-hidden="true" className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={query}
@@ -368,7 +368,7 @@ export function ChangeCoverModal({
                         />
                         {isSelected && (
                           <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[var(--accent)] text-[var(--surface)] grid place-items-center shadow-[var(--shadow-badge)]">
-                            <Check className="w-3 h-3" strokeWidth={3} />
+                            <Check aria-hidden="true" className="w-3 h-3" strokeWidth={3} />
                           </span>
                         )}
                       </div>

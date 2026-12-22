@@ -88,12 +88,13 @@ export function PagesReadPanel({ books, returnTo }: PagesReadPanelProps) {
             onClick={() => setExcludedOpen((open) => !open)}
             className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 text-left text-[13px] text-[var(--muted)] hover:text-[var(--ink-2)] transition-colors cursor-pointer tabular-nums"
           >
-            <Info className="w-3.5 h-3.5 shrink-0" />
+            <Info aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
             <span>
               {formatNumber(excludedCount)}{' '}
               {excludedCount === 1 ? 'Livro ficou' : 'Livros ficaram'} de fora (sem nº de páginas)
             </span>
             <ChevronDown
+              aria-hidden="true"
               className={[
                 'w-3.5 h-3.5 transition-transform',
                 excludedOpen ? 'rotate-180' : '',
