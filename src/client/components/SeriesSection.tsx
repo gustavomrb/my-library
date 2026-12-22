@@ -46,7 +46,7 @@ export function SeriesSection({
     return (
       <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
         <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
-          <LibraryBig className="w-5 h-5" strokeWidth={2} />
+          <LibraryBig aria-hidden="true" className="w-5 h-5" strokeWidth={2} />
         </div>
         <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
           Nenhuma Série registrada ainda
@@ -112,7 +112,7 @@ export function SeriesSection({
                 </div>
               ) : (
                 <div className="w-12 h-14 rounded-xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center shrink-0">
-                  <LibraryBig className="w-5 h-5" strokeWidth={2} />
+                  <LibraryBig aria-hidden="true" className="w-5 h-5" strokeWidth={2} />
                 </div>
               )}
 
@@ -125,7 +125,7 @@ export function SeriesSection({
                 </p>
               </div>
 
-              <ChevronRight className="w-4 h-4 text-[var(--muted)] group-hover:text-[var(--accent-dark)] shrink-0 transition-colors" />
+              <ChevronRight aria-hidden="true" className="w-4 h-4 text-[var(--muted)] group-hover:text-[var(--accent-dark)] shrink-0 transition-colors" />
             </Link>
           </li>
         );

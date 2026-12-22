@@ -227,7 +227,7 @@ export function RecommendationsPage() {
             onClick={() => void handleGenerate()}
             className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] cursor-pointer self-start sm:self-auto"
           >
-            <RefreshCw className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
+            <RefreshCw aria-hidden="true" className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
             {generating
               ? 'Gerando recomendações...'
               : cache
@@ -288,7 +288,7 @@ export function RecommendationsPage() {
       ) : !hasEnoughSignal && !hasCards ? (
         <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
           <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
-            <BookOpen className="w-5 h-5" strokeWidth={2} />
+            <BookOpen aria-hidden="true" className="w-5 h-5" strokeWidth={2} />
           </div>
           <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             Falta pouco para calibrar seu gosto
@@ -324,7 +324,7 @@ export function RecommendationsPage() {
       ) : !hasCards ? (
         <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
           <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
-            <Compass className="w-5 h-5" strokeWidth={2} />
+            <Compass aria-hidden="true" className="w-5 h-5" strokeWidth={2} />
           </div>
           <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             Pronto para descobrir novas leituras
@@ -334,7 +334,7 @@ export function RecommendationsPage() {
             Recomendações validadas contra bases reais de livros.
           </p>
           <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
-            <ShieldCheck className="w-4 h-4 text-[var(--acervo-fg)]" />
+            <ShieldCheck aria-hidden="true" className="w-4 h-4 text-[var(--acervo-fg)]" />
             Suas Anotações, impressões pessoais e nomes de Prateleiras nunca saem da sua conta.
           </p>
           <button
@@ -343,7 +343,7 @@ export function RecommendationsPage() {
             onClick={() => void handleGenerate()}
             className="soft-btn-primary mt-5 inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-5 py-2.5 text-[13px] cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
+            <RefreshCw aria-hidden="true" className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
             {generating ? 'Gerando recomendações...' : 'Gerar recomendações'}
           </button>
         </section>

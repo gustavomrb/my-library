@@ -417,7 +417,7 @@ export function SettingsPage() {
           disabled={exporting}
           className="mt-4 inline-flex items-center gap-2 soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] cursor-pointer disabled:opacity-60"
         >
-          <Download className="w-4 h-4" strokeWidth={2} />
+          <Download aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
           <span>{exporting ? 'Exportando...' : 'Exportar Biblioteca (JSON)'}</span>
         </button>
       </section>
@@ -439,7 +439,7 @@ export function SettingsPage() {
           disabled={signingOut}
           className="mt-4 inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[14px] font-semibold bg-[var(--accent-tint)] text-[var(--danger)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
         >
-          <LogOut className="w-4 h-4" strokeWidth={2} />
+          <LogOut aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
           <span>{signingOut ? 'Saindo...' : 'Sair da conta'}</span>
         </button>
       </section>

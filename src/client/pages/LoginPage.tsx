@@ -73,7 +73,7 @@ export function LoginPage() {
       <div className="soft-card w-full max-w-[400px] rounded-[24px] p-7 sm:p-8">
         <div className="flex flex-col items-center text-center mb-7">
           <div className="w-12 h-12 rounded-[16px] bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-4">
-            <BookOpen className="w-6 h-6" strokeWidth={2.1} />
+            <BookOpen aria-hidden="true" className="w-6 h-6" strokeWidth={2.1} />
           </div>
           <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
             {appName}

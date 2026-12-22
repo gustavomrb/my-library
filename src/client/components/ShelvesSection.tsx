@@ -41,7 +41,7 @@ export function ShelvesSection({
     return (
       <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
         <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
-          <Layers className="w-5 h-5" strokeWidth={2} />
+          <Layers aria-hidden="true" className="w-5 h-5" strokeWidth={2} />
         </div>
         <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
           Nenhuma Prateleira criada ainda
@@ -55,7 +55,7 @@ export function ShelvesSection({
           onClick={onOpenCreate}
           className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] mt-5 cursor-pointer"
         >
-          <FolderPlus className="w-4 h-4" strokeWidth={2.2} />
+          <FolderPlus aria-hidden="true" className="w-4 h-4" strokeWidth={2.2} />
           <span>Criar primeira Prateleira</span>
         </button>
       </section>
@@ -95,7 +95,7 @@ export function ShelvesSection({
                 </div>
               ) : (
                 <div className="w-12 h-14 rounded-xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center shrink-0">
-                  <Layers className="w-5 h-5" strokeWidth={2} />
+                  <Layers aria-hidden="true" className="w-5 h-5" strokeWidth={2} />
                 </div>
               )}
 
@@ -108,7 +108,7 @@ export function ShelvesSection({
                 </p>
               </div>
 
-              <ChevronRight className="w-4 h-4 text-[var(--muted)] group-hover:text-[var(--accent-dark)] shrink-0 transition-colors" />
+              <ChevronRight aria-hidden="true" className="w-4 h-4 text-[var(--muted)] group-hover:text-[var(--accent-dark)] shrink-0 transition-colors" />
             </Link>
           </li>
         );

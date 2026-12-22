@@ -28,6 +28,7 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
     <section aria-label="Busca rápida na Biblioteca" className="space-y-2.5">
       <div className="relative">
         <Search
+          aria-hidden="true"
           className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
           strokeWidth={2}
         />
@@ -46,7 +47,7 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
             onClick={() => onQueryChange('')}
             className="w-11 h-11 md:w-8 md:h-8 rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center absolute right-0.5 md:right-2 top-1/2 -translate-y-1/2 transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X aria-hidden="true" className="w-4 h-4" />
           </button>
         )}
       </div>
@@ -167,7 +168,7 @@ export function HomeInlineSearch({ books, query, onQueryChange }: HomeInlineSear
                 to={`/adicionar?q=${encodeURIComponent(trimmed)}`}
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors"
               >
-                <Plus className="w-4 h-4" strokeWidth={2.4} />
+                <Plus aria-hidden="true" className="w-4 h-4" strokeWidth={2.4} />
                 <span>Adicionar “{trimmed}” à Biblioteca</span>
               </Link>
             </div>

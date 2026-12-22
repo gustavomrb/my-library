@@ -235,7 +235,7 @@ export function ShelfDetailPage() {
           to="/biblioteca?secao=prateleiras"
           className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft aria-hidden="true" className="w-4 h-4" />
           <span>Voltar para Prateleiras</span>
         </Link>
 
@@ -265,7 +265,7 @@ export function ShelfDetailPage() {
           to="/biblioteca?secao=prateleiras"
           className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft aria-hidden="true" className="w-4 h-4" />
           <span>Voltar para Prateleiras</span>
         </Link>
 
@@ -282,7 +282,7 @@ export function ShelfDetailPage() {
             onKeyDown={menu.handleTriggerKeyDown}
             className="w-11 h-11 md:w-9 md:h-9 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer"
           >
-            <MoreHorizontal className="w-5 h-5" />
+            <MoreHorizontal aria-hidden="true" className="w-5 h-5" />
           </button>
 
           {menu.open && (
@@ -304,9 +304,9 @@ export function ShelfDetailPage() {
                   setRenameError(null);
                   setRenameOpen(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
+                className="w-full flex items-center gap-2.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
               >
-                <Pencil className="w-4 h-4 shrink-0" />
+                <Pencil aria-hidden="true" className="w-4 h-4 shrink-0" />
                 <span>Renomear Prateleira</span>
               </button>
 
@@ -318,9 +318,9 @@ export function ShelfDetailPage() {
                   menu.closeMenu();
                   setDeleteOpen(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors text-left cursor-pointer"
+                className="w-full flex items-center gap-2.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors text-left cursor-pointer"
               >
-                <Trash2 className="w-4 h-4 shrink-0" />
+                <Trash2 aria-hidden="true" className="w-4 h-4 shrink-0" />
                 <span>Excluir Prateleira</span>
               </button>
             </div>
@@ -349,7 +349,7 @@ export function ShelfDetailPage() {
           }}
           className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] self-start sm:self-auto cursor-pointer shrink-0"
         >
-          <FolderKanban className="w-4 h-4" strokeWidth={2.2} />
+          <FolderKanban aria-hidden="true" className="w-4 h-4" strokeWidth={2.2} />
           <span>Gerenciar livros</span>
         </button>
       </header>
@@ -359,6 +359,7 @@ export function ShelfDetailPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="relative flex-1 max-w-md">
             <Search
+              aria-hidden="true"
               className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               strokeWidth={2}
             />
@@ -377,7 +378,7 @@ export function ShelfDetailPage() {
                 onClick={() => updateShelfParams({ q: '' })}
                 className="w-11 h-11 md:w-7 md:h-7 rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center absolute right-0 md:right-2 top-1/2 -translate-y-1/2 cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X aria-hidden="true" className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
@@ -395,7 +396,7 @@ export function ShelfDetailPage() {
       {shelfBooks.length === 0 ? (
         <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
           <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
-            <BookMarked className="w-5 h-5" strokeWidth={2} />
+            <BookMarked aria-hidden="true" className="w-5 h-5" strokeWidth={2} />
           </div>
           <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             Nenhum Livro nesta Prateleira ainda
@@ -412,7 +413,7 @@ export function ShelfDetailPage() {
             }}
             className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] mt-5 cursor-pointer"
           >
-            <FolderKanban className="w-4 h-4" strokeWidth={2.2} />
+            <FolderKanban aria-hidden="true" className="w-4 h-4" strokeWidth={2.2} />
             <span>Gerenciar livros</span>
           </button>
         </section>

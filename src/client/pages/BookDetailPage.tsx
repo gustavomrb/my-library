@@ -687,7 +687,7 @@ export function BookDetailPage() {
           to="/biblioteca"
           className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft aria-hidden="true" className="w-4 h-4" />
           <span>Voltar para Biblioteca</span>
         </Link>
 
@@ -739,7 +739,7 @@ export function BookDetailPage() {
           to={returnTo}
           className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft aria-hidden="true" className="w-4 h-4" />
           <span>{backLabel}</span>
         </Link>
 
@@ -756,7 +756,7 @@ export function BookDetailPage() {
             onKeyDown={menu.handleTriggerKeyDown}
             className="w-11 h-11 md:w-9 md:h-9 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer"
           >
-            <MoreHorizontal className="w-5 h-5" />
+            <MoreHorizontal aria-hidden="true" className="w-5 h-5" />
           </button>
 
           {menu.open && (
@@ -777,9 +777,9 @@ export function BookDetailPage() {
                   menu.closeMenu();
                   setActiveModal('change-cover');
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
+                className="w-full flex items-center gap-2.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
               >
-                <ImageIcon className="w-4 h-4 shrink-0" />
+                <ImageIcon aria-hidden="true" className="w-4 h-4 shrink-0" />
                 <span>Trocar capa</span>
               </button>
               <button
@@ -790,9 +790,9 @@ export function BookDetailPage() {
                   menu.closeMenu();
                   setActiveModal('enrich');
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
+                className="w-full flex items-center gap-2.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
               >
-                <Search className="w-4 h-4 shrink-0" />
+                <Search aria-hidden="true" className="w-4 h-4 shrink-0" />
                 <span>Buscar dados nas bases</span>
               </button>
               <button
@@ -801,9 +801,9 @@ export function BookDetailPage() {
                 tabIndex={-1}
                 disabled={identifyingSeries}
                 onClick={() => void handleIdentifySeries()}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer disabled:opacity-60"
+                className="w-full flex items-center gap-2.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer disabled:opacity-60"
               >
-                <Sparkles className="w-4 h-4 shrink-0" />
+                <Sparkles aria-hidden="true" className="w-4 h-4 shrink-0" />
                 <span>{identifyingSeries ? 'Identificando série...' : 'Identificar série'}</span>
               </button>
               <button
@@ -814,9 +814,9 @@ export function BookDetailPage() {
                   menu.closeMenu();
                   setConfirmDeleteOpen(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors text-left cursor-pointer"
+                className="w-full flex items-center gap-2.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--danger)] hover:bg-[var(--accent-tint)] transition-colors text-left cursor-pointer"
               >
-                <Trash2 className="w-4 h-4 shrink-0" />
+                <Trash2 aria-hidden="true" className="w-4 h-4 shrink-0" />
                 <span>Excluir Livro</span>
               </button>
             </div>
@@ -889,6 +889,7 @@ export function BookDetailPage() {
                 ].join(' ')}
               >
                 <Heart
+                  aria-hidden="true"
                   className="w-4.5 h-4.5"
                   fill={book.isFavorite ? 'var(--accent)' : 'none'}
                   strokeWidth={2.1}
@@ -982,7 +983,7 @@ export function BookDetailPage() {
             onClick={() => setActiveModal('progress')}
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
-            <Gauge className="w-4 h-4 shrink-0" />
+            <Gauge aria-hidden="true" className="w-4 h-4 shrink-0" />
             <span className="truncate tabular-nums">
               {canUpdateProgress ? `${book.progressPercent}% · Progresso` : 'Progresso'}
             </span>
@@ -1000,6 +1001,7 @@ export function BookDetailPage() {
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <Star
+              aria-hidden="true"
               className="w-4 h-4 shrink-0"
               fill={book.ratingHalfStars ? 'var(--star)' : 'none'}
               stroke={book.ratingHalfStars ? 'var(--star-fg)' : 'currentColor'}
@@ -1015,7 +1017,7 @@ export function BookDetailPage() {
             onClick={bookNotes.openCreateModal}
             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
-            <PenLine className="w-4 h-4 shrink-0" />
+            <PenLine aria-hidden="true" className="w-4 h-4 shrink-0" />
             <span className="truncate">Anotar</span>
           </button>
         </div>
@@ -1041,7 +1043,7 @@ export function BookDetailPage() {
             onClick={() => void handleReadingStatusChange('lido')}
             className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 text-[13px] cursor-pointer"
           >
-            <CheckCircle2 className="w-4 h-4" />
+            <CheckCircle2 aria-hidden="true" className="w-4 h-4" />
             <span>Marcar como Lido</span>
           </button>
         </section>
@@ -1328,7 +1330,7 @@ export function BookDetailPage() {
               disabled={saving}
               className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-5 py-2.5 text-[14px] cursor-pointer"
             >
-              <Check className="w-4 h-4" strokeWidth={2.5} />
+              <Check aria-hidden="true" className="w-4 h-4" strokeWidth={2.5} />
               <span>{saving ? 'Salvando...' : 'Salvar alterações'}</span>
             </button>
           </div>

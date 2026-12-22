@@ -433,7 +433,7 @@ export function LibraryPage() {
             onClick={openCreateShelfModal}
             className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] self-start sm:self-auto cursor-pointer"
           >
-            <FolderPlus className="w-4 h-4" strokeWidth={2.2} />
+            <FolderPlus aria-hidden="true" className="w-4 h-4" strokeWidth={2.2} />
             <span>Nova Prateleira</span>
           </button>
         ) : (
@@ -441,7 +441,7 @@ export function LibraryPage() {
             to={addBookLink}
             className="soft-btn-primary inline-flex items-center justify-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px] self-start sm:self-auto"
           >
-            <Plus className="w-4 h-4" strokeWidth={2.4} />
+            <Plus aria-hidden="true" className="w-4 h-4" strokeWidth={2.4} />
             <span>Adicionar Livro</span>
           </Link>
         )}
@@ -510,6 +510,7 @@ export function LibraryPage() {
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <div className="relative flex-1 min-w-0">
                 <Search
+                  aria-hidden="true"
                   className="w-4 h-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                   strokeWidth={2}
                 />
@@ -528,7 +529,7 @@ export function LibraryPage() {
                     onClick={() => handleQueryChange('')}
                     className="w-11 h-11 md:w-7 md:h-7 rounded-full text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--ink)] grid place-items-center absolute right-0 md:right-2 top-1/2 -translate-y-1/2 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X aria-hidden="true" className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
@@ -546,6 +547,7 @@ export function LibraryPage() {
                 ].join(' ')}
               >
                 <Heart
+                  aria-hidden="true"
                   className={['w-4 h-4', filters.favoritesOnly ? 'fill-current' : ''].join(' ')}
                   strokeWidth={2}
                 />
@@ -563,7 +565,7 @@ export function LibraryPage() {
                     : 'bg-[var(--surface)] text-[var(--ink-2)] border-[var(--border-strong)] hover:bg-[var(--bg)]',
                 ].join(' ')}
               >
-                <SlidersHorizontal className="w-4 h-4" strokeWidth={2} />
+                <SlidersHorizontal aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
                 <span>Filtros</span>
                 {activeFilterCount > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full text-[12px] leading-none tabular-nums bg-[var(--surface)]/80 text-[var(--accent-dark)]">
@@ -611,7 +613,7 @@ export function LibraryPage() {
       ) : !currentSection.supportsBookList ? (
         <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
           <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
-            <BookMarked className="w-5 h-5" strokeWidth={2} />
+            <BookMarked aria-hidden="true" className="w-5 h-5" strokeWidth={2} />
           </div>
           <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             {currentSection.emptyTitle}
@@ -637,7 +639,7 @@ export function LibraryPage() {
             className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center"
           >
             <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
-              <Search className="w-5 h-5" strokeWidth={2} />
+              <Search aria-hidden="true" className="w-5 h-5" strokeWidth={2} />
             </div>
             <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
               Nenhum Livro encontrado
@@ -654,7 +656,7 @@ export function LibraryPage() {
                 onClick={handleClearSearchAndFilters}
                 className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
               >
-                <RotateCcw className="w-4 h-4" strokeWidth={2.2} />
+                <RotateCcw aria-hidden="true" className="w-4 h-4" strokeWidth={2.2} />
                 <span>Limpar filtros</span>
               </button>
 
@@ -664,7 +666,7 @@ export function LibraryPage() {
                   onClick={() => handleSelectSection('todos')}
                   className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border-strong)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
                 >
-                  <BookMarked className="w-4 h-4" strokeWidth={2} />
+                  <BookMarked aria-hidden="true" className="w-4 h-4" strokeWidth={2} />
                   <span>Buscar em toda a Biblioteca</span>
                 </button>
               )}
@@ -674,7 +676,7 @@ export function LibraryPage() {
                   to={addSearchedBookLink}
                   className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px]"
                 >
-                  <Plus className="w-4 h-4" strokeWidth={2.4} />
+                  <Plus aria-hidden="true" className="w-4 h-4" strokeWidth={2.4} />
                   <span>{`Adicionar '${trimmedQuery}' à Biblioteca`}</span>
                 </Link>
               )}
@@ -683,7 +685,7 @@ export function LibraryPage() {
         ) : sectionBaseCount === 0 ? (
           <section className="soft-card rounded-[22px] p-6 sm:p-8 text-center flex flex-col items-center">
             <div className="w-12 h-12 rounded-2xl bg-[var(--soft)] text-[var(--accent)] grid place-items-center mb-3.5">
-              <BookMarked className="w-5 h-5" strokeWidth={2} />
+              <BookMarked aria-hidden="true" className="w-5 h-5" strokeWidth={2} />
             </div>
             <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
               {currentSection.emptyTitle}
@@ -695,7 +697,7 @@ export function LibraryPage() {
               to={addBookLink}
               className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] mt-5"
             >
-              <Plus className="w-4 h-4" strokeWidth={2.4} />
+              <Plus aria-hidden="true" className="w-4 h-4" strokeWidth={2.4} />
               <span>Adicionar Livro</span>
             </Link>
           </section>

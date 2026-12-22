@@ -90,9 +90,9 @@ export function ShelfSelector({
                 ].join(' ')}
               >
                 {selected ? (
-                  <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
+                  <Check aria-hidden="true" className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
                 ) : (
-                  <Layers className="w-3.5 h-3.5 shrink-0 opacity-70" strokeWidth={2} />
+                  <Layers aria-hidden="true" className="w-3.5 h-3.5 shrink-0 opacity-70" strokeWidth={2} />
                 )}
                 <span>{shelf.name}</span>
               </button>
@@ -111,7 +111,7 @@ export function ShelfSelector({
               className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1 rounded-lg bg-[var(--bg)] border border-[var(--border)] font-semibold text-[var(--accent-dark)] hover:bg-[var(--soft)] transition-colors"
             >
               <span>{shelf.name}</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
+              <ArrowUpRight aria-hidden="true" className="w-3.5 h-3.5" />
             </Link>
           ))}
         </div>
@@ -141,7 +141,7 @@ export function ShelfSelector({
               onClick={() => void handleCreate()}
               className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3.5 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] disabled:opacity-60 transition-colors shrink-0 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" strokeWidth={2.4} />
+              <Plus aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2.4} />
               <span>{creating ? 'Criando...' : 'Criar Prateleira'}</span>
             </button>
           </div>
