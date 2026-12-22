@@ -80,6 +80,7 @@ interface DesktopFilterDropdownProps<T extends string> {
   onToggle: (value: T) => void;
   isOpen: boolean;
   onToggleOpen: () => void;
+  onClose: () => void;
 }
 
 function DesktopFilterDropdown<T extends string>({
@@ -90,12 +91,53 @@ function DesktopFilterDropdown<T extends string>({
   onToggle,
   isOpen,
   onToggleOpen,
+  onClose,
 }: DesktopFilterDropdownProps<T>) {
   const count = selected.length;
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        triggerRef.current?.focus();
+      }
+    }
+
+    function handleFocusIn(event: FocusEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        onCloseRef.current();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('focusin', handleFocusIn);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('focusin', handleFocusIn);
+    };
+  }, [isOpen]);
 
   return (
-    <div className="relative">
+    <div
+      ref={dropdownRef}
+      className="relative"
+      onBlur={(event) => {
+        if (!isOpen) return;
+        const nextFocused = event.relatedTarget as Node | null;
+        if (nextFocused && !dropdownRef.current?.contains(nextFocused)) {
+          onClose();
+        }
+      }}
+    >
       <button
+        ref={triggerRef}
         type="button"
         aria-expanded={isOpen}
         aria-haspopup="true"
@@ -178,17 +220,9 @@ export function DesktopFilterBar({
       }
     }
 
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        setOpenMenu(null);
-      }
-    }
-
     document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [openMenu]);
 
@@ -215,6 +249,7 @@ export function DesktopFilterBar({
           onToggle={(value) => onToggleFilter('ownershipStatuses', value)}
           isOpen={openMenu === 'posse'}
           onToggleOpen={() => setOpenMenu((prev) => (prev === 'posse' ? null : 'posse'))}
+          onClose={() => setOpenMenu((prev) => (prev === 'posse' ? null : prev))}
         />
       )}
 
@@ -225,6 +260,7 @@ export function DesktopFilterBar({
         onToggle={(value) => onToggleFilter('readingStatuses', value)}
         isOpen={openMenu === 'estado'}
         onToggleOpen={() => setOpenMenu((prev) => (prev === 'estado' ? null : 'estado'))}
+        onClose={() => setOpenMenu((prev) => (prev === 'estado' ? null : prev))}
       />
 
       <DesktopFilterDropdown
@@ -235,6 +271,7 @@ export function DesktopFilterBar({
         onToggle={(value) => onToggleFilter('genres', value)}
         isOpen={openMenu === 'genero'}
         onToggleOpen={() => setOpenMenu((prev) => (prev === 'genero' ? null : 'genero'))}
+        onClose={() => setOpenMenu((prev) => (prev === 'genero' ? null : prev))}
       />
 
       <DesktopFilterDropdown
@@ -244,6 +281,7 @@ export function DesktopFilterBar({
         onToggle={(value) => onToggleFilter('formats', value)}
         isOpen={openMenu === 'formato'}
         onToggleOpen={() => setOpenMenu((prev) => (prev === 'formato' ? null : 'formato'))}
+        onClose={() => setOpenMenu((prev) => (prev === 'formato' ? null : prev))}
       />
 
       <DesktopFilterDropdown
@@ -254,6 +292,7 @@ export function DesktopFilterBar({
         onToggle={(value) => onToggleFilter('shelfIds', value)}
         isOpen={openMenu === 'prateleira'}
         onToggleOpen={() => setOpenMenu((prev) => (prev === 'prateleira' ? null : 'prateleira'))}
+        onClose={() => setOpenMenu((prev) => (prev === 'prateleira' ? null : prev))}
       />
 
       <DesktopFilterDropdown
@@ -263,6 +302,7 @@ export function DesktopFilterBar({
         onToggle={(value) => onToggleFilter('ratingFilters', value)}
         isOpen={openMenu === 'avaliacao'}
         onToggleOpen={() => setOpenMenu((prev) => (prev === 'avaliacao' ? null : 'avaliacao'))}
+        onClose={() => setOpenMenu((prev) => (prev === 'avaliacao' ? null : prev))}
       />
 
       {activeFilterCount > 0 && (

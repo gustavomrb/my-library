@@ -312,7 +312,7 @@ export function ChangeCoverModal({
                 placeholder="Título, Autor ou ISBN..."
                 aria-label="Buscar capa externa"
                 disabled={isBusy}
-                className="w-full pl-9 pr-3 py-2 rounded-xl text-[14px] bg-[var(--bg)] border border-[var(--border)] text-[var(--ink)] placeholder:text-[var(--muted)]/80 outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30"
+                className="w-full pl-9 pr-3 py-2 rounded-xl text-[14px] bg-[var(--bg)] border border-[var(--border)] text-[var(--ink)] placeholder:text-[var(--muted)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30"
               />
             </div>
             <button

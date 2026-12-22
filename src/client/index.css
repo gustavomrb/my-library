@@ -211,6 +211,10 @@
     animation: reduced-motion-pulse 1.8s ease-in-out infinite;
   }
 
+  .animate-pulse {
+    animation: none;
+  }
+
   .book-cover-lift {
     transition: opacity 150ms ease;
     transform: none;

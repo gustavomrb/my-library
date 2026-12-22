@@ -918,11 +918,11 @@ export function AddBookPage() {
           {!searching && !searchError && results.length > 0 && (
             <section aria-label="Resultados encontrados" className="space-y-3">
               <div className="flex items-center justify-between gap-2 px-1">
-                <p className="text-[13px] font-medium text-[var(--muted)]">
+                <h2 className="[font-family:var(--body)] text-[13px] font-medium text-[var(--muted)]">
                   {results.length === 1
                     ? '1 resultado encontrado'
                     : `${results.length} resultados encontrados`}
-                </p>
+                </h2>
               </div>
 
               <ul aria-label="Resultados da busca externa" className="space-y-3">

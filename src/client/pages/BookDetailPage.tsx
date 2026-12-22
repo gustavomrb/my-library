@@ -1283,6 +1283,7 @@ export function BookDetailPage() {
           noValidate
           className="soft-card rounded-[22px] p-5 sm:p-7 space-y-6"
         >
+          <h2 className="sr-only">Detalhes do Livro</h2>
           <BookMetadataFields
             value={form}
             onChange={setForm}
