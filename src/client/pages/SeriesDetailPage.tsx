@@ -447,7 +447,7 @@ export function SeriesDetailPage() {
               type="button"
               disabled={isBusy}
               onClick={() => void handleAddMissingToListaDeDesejos(volume)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
               <span>+ Lista de desejos</span>
@@ -456,7 +456,7 @@ export function SeriesDetailPage() {
               type="button"
               disabled={isBusy}
               onClick={() => handleAddMissingToLibrary(volume)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 rounded-xl text-[13px] font-semibold border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 rounded-xl text-[13px] font-semibold border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>+ Adicionar</span>
@@ -466,7 +466,7 @@ export function SeriesDetailPage() {
               disabled={isBusy}
               onClick={() => void handleDismissKnownVolume(volume)}
               aria-label={`Dispensar ${volume.title}`}
-              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 rounded-xl text-[13px] font-medium text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1 min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 rounded-xl text-[13px] font-medium text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <EyeOff className="w-3.5 h-3.5" />
               <span>Dispensar</span>
@@ -479,7 +479,7 @@ export function SeriesDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-5 animate-pulse">
+      <div aria-busy="true" className="space-y-5 animate-pulse">
         <div className="h-5 w-32 rounded bg-[var(--soft)]" />
         <div className="h-8 w-1/2 rounded bg-[var(--soft)]" />
         <div className="space-y-3">
@@ -539,9 +539,9 @@ export function SeriesDetailPage() {
             aria-controls={menu.open ? 'series-menu' : undefined}
             onClick={menu.toggleMenu}
             onKeyDown={menu.handleTriggerKeyDown}
-            className="w-11 h-11 md:w-9 md:h-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--soft)] grid place-items-center transition-colors cursor-pointer"
+            className="w-11 h-11 md:w-9 md:h-9 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-sm)] text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] grid place-items-center transition-colors cursor-pointer"
           >
-            <MoreHorizontal className="w-4 h-4" />
+            <MoreHorizontal className="w-5 h-5" />
           </button>
 
           {menu.open && (
@@ -552,7 +552,7 @@ export function SeriesDetailPage() {
               aria-label="Ações da Série"
               tabIndex={-1}
               onKeyDown={menu.handleMenuKeyDown}
-              className="absolute right-0 mt-1.5 w-60 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-popover)] py-1.5 z-40 focus:outline-none"
+              className="absolute right-0 mt-2 w-60 rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-popover)] p-1.5 z-40 space-y-0.5 focus:outline-none"
             >
               <button
                 type="button"
@@ -560,10 +560,10 @@ export function SeriesDetailPage() {
                 tabIndex={-1}
                 disabled={refreshing}
                 onClick={() => void handleRefreshKnownVolumes()}
-                className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-[var(--ink)] hover:bg-[var(--soft)] flex items-center gap-2.5 cursor-pointer disabled:opacity-60"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <RefreshCw
-                  className={`w-4 h-4 text-[var(--accent-dark)] ${refreshing ? 'animate-spin' : ''}`}
+                  className={`w-4 h-4 shrink-0 ${refreshing ? 'animate-spin' : ''}`}
                 />
                 <span>Atualizar volumes conhecidos</span>
               </button>
@@ -576,9 +576,9 @@ export function SeriesDetailPage() {
                   setRenameError(null);
                   setRenameOpen(true);
                 }}
-                className="w-full px-3.5 py-2.5 text-left text-[13px] font-medium text-[var(--ink)] hover:bg-[var(--soft)] flex items-center gap-2.5 cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
               >
-                <Pencil className="w-4 h-4 text-[var(--muted)]" />
+                <Pencil className="w-4 h-4 shrink-0" />
                 <span>Renomear Série</span>
               </button>
             </div>

@@ -119,7 +119,7 @@ export function RecommendationCardItem({
             {card.savedBookId && (
               <Link
                 to={`/livros/${card.savedBookId}`}
-                className="text-[13px] font-semibold text-[var(--accent-dark)] hover:underline"
+                className="inline-flex items-center min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline"
               >
                 Abrir ficha
               </Link>
@@ -134,7 +134,7 @@ export function RecommendationCardItem({
             {card.savedBookId && (
               <Link
                 to={`/livros/${card.savedBookId}`}
-                className="text-[13px] font-semibold text-[var(--acervo-fg)] hover:underline"
+                className="inline-flex items-center min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--acervo-fg)] hover:underline"
               >
                 Abrir ficha
               </Link>

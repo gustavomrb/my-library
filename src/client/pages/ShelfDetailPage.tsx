@@ -218,7 +218,7 @@ export function ShelfDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-5 animate-pulse">
+      <div aria-busy="true" className="space-y-5 animate-pulse">
         <div className="h-5 w-44 rounded bg-[var(--soft)]" />
         <div className="soft-card rounded-[22px] p-6 space-y-3">
           <div className="h-7 w-56 rounded bg-[var(--soft)]" />
@@ -368,7 +368,7 @@ export function ShelfDetailPage() {
               value={query}
               onChange={(event) => updateShelfParams({ q: event.target.value })}
               placeholder="Buscar nesta Prateleira..."
-              className="soft-input !pl-10 !pr-12 md:!pr-9 !py-2 text-[14px]"
+              className="soft-input !pl-10 !pr-12 md:!pr-9 !py-0 h-11 md:h-9 text-[14px]"
             />
             {query.length > 0 && (
               <button
@@ -410,7 +410,7 @@ export function ShelfDetailPage() {
               setManageError(null);
               setManageOpen(true);
             }}
-            className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[14px] mt-5 cursor-pointer"
+            className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] mt-5 cursor-pointer"
           >
             <FolderKanban className="w-4 h-4" strokeWidth={2.2} />
             <span>Gerenciar livros</span>
@@ -424,7 +424,7 @@ export function ShelfDetailPage() {
           <button
             type="button"
             onClick={() => updateShelfParams({ q: '' })}
-            className="text-[13px] font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer"
+            className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 py-2 md:p-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer"
           >
             Limpar busca
           </button>

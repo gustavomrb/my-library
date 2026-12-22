@@ -312,13 +312,13 @@ export function ChangeCoverModal({
                 placeholder="Título, Autor ou ISBN..."
                 aria-label="Buscar capa externa"
                 disabled={isBusy}
-                className="w-full pl-9 pr-3 py-2 rounded-xl text-[14px] bg-[var(--bg)] border border-[var(--border)] text-[var(--ink)] placeholder:text-[var(--muted)] outline-2 outline-transparent focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/30"
+                className="soft-input !pl-9 !pr-3 !py-0 h-11 md:h-9 text-[14px]"
               />
             </div>
             <button
               type="submit"
               disabled={searching || isBusy}
-              className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2 text-[13px] shrink-0 cursor-pointer disabled:opacity-60"
+              className="soft-btn-primary h-11 md:h-9 px-4 text-[13px] shrink-0 cursor-pointer disabled:opacity-60"
             >
               {searching ? 'Buscando...' : 'Buscar'}
             </button>
@@ -328,7 +328,7 @@ export function ChangeCoverModal({
           {searchWarning && <StatusBanner tone="info" message={searchWarning} />}
 
           {searching ? (
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 pt-1">
+            <div aria-busy="true" className="grid grid-cols-3 sm:grid-cols-4 gap-3 pt-1">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <div key={idx} className="space-y-1.5 animate-pulse">
                   <div className="aspect-[2/3] rounded-[var(--radius-cover)] bg-[var(--soft)]" />

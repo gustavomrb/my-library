@@ -20,7 +20,7 @@ export function ShelvesSection({
 }: ShelvesSectionProps) {
   if (loading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div aria-busy="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {Array.from({ length: 3 }).map((_, index) => (
           <div
             key={index}
@@ -53,7 +53,7 @@ export function ShelvesSection({
         <button
           type="button"
           onClick={onOpenCreate}
-          className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[14px] mt-5 cursor-pointer"
+          className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] mt-5 cursor-pointer"
         >
           <FolderPlus className="w-4 h-4" strokeWidth={2.2} />
           <span>Criar primeira Prateleira</span>
@@ -103,7 +103,7 @@ export function ShelvesSection({
                 <h2 className="font-display text-[15px] font-bold text-[var(--ink)] truncate group-hover:text-[var(--accent-dark)] transition-colors">
                   {shelf.name}
                 </h2>
-                <p className="text-[12px] text-[var(--muted)] mt-0.5">
+                <p className="text-[12px] text-[var(--muted)] mt-0.5 tabular-nums">
                   {formatBookCount(shelfBooks.length)}
                 </p>
               </div>

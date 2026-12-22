@@ -519,7 +519,7 @@ export function LibraryPage() {
                   value={query}
                   onChange={(event) => handleQueryChange(event.target.value)}
                   placeholder="Buscar por título, Autor, Série ou ISBN..."
-                  className="soft-input !pl-10 !pr-12 md:!pr-9 !py-2 text-[14px]"
+                  className="soft-input !pl-10 !pr-12 md:!pr-9 !py-0 h-11 md:h-9 text-[14px]"
                 />
                 {query.length > 0 && (
                   <button
@@ -621,7 +621,7 @@ export function LibraryPage() {
           </p>
         </section>
       ) : loading ? (
-        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-5">
+        <div aria-busy="true" className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-5">
           {Array.from({ length: 6 }).map((_, index) => (
             <div key={index} className="space-y-2 animate-pulse">
               <div className="aspect-[2/3] w-full rounded-[var(--radius-cover)] bg-[var(--soft)]" />
@@ -652,7 +652,7 @@ export function LibraryPage() {
               <button
                 type="button"
                 onClick={handleClearSearchAndFilters}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" strokeWidth={2.2} />
                 <span>Limpar filtros</span>
@@ -662,7 +662,7 @@ export function LibraryPage() {
                 <button
                   type="button"
                   onClick={() => handleSelectSection('todos')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border-strong)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border-strong)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
                 >
                   <BookMarked className="w-4 h-4" strokeWidth={2} />
                   <span>Buscar em toda a Biblioteca</span>
@@ -672,7 +672,7 @@ export function LibraryPage() {
               {trimmedQuery.length > 0 && (
                 <Link
                   to={addSearchedBookLink}
-                  className="soft-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[13px]"
+                  className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[13px]"
                 >
                   <Plus className="w-4 h-4" strokeWidth={2.4} />
                   <span>{`Adicionar '${trimmedQuery}' à Biblioteca`}</span>
@@ -693,7 +693,7 @@ export function LibraryPage() {
             </p>
             <Link
               to={addBookLink}
-              className="soft-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[14px] mt-5"
+              className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-4 py-2.5 text-[14px] mt-5"
             >
               <Plus className="w-4 h-4" strokeWidth={2.4} />
               <span>Adicionar Livro</span>

@@ -25,7 +25,7 @@ export function SeriesSection({
 }: SeriesSectionProps) {
   if (loading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div aria-busy="true" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {Array.from({ length: 3 }).map((_, index) => (
           <div
             key={index}
@@ -120,7 +120,7 @@ export function SeriesSection({
                 <h2 className="font-display text-[15px] font-bold text-[var(--ink)] truncate group-hover:text-[var(--accent-dark)] transition-colors">
                   {item.name}
                 </h2>
-                <p className="text-[12px] text-[var(--muted)] mt-0.5 truncate">
+                <p className="text-[12px] text-[var(--muted)] mt-0.5 truncate tabular-nums">
                   {summaryParts.join(' · ')}
                 </p>
               </div>

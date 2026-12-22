@@ -657,7 +657,7 @@ export function BookDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-4 max-w-[820px] animate-pulse">
+      <div aria-busy="true" className="space-y-4 max-w-[820px] animate-pulse">
         <div className="h-5 w-36 rounded bg-[var(--soft)]" />
         <div className="soft-card rounded-[22px] p-5 flex gap-4">
           <div className="w-[88px] sm:w-[108px] aspect-[2/3] rounded-[var(--radius-cover)] bg-[var(--soft)] shrink-0" />
@@ -1000,7 +1000,7 @@ export function BookDetailPage() {
             type="button"
             disabled={bookNotes.busy}
             onClick={bookNotes.openCreateModal}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <PenLine className="w-4 h-4 shrink-0" />
             <span className="truncate">Anotar</span>
@@ -1055,7 +1055,7 @@ export function BookDetailPage() {
               type="button"
               disabled={updatingBook}
               onClick={() => setRereadDateSuggestion(false)}
-              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--bg)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--soft)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               Manter data atual
             </button>
@@ -1220,13 +1220,13 @@ export function BookDetailPage() {
               </div>
               <div>
                 <div className="text-[12px] font-medium text-[var(--muted)]">Ano</div>
-                <div className="font-semibold text-[var(--ink)] mt-0.5">
+                <div className="font-semibold text-[var(--ink)] mt-0.5 tabular-nums">
                   {book.publishedYear ?? '—'}
                 </div>
               </div>
               <div>
                 <div className="text-[12px] font-medium text-[var(--muted)]">Páginas</div>
-                <div className="font-semibold text-[var(--ink)] mt-0.5">
+                <div className="font-semibold text-[var(--ink)] mt-0.5 tabular-nums">
                   {book.totalPages ?? '—'}
                 </div>
               </div>
@@ -1242,7 +1242,10 @@ export function BookDetailPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border)] text-[13px]">
                 {book.isbn ? (
                   <div className="text-[var(--muted)]">
-                    ISBN: <span className="font-semibold text-[var(--ink)]">{book.isbn}</span>
+                    ISBN:{' '}
+                    <span className="font-semibold text-[var(--ink)] tabular-nums">
+                      {book.isbn}
+                    </span>
                   </div>
                 ) : (
                   <div />
@@ -1297,7 +1300,7 @@ export function BookDetailPage() {
             <button
               type="button"
               onClick={() => setForm(bookToFormState(book, linkedSeries?.name ?? ''))}
-              className="px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+              className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
             >
               Descartar alterações
             </button>
@@ -1305,7 +1308,7 @@ export function BookDetailPage() {
             <button
               type="submit"
               disabled={saving}
-              className="soft-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-[14px] cursor-pointer"
+              className="soft-btn-primary inline-flex items-center gap-2 min-h-[44px] md:min-h-0 px-5 py-2.5 text-[14px] cursor-pointer"
             >
               <Check className="w-4 h-4" strokeWidth={2.5} />
               <span>{saving ? 'Salvando...' : 'Salvar alterações'}</span>

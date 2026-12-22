@@ -165,7 +165,7 @@ function DesktopFilterDropdown<T extends string>({
         <div
           role="group"
           aria-label={`Filtrar por ${label}`}
-          className="absolute left-0 mt-1.5 min-w-[210px] max-w-[260px] max-h-[260px] overflow-y-auto rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-card)] p-1.5 z-40 space-y-0.5"
+          className="absolute left-0 mt-1.5 min-w-[210px] max-w-[260px] max-h-[260px] overflow-y-auto rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-popover)] p-1.5 z-40 space-y-0.5"
         >
           {options.length === 0 ? (
             <p className="px-3 py-2 text-[12px] text-[var(--muted)]">

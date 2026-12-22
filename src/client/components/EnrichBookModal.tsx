@@ -356,13 +356,13 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Título, Autor ou ISBN..."
-                  className="soft-input !pl-10 !py-2 text-[14px]"
+                  className="soft-input !pl-10 !py-0 h-11 md:h-9 text-[14px]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={searching}
-                className="soft-btn-primary min-h-[44px] md:min-h-0 px-4 py-2 text-[13px] shrink-0 cursor-pointer"
+                className="soft-btn-primary h-11 md:h-9 px-4 text-[13px] shrink-0 cursor-pointer"
               >
                 {searching ? 'Buscando...' : 'Buscar'}
               </button>
@@ -519,7 +519,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
       </div>
 
       {/* Rodapé */}
-      <div className="px-5 py-4 border-t border-[var(--border)] bg-[var(--surface)] flex items-center justify-end gap-2.5 shrink-0">
+      <div className="px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 border-t border-[var(--border)] bg-[var(--surface)] flex items-center justify-end gap-2.5 shrink-0">
         <button
           type="button"
           disabled={busy}
