@@ -3578,4 +3578,548 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(searchBody.results[1]?.recommendedEdition.isbn).toBe('9788500000011');
     expect(searchBody.results[1]?.work.title).toBe('Outro Livro');
   });
+
+  it('busca textual na Hardcover solicita book_status_id/canonical_id, descarta duplicatas oficiais e deduplica por Work ID', async () => {
+    const queries: string[] = [];
+
+    const fakeFetch = vi.fn<typeof fetch>(async (_input, init) => {
+      const parsed = JSON.parse(String(init?.body ?? '{}')) as { query?: string };
+      if (parsed.query) queries.push(parsed.query);
+
+      if (parsed.query?.includes('search(')) {
+        return new Response(
+          JSON.stringify({ data: { search: { ids: [201, 202, 203, 204, 201] } } }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          data: {
+            books: [
+              {
+                id: 201,
+                title: 'The Little Prince',
+                book_status_id: 1,
+                canonical_id: null,
+                state: 'normalized',
+                rating: 4.23,
+                ratings_count: 3836,
+                users_count: 7164,
+                editions_count: 656,
+                cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+                editions: [],
+                ptEditions: [],
+              },
+              {
+                id: 202,
+                title: 'The Little Prince (Deduped)',
+                book_status_id: 4,
+                canonical_id: null,
+                state: 'normalized',
+                rating: 4.0,
+                ratings_count: 5,
+                users_count: 10,
+                editions_count: 1,
+                cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+                editions: [],
+                ptEditions: [],
+              },
+              {
+                id: 203,
+                title: 'The Little Prince (Canonical Alias)',
+                book_status_id: 1,
+                canonical_id: 201,
+                state: 'normalized',
+                rating: null,
+                ratings_count: 0,
+                users_count: 0,
+                editions_count: 1,
+                cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+                editions: [],
+                ptEditions: [],
+              },
+              {
+                id: 204,
+                title: 'The Little Prince (State Duplicate)',
+                book_status_id: 1,
+                canonical_id: null,
+                state: 'duplicate',
+                rating: null,
+                ratings_count: 0,
+                users_count: 0,
+                editions_count: 1,
+                cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+                editions: [],
+                ptEditions: [],
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    const httpClient = createHttpBookMetadataClient({
+      hardcoverApiToken: 'hc-token',
+      fetchImpl: fakeFetch,
+    });
+
+    const works = await httpClient.searchHardcoverWorks!('O Pequeno Príncipe', 'pt');
+    const booksQuery = queries.find((q) => q.includes('HardcoverBooksByIds')) ?? '';
+
+    expect(booksQuery).toContain('book_status_id');
+    expect(booksQuery).toContain('canonical_id');
+    expect(booksQuery).toContain('ratings_count');
+    expect(booksQuery).toContain('editions_count');
+    expect(booksQuery).toContain('users_count');
+    expect(works.map((w) => w.workId)).toEqual(['201']);
+  });
+
+  it('promove Obra principal acima de duplicata BR não curada do mesmo Autor sem mesclar sinais', async () => {
+    const fakeFetch = vi.fn<typeof fetch>(async (_input, init) => {
+      const parsed = JSON.parse(String(init?.body ?? '{}')) as { query?: string };
+
+      if (parsed.query?.includes('search(')) {
+        return new Response(
+          JSON.stringify({ data: { search: { ids: [3196285, 115005] } } }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          data: {
+            books: [
+              {
+                id: 3196285,
+                title: 'O Pequeno Príncipe',
+                book_status_id: 1,
+                canonical_id: null,
+                state: 'normalized',
+                rating: null,
+                ratings_count: 0,
+                users_count: 0,
+                editions_count: 1,
+                cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+                editions: [
+                  {
+                    id: 9001,
+                    title: 'O Pequeno Príncipe',
+                    isbn_13: '9786584956247',
+                    publisher: { name: 'Dakasy' },
+                    language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                  },
+                ],
+                ptEditions: [],
+              },
+              {
+                id: 115005,
+                title: 'The Little Prince',
+                book_status_id: 1,
+                canonical_id: null,
+                state: 'normalized',
+                rating: 4.23,
+                ratings_count: 3836,
+                users_count: 7164,
+                editions_count: 656,
+                cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+                editions: [
+                  {
+                    id: 1001,
+                    title: 'The Little Prince',
+                    isbn_13: '9780156012195',
+                    publisher: { name: 'Harvest Books' },
+                    language: { code2: 'en', code3: 'eng', language: 'English' },
+                  },
+                ],
+                ptEditions: [
+                  {
+                    id: 1002,
+                    title: 'O Pequeno Príncipe',
+                    isbn_13: '9788595081512',
+                    publisher: { name: 'HarperCollins' },
+                    language: { code2: 'pb', code3: 'pob', language: 'Portuguese (BR)' },
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    const httpClient = createHttpBookMetadataClient({
+      hardcoverApiToken: 'hc-token',
+      fetchImpl: fakeFetch,
+    });
+
+    const works = await httpClient.searchHardcoverWorks!('O Pequeno Príncipe', 'pt');
+    expect(works.map((w) => w.workId)).toEqual(['115005', '3196285']);
+    expect(works[0]).toMatchObject({
+      workId: '115005',
+      title: 'The Little Prince',
+      externalRating: 4.23,
+      externalRatingsCount: 3836,
+      editionsCount: 656,
+    });
+    expect(works[1]).toMatchObject({
+      workId: '3196285',
+      title: 'O Pequeno Príncipe',
+      externalRating: null,
+      externalRatingsCount: 0,
+      editionsCount: 1,
+    });
+
+    const legacyBooks = await httpClient.searchHardcover('O Pequeno Príncipe', 'pt');
+    expect(legacyBooks.map((b) => b.externalId)).toEqual(['115005', '3196285']);
+  });
+
+  it('preserva ordem natural para livros distintos de autor prolífico, sequências, consulta parcial, sem autor e Obra BR de nicho', async () => {
+    const scenarios: Array<{
+      label: string;
+      query: string;
+      books: Array<Record<string, unknown>>;
+      expectedIds: string[];
+    }> = [
+      {
+        label: 'autor prolífico com livros distintos',
+        query: 'O Enigma do Autor',
+        books: [
+          {
+            id: 1,
+            title: 'O Enigma do Autor',
+            book_status_id: 1,
+            canonical_id: null,
+            ratings_count: 0,
+            users_count: 1,
+            editions_count: 1,
+            cached_contributors: [{ author: { name: 'Autor Prolífico' } }],
+            editions: [],
+            ptEditions: [],
+          },
+          {
+            id: 2,
+            title: 'O Grande Clássico',
+            book_status_id: 1,
+            canonical_id: null,
+            rating: 4.6,
+            ratings_count: 15000,
+            users_count: 25000,
+            editions_count: 120,
+            cached_contributors: [{ author: { name: 'Autor Prolífico' } }],
+            editions: [],
+            ptEditions: [],
+          },
+        ],
+        expectedIds: ['1', '2'],
+      },
+      {
+        label: 'consulta parcial ambígua do mesmo autor',
+        query: 'O Homem',
+        books: [
+          {
+            id: 10,
+            title: 'O Homem Esquecido',
+            book_status_id: 1,
+            canonical_id: null,
+            ratings_count: 0,
+            users_count: 0,
+            editions_count: 1,
+            cached_contributors: [{ author: { name: 'Autor Prolífico' } }],
+            editions: [],
+            ptEditions: [],
+          },
+          {
+            id: 11,
+            title: 'O Homem Famoso',
+            book_status_id: 1,
+            canonical_id: null,
+            rating: 4.4,
+            ratings_count: 5000,
+            users_count: 9000,
+            editions_count: 80,
+            cached_contributors: [{ author: { name: 'Autor Prolífico' } }],
+            editions: [],
+            ptEditions: [],
+          },
+        ],
+        expectedIds: ['10', '11'],
+      },
+      {
+        label: 'Obra BR legítima de nicho sem par compatível',
+        query: 'Estreia Brasileira',
+        books: [
+          {
+            id: 20,
+            title: 'Estreia Brasileira',
+            book_status_id: 1,
+            canonical_id: null,
+            ratings_count: 0,
+            users_count: 0,
+            editions_count: 1,
+            cached_contributors: [{ author: { name: 'Autora Nacional' } }],
+            editions: [],
+            ptEditions: [],
+          },
+          {
+            id: 21,
+            title: 'Outro Livro Popular',
+            book_status_id: 1,
+            canonical_id: null,
+            rating: 4.5,
+            ratings_count: 4200,
+            users_count: 8000,
+            editions_count: 60,
+            cached_contributors: [{ author: { name: 'Outra Autora' } }],
+            editions: [],
+            ptEditions: [],
+          },
+        ],
+        expectedIds: ['20', '21'],
+      },
+      {
+        label: 'sequência ou volume distinto do mesmo autor',
+        query: 'Duna',
+        books: [
+          {
+            id: 30,
+            title: 'O Senhor dos Anéis: As Duas Torres',
+            book_status_id: 1,
+            canonical_id: null,
+            ratings_count: 0,
+            users_count: 0,
+            editions_count: 1,
+            cached_contributors: [{ author: { name: 'J.R.R. Tolkien' } }],
+            editions: [],
+            ptEditions: [],
+          },
+          {
+            id: 31,
+            title: 'O Senhor dos Anéis',
+            book_status_id: 1,
+            canonical_id: null,
+            rating: 4.8,
+            ratings_count: 10000,
+            users_count: 20000,
+            editions_count: 300,
+            cached_contributors: [{ author: { name: 'J.R.R. Tolkien' } }],
+            editions: [],
+            ptEditions: [],
+          },
+        ],
+        expectedIds: ['30', '31'],
+      },
+      {
+        label: 'livros sem autor não são pareados',
+        query: 'Sem Autor',
+        books: [
+          {
+            id: 40,
+            title: 'Sem Autor',
+            book_status_id: 1,
+            canonical_id: null,
+            ratings_count: 0,
+            users_count: 0,
+            editions_count: 1,
+            cached_contributors: [],
+            editions: [],
+            ptEditions: [],
+          },
+          {
+            id: 41,
+            title: 'Sem Autor',
+            book_status_id: 1,
+            canonical_id: null,
+            rating: 4.3,
+            ratings_count: 1200,
+            users_count: 3000,
+            editions_count: 25,
+            cached_contributors: [],
+            editions: [],
+            ptEditions: [],
+          },
+        ],
+        expectedIds: ['40', '41'],
+      },
+      {
+        label: 'duplicata BR com sufixo de edição especial é promovida corretamente',
+        query: 'O Pequeno Príncipe',
+        books: [
+          {
+            id: 50,
+            title: 'O Pequeno Príncipe - Edição Especial Brasileira',
+            book_status_id: 1,
+            canonical_id: null,
+            ratings_count: 0,
+            users_count: 0,
+            editions_count: 1,
+            cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+            editions: [],
+            ptEditions: [],
+          },
+          {
+            id: 51,
+            title: 'The Little Prince',
+            book_status_id: 1,
+            canonical_id: null,
+            rating: 4.23,
+            ratings_count: 3836,
+            users_count: 7164,
+            editions_count: 656,
+            cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+            editions: [],
+            ptEditions: [
+              {
+                id: 510,
+                title: 'O Pequeno Príncipe',
+                language: { code2: 'pb', code3: 'pob', language: 'Portuguese (BR)' },
+              },
+            ],
+          },
+        ],
+        expectedIds: ['51', '50'],
+      },
+    ];
+
+    for (const scenario of scenarios) {
+      const fakeFetch = vi.fn<typeof fetch>(async (_input, init) => {
+        const parsed = JSON.parse(String(init?.body ?? '{}')) as { query?: string };
+        if (parsed.query?.includes('search(')) {
+          return new Response(
+            JSON.stringify({
+              data: { search: { ids: scenario.books.map((book) => book.id) } },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        return new Response(JSON.stringify({ data: { books: scenario.books } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      });
+
+      const httpClient = createHttpBookMetadataClient({
+        hardcoverApiToken: 'hc-token',
+        fetchImpl: fakeFetch,
+      });
+
+      const works = await httpClient.searchHardcoverWorks!(scenario.query, 'pt');
+      expect(works.map((w) => w.workId), scenario.label).toEqual(scenario.expectedIds);
+    }
+  });
+
+  it('GET /api/books/search filtra duplicata oficial e reordena duplicata BR sem mesclar Média externa nem Edições', async () => {
+    const fakeFetch = vi.fn<typeof fetch>(async (_input, init) => {
+      const parsed = JSON.parse(String(init?.body ?? '{}')) as { query?: string };
+      if (parsed.query?.includes('search(')) {
+        return new Response(
+          JSON.stringify({ data: { search: { ids: [999, 3196285, 115005] } } }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          data: {
+            books: [
+              {
+                id: 999,
+                title: 'O Pequeno Príncipe (Duplicata Oficial)',
+                book_status_id: 4,
+                canonical_id: 115005,
+                rating: 3.1,
+                ratings_count: 2,
+                users_count: 2,
+                editions_count: 1,
+                cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+                editions: [],
+                ptEditions: [],
+              },
+              {
+                id: 3196285,
+                title: 'O Pequeno Príncipe',
+                book_status_id: 1,
+                canonical_id: null,
+                rating: null,
+                ratings_count: 0,
+                users_count: 0,
+                editions_count: 1,
+                cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+                editions: [
+                  {
+                    id: 9001,
+                    title: 'O Pequeno Príncipe',
+                    isbn_13: '9786584956247',
+                    publisher: { name: 'Dakasy' },
+                    language: { code2: 'pb', code3: 'pob', language: 'Portuguese (BR)' },
+                  },
+                ],
+                ptEditions: [],
+              },
+              {
+                id: 115005,
+                title: 'The Little Prince',
+                book_status_id: 1,
+                canonical_id: null,
+                rating: 4.23,
+                ratings_count: 3836,
+                users_count: 7164,
+                editions_count: 656,
+                cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+                editions: [
+                  {
+                    id: 1001,
+                    title: 'The Little Prince',
+                    isbn_13: '9780156012195',
+                    publisher: { name: 'Harvest Books' },
+                    language: { code2: 'en', code3: 'eng', language: 'English' },
+                  },
+                ],
+                ptEditions: [
+                  {
+                    id: 1002,
+                    title: 'O Pequeno Príncipe',
+                    isbn_13: '9788595081512',
+                    publisher: { name: 'HarperCollins' },
+                    language: { code2: 'pb', code3: 'pob', language: 'Portuguese (BR)' },
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+
+    const httpClient = createHttpBookMetadataClient({
+      hardcoverApiToken: 'hc-token',
+      fetchImpl: fakeFetch,
+    });
+    const { app, cookie } = await setupAuthenticated(httpClient);
+
+    const res = await app.request(
+      `/api/books/search?q=${encodeURIComponent('O Pequeno Príncipe')}&lang=pt`,
+      { headers: { cookie } },
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as BookSearchResponse;
+    expect(body.results.map((r) => r.work.workId)).toEqual(['115005', '3196285']);
+    expect(body.results[0]?.work).toMatchObject({
+      workId: '115005',
+      title: 'The Little Prince',
+      externalRating: 4.23,
+      externalRatingsCount: 3836,
+      editionsCount: 656,
+    });
+    expect(body.results[1]?.work).toMatchObject({
+      workId: '3196285',
+      title: 'O Pequeno Príncipe',
+      externalRating: null,
+      externalRatingsCount: null,
+      editionsCount: 1,
+    });
+  });
 });
