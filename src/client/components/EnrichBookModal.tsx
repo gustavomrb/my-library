@@ -22,7 +22,11 @@ import {
 import { useExternalCandidateSelection } from '../lib/use-external-candidate-selection';
 import { BookCover } from './BookCover';
 import { Dialog } from './Dialog';
-import { EditionSelector } from './EditionSelector';
+import {
+  EditionSelector,
+  TitleAuthorShortcutFooter,
+  shouldEmphasizeTitleAuthorShortcut,
+} from './EditionSelector';
 import {
   ExternalRatingBadge,
   ExternalWorkResultCard,
@@ -76,19 +80,6 @@ interface EditionsSessionState {
   notice: string | null;
   degraded: boolean;
   cameFromSearch: boolean;
-}
-
-function shouldEmphasizeTitleAuthorShortcut(
-  work: ExternalWork,
-  editions: readonly ExternalEdition[],
-): boolean {
-  if (work.provider !== 'hardcover') return true;
-  if (work.externalRatingsCount === 0 && (work.editionsCount ?? editions.length) <= 2) {
-    return true;
-  }
-  if (work.externalRating === null) return true;
-  if (!work.synopsis && editions.length <= 1) return true;
-  return false;
 }
 
 function buildEditionFieldOptions(
@@ -811,28 +802,15 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
                         editionsSession.editions,
                       );
                       return (
-                        <div
-                          className={[
-                            'rounded-[20px] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+                        <TitleAuthorShortcutFooter
+                          emphasize={emphasize}
+                          message={
                             emphasize
-                              ? 'bg-[var(--star-bg)] border border-[var(--star)]/30'
-                              : 'bg-[var(--surface)] border border-[var(--border)]',
-                          ].join(' ')}
-                        >
-                          <p className="text-[13px] text-[var(--ink-2)]">
-                            {emphasize
                               ? 'Poucos dados encontrados para este ISBN? Você pode buscar a Obra principal por título e Autor.'
-                              : 'Não é a Obra que você procura?'}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={handleSearchWorkByTitleAndAuthor}
-                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors shrink-0 cursor-pointer"
-                          >
-                            <Search aria-hidden="true" className="w-3.5 h-3.5" />
-                            <span>Buscar esta Obra por título e Autor</span>
-                          </button>
-                        </div>
+                              : 'Não é a Obra que você procura?'
+                          }
+                          onAction={handleSearchWorkByTitleAndAuthor}
+                        />
                       );
                     })()
                   : undefined

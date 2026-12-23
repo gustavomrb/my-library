@@ -252,9 +252,6 @@ export interface ScoreEditionOptions {
   lang: SearchLangFilter;
   defaultPhysicalEditionId?: string | null;
   defaultCoverEditionId?: string | null;
-  countryCode2?: string | null;
-  countryCode3?: string | null;
-  countryName?: string | null;
 }
 
 export function computeEditionCompleteness(
@@ -321,27 +318,13 @@ export function scoreEdition(
   if (options.lang === 'pt') {
     const brIsbn = hasBrazilianIsbnPrefix(edition.isbn);
     const ptIsbn = hasPortugalIsbnPrefix(edition.isbn);
-    const countryCode2 = options.countryCode2?.trim().toLowerCase();
-    const countryCode3 = options.countryCode3?.trim().toLowerCase();
-    const countryName = normalizeSearchText(options.countryName ?? '');
-    const isBrCountry =
-      countryCode2 === 'br' ||
-      countryCode3 === 'bra' ||
-      countryName === 'brazil' ||
-      countryName === 'brasil';
-    const isPtCountry =
-      countryCode2 === 'pt' || countryCode3 === 'prt' || countryName === 'portugal';
 
     if (brIsbn) score += 20;
     else if (ptIsbn) score -= 15;
 
-    if (edition.languageVariant === 'pt-BR') score += 8;
-    if (isBrCountry || (!options.countryCode2 && edition.languageVariant === 'pt-BR')) {
-      score += 6;
-    } else if (
-      !brIsbn &&
-      (isPtCountry || (!options.countryCode2 && edition.languageVariant === 'pt-PT'))
-    ) {
+    if (edition.languageVariant === 'pt-BR') {
+      score += 14;
+    } else if (!brIsbn && edition.languageVariant === 'pt-PT') {
       score -= 6;
     }
   }

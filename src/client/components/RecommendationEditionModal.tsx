@@ -1,5 +1,5 @@
-import { ArrowLeft, BookCheck, Search, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowLeft, BookCheck, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BOOK_FORMATS, BOOK_FORMAT_LABELS, type BookFormat } from '@shared/books';
 import type {
   ExternalEdition,
@@ -14,7 +14,7 @@ import {
 } from '../lib/recommendation-editions';
 import { BookCover } from './BookCover';
 import { Dialog } from './Dialog';
-import { EditionSelector } from './EditionSelector';
+import { EditionSelector, TitleAuthorShortcutFooter } from './EditionSelector';
 import { FavoriteTogglePill } from './ReadingSummaryCards';
 import { StarRatingInput } from './StarRatingInput';
 import { StatusBanner } from './StatusBanner';
@@ -68,31 +68,37 @@ export function RecommendationEditionModal({
   const titleId =
     mode === 'wishlist' ? 'recommendation-wishlist-modal-title' : 'already-read-modal-title';
 
-  useEffect(() => {
-    let active = true;
+  const requestIdRef = useRef(0);
+
+  const loadEditions = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
+
+    const data = await resolveRecommendationEditions(card);
+    if (requestId !== requestIdRef.current) return;
+    setResolved(data);
+    setLang(data.effectiveLang);
+    const defaultEdition =
+      (data.matchedIsbn
+        ? data.editions.find((e) => e.isbn === data.matchedIsbn)
+        : undefined) ?? data.editions[0];
+    setSelectedEditionId(defaultEdition?.editionId ?? '');
+    setLoading(false);
+  }, [card]);
+
+  useEffect(() => {
     setStep('edition');
     setChosenEdition(null);
     setFormats([]);
     setRatingHalfStars(null);
     setIsFavorite(false);
 
-    void resolveRecommendationEditions(card).then((data) => {
-      if (!active) return;
-      setResolved(data);
-      setLang(data.effectiveLang);
-      const defaultEdition =
-        (data.matchedIsbn
-          ? data.editions.find((e) => e.isbn === data.matchedIsbn)
-          : undefined) ?? data.editions[0];
-      setSelectedEditionId(defaultEdition?.editionId ?? '');
-      setLoading(false);
-    });
+    void loadEditions();
 
     return () => {
-      active = false;
+      requestIdRef.current += 1;
     };
-  }, [card]);
+  }, [loadEditions]);
 
   function toggleFormat(format: BookFormat) {
     setFormats((prev) =>
@@ -228,33 +234,35 @@ export function RecommendationEditionModal({
           onConfirm={(edition) => void handleConfirmEdition(edition)}
           noticeBanner={
             resolved?.notice ? (
-              <StatusBanner tone="info" message={resolved.notice} />
+              <StatusBanner
+                tone="info"
+                message={resolved.notice}
+                action={
+                  resolved.degraded ? (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void loadEditions()}
+                      className="min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border-strong)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      Tentar novamente
+                    </button>
+                  ) : undefined
+                }
+              />
             ) : undefined
           }
           footer={
-            <div
-              className={[
-                'rounded-[20px] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3',
-                emphasizeShortcut
-                  ? 'bg-[var(--star-bg)] border border-[var(--star)]/30'
-                  : 'bg-[var(--surface)] border border-[var(--border)]',
-              ].join(' ')}
-            >
-              <p className="text-[13px] text-[var(--ink-2)]">
-                {resolved?.isFallback
+            <TitleAuthorShortcutFooter
+              emphasize={emphasizeShortcut}
+              message={
+                resolved?.isFallback
                   ? 'Quer ver outras Edições disponíveis para este Livro?'
-                  : 'Não encontrou a Edição que procura?'}
-              </p>
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => onSearchByTitleAuthor(card)}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors shrink-0 cursor-pointer disabled:opacity-50"
-              >
-                <Search aria-hidden="true" className="w-3.5 h-3.5" />
-                <span>Buscar esta Obra por título e Autor</span>
-              </button>
-            </div>
+                  : 'Não encontrou a Edição que procura?'
+              }
+              disabled={isBusy}
+              onAction={() => onSearchByTitleAuthor(card)}
+            />
           }
         />
       ) : (

@@ -3850,7 +3850,9 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     };
 
     const lookupHardcoverWorkByIsbn = vi.fn(async (isbn: string) => {
-      if (isbn === '9788576573135' || isbn === '9780441172719') return hcWork;
+      if (isbn === '9788576573135' || isbn === '9780441172719' || isbn === '9788599999998') {
+        return hcWork;
+      }
       if (isbn === '9786555321456') {
         throw new HardcoverUnavailableError('rate_limited', 'HTTP 429');
       }
@@ -3988,6 +3990,17 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(foreignHcBody.matchedEditionId).toBe('ed-en-orig');
     expect(foreignHcBody.editions[0]?.editionId).toBe('ed-en-orig');
     expect(foreignHcBody.editions[0]?.matchesIsbn).toBe(true);
+
+    // 3b. Hardcover hit sem nenhuma edição com matchesIsbn === true -> matchedEditionId é null
+    const unmatchedHcRes = await app.request('/api/books/isbn/9788599999998?lang=pt', {
+      headers: { cookie },
+    });
+    expect(unmatchedHcRes.status).toBe(200);
+    const unmatchedHcBody = (await unmatchedHcRes.json()) as BookIsbnResponse;
+    expect(unmatchedHcBody.work?.workId).toBe('hc-100');
+    expect(unmatchedHcBody.editions.length).toBeGreaterThan(0);
+    expect(unmatchedHcBody.editions.every((ed) => ed.matchesIsbn === false)).toBe(true);
+    expect(unmatchedHcBody.matchedEditionId).toBeNull();
 
     // 4. Hardcover miss em ISBN BR -> BrasilAPI responde primeiro -> PARA (sem merge com Google/OL)
     const brFallbackRes = await app.request('/api/books/isbn/9788535914849?lang=pt', {

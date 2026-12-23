@@ -446,10 +446,7 @@ export async function lookupBookMetadataByIsbn(
         normalized.editions,
         isbn,
       );
-      const matched =
-        editionsWithAllLanguages.find((ed) => ed.matchesIsbn) ??
-        editionsWithAllLanguages[0] ??
-        null;
+      const matched = editionsWithAllLanguages.find((ed) => ed.matchesIsbn) ?? null;
       const synthesizedWarning = normalized.synthesized
         ? 'Esta Obra ainda não possui Edições detalhadas na base; exibindo os dados gerais da Obra.'
         : undefined;

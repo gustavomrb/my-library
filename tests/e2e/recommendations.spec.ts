@@ -302,21 +302,24 @@ test('recomendação legada resolve via ISBN, falha externa usa fallback sem blo
   await expect(legacyDialog.getByRole('radio', { name: /O Mar Sem Estrelas/ })).toBeVisible();
   await legacyDialog.getByRole('button', { name: 'Fechar painel' }).click();
 
-  // 2. Falha externa abre fallback sem bloqueio usando os dados salvos no card + aviso discreto
-  await page.route('**/api/books/works/hardcover/hc-work-circe/editions**', (route) =>
-    route.fulfill({
-      status: 429,
-      contentType: 'application/json',
-      body: JSON.stringify({ error: 'Limite de consultas atingido.' }),
-    }),
-  );
-  await page.route('**/api/books/isbn/9788542217001**', (route) =>
-    route.fulfill({
-      status: 502,
-      contentType: 'application/json',
-      body: JSON.stringify({ error: 'Provedores indisponíveis.' }),
-    }),
-  );
+  // 2. Falha 429 na Hardcover degrada imediatamente sem segunda chamada redundante ao endpoint de ISBN,
+  // exibe mensagem diferenciada + "Tentar novamente" e mantém a Edição salva selecionável.
+  let isbnFallbackRequested = false;
+  let shouldFailCirceEditions = true;
+  await page.route('**/api/books/works/hardcover/hc-work-circe/editions**', (route) => {
+    if (shouldFailCirceEditions) {
+      return route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Limite de consultas atingido.' }),
+      });
+    }
+    return route.continue();
+  });
+  await page.route('**/api/books/isbn/9788542217001**', (route) => {
+    isbnFallbackRequested = true;
+    return route.continue();
+  });
 
   const circeCard = page.locator('article[data-recommendation-card]', { hasText: 'Circe' });
   await circeCard.getByRole('button', { name: 'Lista de desejos' }).click();
@@ -324,9 +327,20 @@ test('recomendação legada resolve via ISBN, falha externa usa fallback sem blo
   const fallbackDialog = page.getByRole('dialog');
   await expect(fallbackDialog.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
   await expect(
-    fallbackDialog.getByText(/Não foi possível carregar outras Edições agora/),
+    fallbackDialog.getByText(/Limite de consultas da Hardcover atingido temporariamente/),
+  ).toBeVisible();
+  await expect(
+    fallbackDialog.getByText(/Exibindo a Edição já salva nesta Recomendação/),
   ).toBeVisible();
   await expect(fallbackDialog.getByRole('radio', { name: /Circe/ })).toBeVisible();
+  expect(isbnFallbackRequested).toBe(false);
+
+  // "Tentar novamente" recarrega as Edições reais quando a Hardcover volta a responder
+  shouldFailCirceEditions = false;
+  await fallbackDialog.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(
+    fallbackDialog.getByRole('radio', { name: /Circe \(Edição Digital\)/ }),
+  ).toBeVisible();
 
   // Atalho no rodapé abre busca em /adicionar pré-preenchida com título e Autor
   await fallbackDialog

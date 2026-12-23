@@ -9,6 +9,7 @@ import {
   fetchWorkEditions,
   lookupExternalBookByIsbn,
   resolveExternalBookSynopsis,
+  type WorkEditionsErrorKind,
 } from './books-api';
 
 export interface ResolvedRecommendationEditions {
@@ -17,6 +18,8 @@ export interface ResolvedRecommendationEditions {
   effectiveLang: SearchLangFilter;
   matchedIsbn: string | null;
   isFallback: boolean;
+  degraded: boolean;
+  errorKind: WorkEditionsErrorKind | null;
   notice: string | null;
 }
 
@@ -70,6 +73,8 @@ export function buildFallbackRecommendationWorkAndEditions(card: RecommendationC
 export async function resolveRecommendationEditions(
   card: RecommendationCard,
 ): Promise<ResolvedRecommendationEditions> {
+  const fallback = buildFallbackRecommendationWorkAndEditions(card);
+
   if (card.externalProvider === 'hardcover' && card.externalWorkId) {
     const workRes = await fetchWorkEditions('hardcover', card.externalWorkId, 'pt');
     if (workRes.ok && workRes.data.editions.length > 0) {
@@ -79,7 +84,27 @@ export async function resolveRecommendationEditions(
         effectiveLang: workRes.data.effectiveLang,
         matchedIsbn: null,
         isFallback: false,
+        degraded: false,
+        errorKind: null,
         notice: workRes.data.warning ?? null,
+      };
+    }
+
+    if (!workRes.ok && workRes.status !== 404) {
+      // Em offline, rate_limited ou erro de rede, degrada imediatamente com a Edição salva
+      // (evita disparar segunda requisição redundante contra a Hardcover).
+      return {
+        work: fallback.work,
+        editions: fallback.editions,
+        effectiveLang: 'pt',
+        matchedIsbn: null,
+        isFallback: true,
+        degraded: true,
+        errorKind: workRes.kind,
+        notice: workRes.message.replace(
+          'Exibindo a Edição recomendada já carregada.',
+          'Exibindo a Edição já salva nesta Recomendação.',
+        ),
       };
     }
   }
@@ -93,18 +118,43 @@ export async function resolveRecommendationEditions(
         effectiveLang: isbnRes.data.effectiveLang,
         matchedIsbn: isbnRes.data.matchedEditionId ? card.isbn : null,
         isFallback: false,
+        degraded: false,
+        errorKind: null,
         notice: isbnRes.data.warning ?? null,
+      };
+    }
+
+    if (!isbnRes.ok) {
+      const errorKind: WorkEditionsErrorKind =
+        isbnRes.status === 429
+          ? 'rate_limited'
+          : isbnRes.status === 0
+            ? 'network'
+            : 'request_failed';
+      return {
+        work: fallback.work,
+        editions: fallback.editions,
+        effectiveLang: 'pt',
+        matchedIsbn: null,
+        isFallback: true,
+        degraded: true,
+        errorKind,
+        notice: `${isbnRes.message.replace(
+          'Você pode cadastrar manualmente com o ISBN já preenchido.',
+          'Exibindo a Edição já salva nesta Recomendação.',
+        )}`,
       };
     }
   }
 
-  const fallback = buildFallbackRecommendationWorkAndEditions(card);
   return {
     work: fallback.work,
     editions: fallback.editions,
     effectiveLang: 'pt',
     matchedIsbn: null,
     isFallback: true,
+    degraded: false,
+    errorKind: null,
     notice:
       'Não foi possível carregar outras Edições agora. Exibindo a Edição já salva nesta Recomendação para você continuar.',
   };

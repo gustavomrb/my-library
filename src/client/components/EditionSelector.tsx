@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Barcode, Check, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Barcode, Check, Search, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   formatAudioDuration,
@@ -51,7 +51,7 @@ export function formatEditionSecondaryParts(edition: ExternalEdition): string[] 
 function EditionBadge({ edition }: { edition: ExternalEdition }) {
   if (edition.matchesIsbn) {
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--acervo-bg)] text-[var(--acervo-fg)] border border-[var(--border-success)]">
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--ink)] text-[var(--surface)] border border-[var(--ink)]">
         <Barcode aria-hidden="true" className="w-3 h-3" />
         <span>Corresponde ao ISBN</span>
       </span>
@@ -66,6 +66,62 @@ function EditionBadge({ edition }: { edition: ExternalEdition }) {
     );
   }
   return null;
+}
+
+export function shouldEmphasizeTitleAuthorShortcut(
+  work: ExternalWork,
+  editions: readonly ExternalEdition[],
+): boolean {
+  if (work.provider !== 'hardcover') return true;
+  if (work.externalRatingsCount === 0 && (work.editionsCount ?? editions.length) <= 2) {
+    return true;
+  }
+  if (work.externalRating === null) return true;
+  if (!work.synopsis && editions.length <= 1) return true;
+  return false;
+}
+
+export interface TitleAuthorShortcutFooterProps {
+  emphasize: boolean;
+  message: string;
+  onAction: () => void;
+  disabled?: boolean;
+  buttonLabel?: string;
+}
+
+export function TitleAuthorShortcutFooter({
+  emphasize,
+  message,
+  onAction,
+  disabled = false,
+  buttonLabel = 'Buscar esta Obra por título e Autor',
+}: TitleAuthorShortcutFooterProps) {
+  return (
+    <div
+      className={[
+        'rounded-[20px] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+        emphasize
+          ? 'bg-[var(--soft)] border border-[var(--border-strong)]'
+          : 'bg-[var(--surface)] border border-[var(--border)]',
+      ].join(' ')}
+    >
+      <p className="text-[13px] text-[var(--ink-2)]">{message}</p>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onAction}
+        className={[
+          'inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold transition-colors shrink-0 cursor-pointer disabled:opacity-50',
+          emphasize
+            ? 'bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border-strong)] hover:bg-[var(--bg)]'
+            : 'bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)]',
+        ].join(' ')}
+      >
+        <Search aria-hidden="true" className="w-3.5 h-3.5" />
+        <span>{buttonLabel}</span>
+      </button>
+    </div>
+  );
 }
 
 export interface EditionSelectorProps {

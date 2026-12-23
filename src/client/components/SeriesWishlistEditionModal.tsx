@@ -17,7 +17,7 @@ import {
 } from '../lib/series-editions';
 import { useExternalCandidateSelection } from '../lib/use-external-candidate-selection';
 import { Dialog } from './Dialog';
-import { EditionSelector } from './EditionSelector';
+import { EditionSelector, TitleAuthorShortcutFooter } from './EditionSelector';
 import { ExternalWorkResultCard, SearchLanguageToggle } from './ExternalBookResultCard';
 import { StatusBanner } from './StatusBanner';
 
@@ -400,28 +400,15 @@ export function SeriesWishlistEditionModal({
               ) : undefined
             }
             footer={
-              <div
-                className={[
-                  'rounded-[20px] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+              <TitleAuthorShortcutFooter
+                emphasize={emphasizeShortcut}
+                message={
                   emphasizeShortcut
-                    ? 'bg-[var(--star-bg)] border border-[var(--star)]/30'
-                    : 'bg-[var(--bg)] border border-[var(--border)]',
-                ].join(' ')}
-              >
-                <p className="text-[13px] text-[var(--ink-2)]">
-                  {emphasizeShortcut
                     ? 'Quer mais opções de Edição? Busque esta Obra por título e Autor.'
-                    : 'Não é a Obra que você procura?'}
-                </p>
-                <button
-                  type="button"
-                  onClick={handleOpenSearchShortcut}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors shrink-0 cursor-pointer"
-                >
-                  <Search aria-hidden="true" className="w-3.5 h-3.5" />
-                  <span>Buscar esta Obra por título e Autor</span>
-                </button>
-              </div>
+                    : 'Não é a Obra que você procura?'
+                }
+                onAction={handleOpenSearchShortcut}
+              />
             }
           />
         )}
