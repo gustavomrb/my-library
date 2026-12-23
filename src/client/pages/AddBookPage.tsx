@@ -42,6 +42,11 @@ const BarcodeScannerModal = lazy(() =>
 const ChangeCoverModal = lazy(() =>
   import('../components/ChangeCoverModal').then((m) => ({ default: m.ChangeCoverModal })),
 );
+const EditionSelectorPrototype = lazy(() =>
+  import('./add-book-editions-prototype/EditionSelectorPrototype').then((m) => ({
+    default: m.EditionSelectorPrototype,
+  })),
+);
 import {
   BookMetadataFields,
   createEmptyBookFormState,
@@ -130,6 +135,18 @@ const INITIAL_CONFIRM_SESSION: ConfirmSessionState = {
 };
 
 export function AddBookPage() {
+  const [searchParams] = useSearchParams();
+  if (import.meta.env.DEV && searchParams.has('variant')) {
+    return (
+      <Suspense fallback={null}>
+        <EditionSelectorPrototype />
+      </Suspense>
+    );
+  }
+  return <AddBookPageContent />;
+}
+
+function AddBookPageContent() {
   const { isOnline } = useSync();
   const navigate = useNavigate();
   const location = useLocation();
