@@ -403,6 +403,8 @@ async function validateAndEnrichCandidate(
       externalRating: match.externalRating,
       externalRatingsCount: match.externalRatingsCount,
       externalRatingSource: match.externalRatingSource,
+      externalProvider: matchEntry.work.provider,
+      externalWorkId: matchEntry.work.workId,
       reason,
       status: 'active',
       savedBookId: null,
