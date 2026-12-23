@@ -483,6 +483,112 @@ const DUNA_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
   ],
 };
 
+const CIRCE_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
+  provider: 'hardcover',
+  workId: 'hc-work-circe',
+  title: 'Circe',
+  authors: ['Madeline Miller'],
+  synopsis: 'Na casa de Hélio, nasce Circe, uma ninfa que descobre o poder da feitiçaria.',
+  rawCategories: ['Fantasy', 'Fiction'],
+  coverUrl: '/icon.svg?cover=circe',
+  externalRating: 4.6,
+  externalRatingsCount: 1520,
+  editionsCount: 2,
+  defaultPhysicalEditionId: 'hc-ed-circe-br',
+  defaultCoverEditionId: 'hc-ed-circe-br',
+  editions: [
+    {
+      editionId: 'hc-ed-circe-br',
+      title: 'Circe',
+      subtitle: null,
+      isbn: '9788542217001',
+      publisher: 'Planeta',
+      publishedYear: 2019,
+      totalPages: 368,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=circe',
+      readingFormat: 'fisico',
+      editionFormat: 'Capa dura',
+      usersCount: 420,
+    },
+    {
+      editionId: 'hc-ed-circe-ebook',
+      title: 'Circe (Edição Digital)',
+      subtitle: null,
+      isbn: '9788542217018',
+      publisher: 'Planeta Digital',
+      publishedYear: 2020,
+      totalPages: 368,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=circe-ebook',
+      readingFormat: 'ebook',
+      editionFormat: 'E-book',
+      usersCount: 210,
+    },
+  ],
+};
+
+const AQUILES_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
+  provider: 'hardcover',
+  workId: 'hc-work-aquiles',
+  title: 'A Canção de Aquiles',
+  authors: ['Madeline Miller'],
+  synopsis: 'A história da amizade e do amor entre Pátroclo e o herói grego Aquiles.',
+  rawCategories: ['Fantasy', 'Romance'],
+  coverUrl: '/icon.svg?cover=aquiles',
+  externalRating: 4.8,
+  externalRatingsCount: 4120,
+  editionsCount: 2,
+  defaultPhysicalEditionId: 'hc-ed-aquiles-br',
+  defaultCoverEditionId: 'hc-ed-aquiles-br',
+  editions: [
+    {
+      editionId: 'hc-ed-aquiles-br',
+      title: 'A Canção de Aquiles',
+      subtitle: null,
+      isbn: '9788542219128',
+      publisher: 'Planeta',
+      publishedYear: 2020,
+      totalPages: 392,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=aquiles',
+      readingFormat: 'fisico',
+      editionFormat: 'Brochura',
+      usersCount: 510,
+    },
+    {
+      editionId: 'hc-ed-aquiles-audio',
+      title: 'A Canção de Aquiles (Audiolivro)',
+      subtitle: null,
+      isbn: '9788542219135',
+      publisher: 'Storytel',
+      publishedYear: 2021,
+      totalPages: null,
+      audioSeconds: 32400,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=aquiles-audio',
+      readingFormat: 'audiobook',
+      editionFormat: 'Audiobook',
+      usersCount: 180,
+    },
+  ],
+};
+
 const WORK_WITHOUT_EDITIONS: RawExternalWorkWithEditions = {
   provider: 'hardcover',
   workId: 'hc-work-sem-edicoes',
@@ -754,6 +860,12 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       if (norm.includes('pequeno principe')) {
         return pequenoPrincipeHardcoverClient.searchHardcoverWorks!(query, _lang);
       }
+      if (norm.includes('circe')) {
+        return [CIRCE_WORK_WITH_EDITIONS];
+      }
+      if (norm.includes('cancao de aquiles')) {
+        return [AQUILES_WORK_WITH_EDITIONS];
+      }
       return [];
     },
 
@@ -775,6 +887,12 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       }
       if (workId === '115005' || workId === '3196285') {
         return pequenoPrincipeHardcoverClient.getHardcoverWorkEditions!(workId, _lang);
+      }
+      if (workId === CIRCE_WORK_WITH_EDITIONS.workId) {
+        return CIRCE_WORK_WITH_EDITIONS;
+      }
+      if (workId === AQUILES_WORK_WITH_EDITIONS.workId) {
+        return AQUILES_WORK_WITH_EDITIONS;
       }
       return null;
     },
@@ -963,6 +1081,11 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
     async lookupGoogleBooksByIsbn(isbn: string): Promise<RawExternalBook | null> {
       if (isbn === '9788576573135') return DUNA_PT;
       if (isbn === '9788508171279') return QUARTO_DE_DESPEJO;
+      for (const entry of E2E_RECOMMENDATION_CATALOG) {
+        if (entry.book.isbn === isbn) {
+          return entry.book;
+        }
+      }
       return null;
     },
 
