@@ -7,21 +7,27 @@ import {
   normalizeIsbn,
   workAndEditionToExternalBook,
   type ExternalBookMetadata,
+  type ExternalEdition,
+  type ExternalWork,
+  type ExternalWorkSearchResult,
+  type MetadataProvider,
   type SearchLangFilter,
 } from '@shared/metadata';
 import { useSync } from '../context/SyncContext';
-import { lookupExternalBookByIsbn, searchExternalBooks } from '../lib/books-api';
 import {
-  getExternalCandidateKey,
-  useExternalCandidateSelection,
-} from '../lib/use-external-candidate-selection';
+  fetchWorkEditions,
+  lookupExternalBookByIsbn,
+  searchExternalBooks,
+} from '../lib/books-api';
+import { useExternalCandidateSelection } from '../lib/use-external-candidate-selection';
 import { BookCover } from './BookCover';
+import { Dialog } from './Dialog';
+import { EditionSelector } from './EditionSelector';
 import {
-  ExternalBookResultCard,
   ExternalRatingBadge,
+  ExternalWorkResultCard,
   SearchLanguageToggle,
 } from './ExternalBookResultCard';
-import { Dialog } from './Dialog';
 import { StatusBanner } from './StatusBanner';
 
 interface EnrichBookModalProps {
@@ -31,37 +37,90 @@ interface EnrichBookModalProps {
   onApply: (patch: UpdateBookInput) => Promise<boolean>;
 }
 
-type EnrichmentFieldKey =
+type ModalStep = 'search' | 'editions' | 'fields';
+
+type EditionFieldKey =
+  | 'title'
   | 'cover'
   | 'synopsis'
   | 'totalPages'
   | 'genres'
   | 'externalRating'
-  | 'technicalDetails';
+  | 'publisher'
+  | 'publishedYear'
+  | 'language'
+  | 'isbn';
 
-interface EnrichmentOptionDescriptor {
-  key: EnrichmentFieldKey;
+interface EditionFieldOptionDescriptor {
+  key: EditionFieldKey;
   label: string;
   description: string;
   defaultChecked: boolean;
   applyToPatch: (patch: UpdateBookInput) => void;
 }
 
-function buildEnrichmentOptions(
+interface IsbnContextState {
+  isbn: string;
+  keepCurrentIsbn: boolean;
+  viaShortcut: boolean;
+}
+
+interface EditionsSessionState {
+  work: ExternalWork;
+  providersUsed: MetadataProvider[];
+  editions: ExternalEdition[];
+  fallbackEdition: ExternalEdition;
+  lang: SearchLangFilter;
+  selectedEditionId: string;
+  loading: boolean;
+  notice: string | null;
+  degraded: boolean;
+  cameFromSearch: boolean;
+}
+
+function shouldEmphasizeTitleAuthorShortcut(
+  work: ExternalWork,
+  editions: readonly ExternalEdition[],
+): boolean {
+  if (work.provider !== 'hardcover') return true;
+  if (work.externalRatingsCount === 0 && (work.editionsCount ?? editions.length) <= 2) {
+    return true;
+  }
+  if (work.externalRating === null) return true;
+  if (!work.synopsis && editions.length <= 1) return true;
+  return false;
+}
+
+function buildEditionFieldOptions(
   book: Book,
   candidate: ExternalBookMetadata,
-): EnrichmentOptionDescriptor[] {
-  const options: EnrichmentOptionDescriptor[] = [];
+  options: { keepCurrentIsbn: boolean },
+): EditionFieldOptionDescriptor[] {
+  const fields: EditionFieldOptionDescriptor[] = [];
+
+  const currentTitle = book.title.trim();
+  const nextTitle = candidate.title.trim();
+  if (nextTitle && nextTitle !== currentTitle) {
+    fields.push({
+      key: 'title',
+      label: 'Título',
+      description: `${currentTitle} → ${nextTitle}`,
+      defaultChecked: false,
+      applyToPatch: (patch) => {
+        patch.title = nextTitle;
+      },
+    });
+  }
 
   if (candidate.coverUrl) {
     const coverUrl = candidate.coverUrl;
-    options.push({
+    fields.push({
       key: 'cover',
       label: 'Capa',
       description:
         book.coverUrl && book.coverSource !== 'typographic'
-          ? 'Substituir capa atual pela capa encontrada nas bases'
-          : 'Preencher capa encontrada nas bases',
+          ? 'Substituir capa atual pela capa da Edição selecionada'
+          : 'Preencher capa da Edição selecionada',
       defaultChecked: !book.coverUrl || book.coverSource === 'typographic',
       applyToPatch: (patch) => {
         patch.coverUrl = coverUrl;
@@ -72,7 +131,7 @@ function buildEnrichmentOptions(
 
   if (candidate.synopsis) {
     const synopsis = candidate.synopsis;
-    options.push({
+    fields.push({
       key: 'synopsis',
       label: 'Sinopse',
       description: synopsis,
@@ -85,13 +144,15 @@ function buildEnrichmentOptions(
 
   if (candidate.totalPages !== null) {
     const totalPages = candidate.totalPages;
-    options.push({
+    fields.push({
       key: 'totalPages',
       label: `Total de páginas (${totalPages})`,
       description:
-        book.totalPages !== null
-          ? `Atual: ${book.totalPages} páginas`
-          : 'Preencher total de páginas do Livro',
+        book.totalPages !== null && book.totalPages !== totalPages
+          ? `${book.totalPages} → ${totalPages} páginas`
+          : book.totalPages !== null
+            ? `Atual: ${book.totalPages} páginas`
+            : 'Preencher total de páginas do Livro',
       defaultChecked: book.totalPages === null,
       applyToPatch: (patch) => {
         patch.totalPages = totalPages;
@@ -100,7 +161,7 @@ function buildEnrichmentOptions(
   }
 
   if (candidate.genres.length > 0) {
-    options.push({
+    fields.push({
       key: 'genres',
       label: `Gêneros (${candidate.genres.join(', ')})`,
       description: 'Mescla com seus Gêneros atuais sem remover Gêneros personalizados.',
@@ -121,7 +182,7 @@ function buildEnrichmentOptions(
       externalRatingsCount ? `${externalRatingsCount.toLocaleString('pt-BR')} votos` : null,
       sourceLabel,
     ].filter(Boolean);
-    options.push({
+    fields.push({
       key: 'externalRating',
       label: `Média externa (${detailsParts.join(' · ')})`,
       description: 'Referência pública externa, separada da sua Avaliação pessoal.',
@@ -134,53 +195,93 @@ function buildEnrichmentOptions(
     });
   }
 
-  const missingTech: Partial<
-    Pick<UpdateBookInput, 'isbn' | 'publisher' | 'publishedYear' | 'language'>
-  > = {};
-  if (!book.isbn && candidate.isbn) missingTech.isbn = candidate.isbn;
-  if (!book.publisher && candidate.publisher) missingTech.publisher = candidate.publisher;
-  if (book.publishedYear === null && candidate.publishedYear !== null) {
-    missingTech.publishedYear = candidate.publishedYear;
-  }
-  if (!book.language && candidate.language) missingTech.language = candidate.language;
-
-  const techSummary = [
-    missingTech.isbn ? `ISBN ${missingTech.isbn}` : null,
-    missingTech.publisher ? `Editora ${missingTech.publisher}` : null,
-    missingTech.publishedYear ? `Ano ${missingTech.publishedYear}` : null,
-    missingTech.language ? `Idioma ${missingTech.language}` : null,
-  ].filter(Boolean);
-
-  if (techSummary.length > 0) {
-    options.push({
-      key: 'technicalDetails',
-      label: 'Campos vazios da ficha técnica',
-      description: techSummary.join(' · '),
-      defaultChecked: true,
+  const currentPublisher = book.publisher?.trim() || null;
+  const nextPublisher = candidate.publisher?.trim() || null;
+  if (nextPublisher && nextPublisher !== currentPublisher) {
+    fields.push({
+      key: 'publisher',
+      label: 'Editora',
+      description: currentPublisher
+        ? `${currentPublisher} → ${nextPublisher}`
+        : `Preencher: ${nextPublisher}`,
+      defaultChecked: !currentPublisher,
       applyToPatch: (patch) => {
-        if (missingTech.isbn) patch.isbn = missingTech.isbn;
-        if (missingTech.publisher) patch.publisher = missingTech.publisher;
-        if (missingTech.publishedYear !== undefined) patch.publishedYear = missingTech.publishedYear;
-        if (missingTech.language) patch.language = missingTech.language;
+        patch.publisher = nextPublisher;
       },
     });
   }
 
-  return options;
+  if (candidate.publishedYear !== null && candidate.publishedYear !== book.publishedYear) {
+    const nextYear = candidate.publishedYear;
+    fields.push({
+      key: 'publishedYear',
+      label: 'Ano de publicação',
+      description:
+        book.publishedYear !== null
+          ? `${book.publishedYear} → ${nextYear}`
+          : `Preencher: ${nextYear}`,
+      defaultChecked: book.publishedYear === null,
+      applyToPatch: (patch) => {
+        patch.publishedYear = nextYear;
+      },
+    });
+  }
+
+  const currentLanguage = book.language?.trim() || null;
+  const nextLanguage = candidate.language?.trim() || null;
+  if (nextLanguage && nextLanguage !== currentLanguage) {
+    fields.push({
+      key: 'language',
+      label: 'Idioma',
+      description: currentLanguage
+        ? `${currentLanguage} → ${nextLanguage}`
+        : `Preencher: ${nextLanguage}`,
+      defaultChecked: !currentLanguage,
+      applyToPatch: (patch) => {
+        patch.language = nextLanguage;
+      },
+    });
+  }
+
+  if (!options.keepCurrentIsbn) {
+    const currentIsbnRaw = book.isbn?.trim() || null;
+    const nextIsbnRaw = candidate.isbn?.trim() || null;
+    const currentIsbnNorm = normalizeIsbn(currentIsbnRaw) ?? currentIsbnRaw;
+    const nextIsbnNorm = normalizeIsbn(nextIsbnRaw) ?? nextIsbnRaw;
+    if (nextIsbnRaw && nextIsbnNorm !== currentIsbnNorm) {
+      fields.push({
+        key: 'isbn',
+        label: 'ISBN',
+        description: currentIsbnRaw
+          ? `${currentIsbnRaw} → ${nextIsbnRaw}`
+          : `Preencher: ${nextIsbnRaw}`,
+        defaultChecked: !currentIsbnRaw,
+        applyToPatch: (patch) => {
+          patch.isbn = nextIsbnRaw;
+        },
+      });
+    }
+  }
+
+  return fields;
 }
 
 export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModalProps) {
   const { isOnline } = useSync();
   const initialQuery = `${book.title} ${book.authors[0] ?? ''}`.trim();
 
+  const [step, setStep] = useState<ModalStep>('search');
   const [query, setQuery] = useState(initialQuery);
   const [lang, setLang] = useState<SearchLangFilter>('pt');
   const [searching, setSearching] = useState(isOnline);
-  const [results, setResults] = useState<ExternalBookMetadata[]>([]);
+  const [results, setResults] = useState<ExternalWorkSearchResult[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
-  const [selected, setSelected] = useState<ExternalBookMetadata | null>(null);
-  const [checkedKeys, setCheckedKeys] = useState<Set<EnrichmentFieldKey>>(() => new Set());
+  const [isbnContext, setIsbnContext] = useState<IsbnContextState | null>(null);
+  const [editionsSession, setEditionsSession] = useState<EditionsSessionState | null>(null);
+  const [selectedCandidate, setSelectedCandidate] = useState<ExternalBookMetadata | null>(null);
+  const [checkedKeys, setCheckedKeys] = useState<Set<EditionFieldKey>>(() => new Set());
+
   const {
     selectingKey: selectingCandidateKey,
     selectCandidate: selectExternalCandidate,
@@ -188,52 +289,101 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
   } = useExternalCandidateSelection();
 
   const requestIdRef = useRef(0);
+  const editionsRequestIdRef = useRef(0);
 
-  const runSearch = useCallback(async (term: string, nextLang: SearchLangFilter) => {
-    const trimmed = term.trim();
-    if (!trimmed) {
-      setErrorMessage('Informe um termo ou ISBN para buscar correspondências.');
-      return;
-    }
+  const runSearch = useCallback(
+    async (term: string, nextLang: SearchLangFilter) => {
+      const trimmed = term.trim();
+      if (!trimmed) {
+        setErrorMessage('Informe um título ou Autor para buscar correspondências.');
+        return;
+      }
 
-    const requestId = ++requestIdRef.current;
-    cancelCandidateSelection();
-    setSearching(true);
-    setErrorMessage(null);
-    setWarningMessage(null);
-    setSelected(null);
+      const requestId = ++requestIdRef.current;
+      editionsRequestIdRef.current += 1;
+      cancelCandidateSelection();
+      setStep('search');
+      setSearching(true);
+      setErrorMessage(null);
+      setWarningMessage(null);
+      setSelectedCandidate(null);
 
-    const response = await searchExternalBooks(trimmed, nextLang);
-    if (requestId !== requestIdRef.current) return;
+      const response = await searchExternalBooks(trimmed, nextLang);
+      if (requestId !== requestIdRef.current) return;
 
-    setSearching(false);
-    if (!response.ok) {
-      setResults([]);
-      setErrorMessage(response.message);
-      return;
-    }
+      setSearching(false);
+      if (!response.ok) {
+        setResults([]);
+        setErrorMessage(response.message);
+        return;
+      }
 
-    setResults(
-      response.data.results.map((entry) =>
-        workAndEditionToExternalBook(
-          entry.work,
-          entry.recommendedEdition,
-          entry.providersUsed,
-        ),
-      ),
-    );
-    setWarningMessage(response.data.warning ?? null);
-  }, []);
+      setResults(response.data.results);
+      setWarningMessage(response.data.warning ?? null);
+    },
+    [cancelCandidateSelection],
+  );
+
+  const loadWorkEditions = useCallback(
+    (
+      work: ExternalWork,
+      targetLang: SearchLangFilter,
+      fallbackEdition: ExternalEdition,
+      fallbackProvidersUsed: MetadataProvider[],
+    ) => {
+      const reqId = ++editionsRequestIdRef.current;
+      void fetchWorkEditions(work.provider, work.workId, targetLang).then((response) => {
+        if (reqId !== editionsRequestIdRef.current) return;
+        if (!response.ok) {
+          setEditionsSession((prev) =>
+            prev && prev.work.workId === work.workId
+              ? {
+                  ...prev,
+                  editions: [fallbackEdition],
+                  selectedEditionId: fallbackEdition.editionId,
+                  loading: false,
+                  notice: response.message,
+                  degraded: true,
+                }
+              : prev,
+          );
+          return;
+        }
+        const loaded =
+          response.data.editions.length > 0 ? response.data.editions : [fallbackEdition];
+        setEditionsSession((prev) => {
+          if (!prev || prev.work.workId !== work.workId) return prev;
+          const keepSelected = loaded.some((ed) => ed.editionId === prev.selectedEditionId);
+          return {
+            ...prev,
+            work: response.data.work,
+            providersUsed: response.data.providersUsed.length
+              ? response.data.providersUsed
+              : fallbackProvidersUsed,
+            editions: loaded,
+            lang: response.data.effectiveLang,
+            selectedEditionId: keepSelected
+              ? prev.selectedEditionId
+              : (loaded[0]?.editionId ?? ''),
+            loading: false,
+            notice: response.data.warning ?? null,
+            degraded: false,
+          };
+        });
+      });
+    },
+    [],
+  );
 
   useEffect(() => {
     let active = true;
     if (!isOnline) {
       setSearching(false);
-      setErrorMessage(
-        'Enriquecer metadados nas bases externas precisa de conexão com a internet.',
-      );
+      setStep('search');
+      setErrorMessage('Escolher edição nas bases externas precisa de conexão com a internet.');
       return;
     }
+
     async function initialLookup() {
       const normalizedIsbn = normalizeIsbn(book.isbn);
       if (normalizedIsbn) {
@@ -247,15 +397,25 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
           const matchedEdition =
             isbnRes.data.editions.find((ed) => ed.editionId === isbnRes.data.matchedEditionId) ??
             isbnRes.data.editions[0]!;
-          setResults([
-            workAndEditionToExternalBook(
-              isbnRes.data.work,
-              matchedEdition,
-              isbnRes.data.providersUsed,
-            ),
-          ]);
-          setWarningMessage(isbnRes.data.warning ?? null);
+          setIsbnContext({
+            isbn: normalizedIsbn,
+            keepCurrentIsbn: true,
+            viaShortcut: false,
+          });
+          setEditionsSession({
+            work: isbnRes.data.work,
+            providersUsed: isbnRes.data.providersUsed,
+            editions: isbnRes.data.editions,
+            fallbackEdition: matchedEdition,
+            lang: isbnRes.data.effectiveLang,
+            selectedEditionId: matchedEdition.editionId,
+            loading: false,
+            notice: isbnRes.data.warning ?? null,
+            degraded: false,
+            cameFromSearch: false,
+          });
           setSearching(false);
+          setStep('editions');
           return;
         }
       }
@@ -270,9 +430,14 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
     };
   }, [book.isbn, initialQuery, isOnline, runSearch]);
 
-  const enrichmentOptions = useMemo(
-    () => (selected ? buildEnrichmentOptions(book, selected) : []),
-    [book, selected],
+  const keepCurrentIsbn = Boolean(isbnContext?.keepCurrentIsbn);
+
+  const fieldOptions = useMemo(
+    () =>
+      selectedCandidate
+        ? buildEditionFieldOptions(book, selectedCandidate, { keepCurrentIsbn })
+        : [],
+    [book, keepCurrentIsbn, selectedCandidate],
   );
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
@@ -286,17 +451,87 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
     void runSearch(query, nextLang);
   }
 
-  function handlePickCandidate(candidate: ExternalBookMetadata) {
+  function handlePickWork(entry: ExternalWorkSearchResult) {
+    cancelCandidateSelection();
+    setErrorMessage(null);
+    setWarningMessage(null);
+
+    const requiresOnDemandFetch = entry.work.provider === 'hardcover';
+    setEditionsSession({
+      work: entry.work,
+      providersUsed: entry.providersUsed,
+      editions: [entry.recommendedEdition],
+      fallbackEdition: entry.recommendedEdition,
+      lang,
+      selectedEditionId: entry.recommendedEdition.editionId,
+      loading: requiresOnDemandFetch,
+      notice: null,
+      degraded: false,
+      cameFromSearch: true,
+    });
+    setStep('editions');
+
+    if (requiresOnDemandFetch) {
+      loadWorkEditions(entry.work, lang, entry.recommendedEdition, entry.providersUsed);
+    }
+  }
+
+  function handleRetryWorkEditions() {
+    if (!editionsSession) return;
+    setEditionsSession((prev) =>
+      prev ? { ...prev, loading: true, notice: null, degraded: false } : prev,
+    );
+    loadWorkEditions(
+      editionsSession.work,
+      editionsSession.lang,
+      editionsSession.fallbackEdition,
+      editionsSession.providersUsed,
+    );
+  }
+
+  function handleSearchWorkByTitleAndAuthor() {
+    if (!editionsSession) return;
+    const searchTerm =
+      [editionsSession.work.title, editionsSession.work.authors[0] ?? '']
+        .filter(Boolean)
+        .join(' ')
+        .trim() || initialQuery;
+    editionsRequestIdRef.current += 1;
+    cancelCandidateSelection();
+    setIsbnContext((prev) => (prev ? { ...prev, viaShortcut: true } : prev));
+    setEditionsSession(null);
+    setQuery(searchTerm);
+    void runSearch(searchTerm, lang);
+  }
+
+  function handleBackToSearchResults() {
+    editionsRequestIdRef.current += 1;
+    cancelCandidateSelection();
+    setStep('search');
+  }
+
+  function handleConfirmEdition(edition: ExternalEdition) {
+    if (!editionsSession) return;
+    const candidate = workAndEditionToExternalBook(
+      editionsSession.work,
+      edition,
+      editionsSession.providersUsed,
+    );
     void selectExternalCandidate(candidate, (resolvedCandidate) => {
-      const options = buildEnrichmentOptions(book, resolvedCandidate);
-      setSelected(resolvedCandidate);
-      setCheckedKeys(
-        new Set(options.filter((opt) => opt.defaultChecked).map((opt) => opt.key)),
-      );
+      const options = buildEditionFieldOptions(book, resolvedCandidate, {
+        keepCurrentIsbn: Boolean(isbnContext?.keepCurrentIsbn),
+      });
+      setSelectedCandidate(resolvedCandidate);
+      setCheckedKeys(new Set(options.filter((opt) => opt.defaultChecked).map((opt) => opt.key)));
+      setStep('fields');
     });
   }
 
-  function toggleOption(key: EnrichmentFieldKey) {
+  function handleBackToEditions() {
+    setStep('editions');
+  }
+
+  function toggleOption(key: EditionFieldKey) {
     setCheckedKeys((prev) => {
       const next = new Set(prev);
       if (next.has(key)) {
@@ -309,9 +544,9 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
   }
 
   async function handleConfirmApply() {
-    if (!selected) return;
+    if (!selectedCandidate) return;
     const patch: UpdateBookInput = {};
-    for (const option of enrichmentOptions) {
+    for (const option of fieldOptions) {
       if (checkedKeys.has(option.key)) {
         option.applyToPatch(patch);
       }
@@ -323,7 +558,24 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
     }
   }
 
-  const hasAnySelectedField = enrichmentOptions.some((opt) => checkedKeys.has(opt.key));
+  const hasAnySelectedField = fieldOptions.some((opt) => checkedKeys.has(opt.key));
+
+  const subtitle =
+    step === 'fields'
+      ? 'Escolha quais dados externos aplicar a este Livro.'
+      : step === 'editions'
+        ? 'Escolha a Edição que melhor corresponde ao seu Livro.'
+        : `Buscando correspondências para "${book.title}".`;
+
+  const selectedEditionIsbnNorm = selectedCandidate
+    ? (normalizeIsbn(selectedCandidate.isbn) ?? selectedCandidate.isbn?.trim() ?? null)
+    : null;
+  const bookIsbnNorm = normalizeIsbn(book.isbn) ?? book.isbn?.trim() ?? null;
+  const showKeptIsbnNote =
+    keepCurrentIsbn &&
+    Boolean(isbnContext?.isbn) &&
+    Boolean(selectedEditionIsbnNorm) &&
+    selectedEditionIsbnNorm !== bookIsbnNorm;
 
   return (
     <Dialog
@@ -331,7 +583,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
       busy={busy}
       sheetOnMobile
       onClose={onClose}
-      dialogClassName="soft-card w-full sm:max-w-[600px] max-h-[90vh] rounded-t-[26px] sm:rounded-[24px] flex flex-col overflow-hidden"
+      dialogClassName="soft-card w-full sm:max-w-[680px] max-h-[90vh] rounded-t-[26px] sm:rounded-[24px] flex flex-col overflow-hidden"
     >
       {/* Cabeçalho */}
       <div className="px-5 pt-5 pb-4 border-b border-[var(--border)] space-y-3 shrink-0">
@@ -341,13 +593,9 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
               id="enrich-book-modal-title"
               className="font-display text-[19px] font-bold text-[var(--ink)]"
             >
-              Buscar dados nas bases
+              Escolher edição
             </h2>
-            <p className="text-[13px] text-[var(--muted)] mt-0.5 truncate">
-              {selected
-                ? 'Escolha quais dados externos aplicar a este Livro.'
-                : `Buscando correspondências para "${book.title}".`}
-            </p>
+            <p className="text-[13px] text-[var(--muted)] mt-0.5 truncate">{subtitle}</p>
           </div>
           <button
             type="button"
@@ -360,7 +608,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
           </button>
         </div>
 
-        {!selected && (
+        {step === 'search' && (
           <div className="space-y-2.5">
             <form onSubmit={handleSearchSubmit} className="flex gap-2">
               <div className="relative flex-1">
@@ -374,7 +622,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
                   aria-label="Buscar correspondência externa"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Título, Autor ou ISBN..."
+                  placeholder="Título ou Autor..."
                   className="soft-input !pl-10 !py-0 h-11 md:h-9 text-[14px]"
                 />
               </div>
@@ -390,7 +638,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
             <SearchLanguageToggle
               value={lang}
               onChange={handleChangeLang}
-              ariaLabel="Idioma da busca de enriquecimento"
+              ariaLabel="Idioma da busca de edições"
               compact
             />
           </div>
@@ -399,7 +647,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
 
       {/* Corpo rolável */}
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-        {!selected ? (
+        {step === 'search' ? (
           <>
             {errorMessage && <StatusBanner tone="error" message={errorMessage} />}
             {warningMessage && <StatusBanner tone="info" message={warningMessage} />}
@@ -420,38 +668,54 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
                 ))}
               </div>
             ) : results.length === 0 ? (
-              <div className="py-8 text-center space-y-2">
+              <div className="py-8 text-center space-y-3">
                 <p className="text-[14px] text-[var(--muted)]">
                   Nenhuma correspondência encontrada para &ldquo;{query.trim()}&rdquo;.
                 </p>
-                {lang === 'pt' && (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {lang === 'pt' && (
+                    <button
+                      type="button"
+                      onClick={() => handleChangeLang('all')}
+                      className="min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
+                    >
+                      Tentar em Todos os idiomas
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => handleChangeLang('all')}
-                    className="inline-flex items-center min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer"
+                    onClick={() => void runSearch(query, lang)}
+                    className="min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
                   >
-                    Tentar em Todos os idiomas
+                    Tentar novamente
                   </button>
-                )}
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                  >
+                    Fechar
+                  </button>
+                </div>
               </div>
             ) : (
               <ul aria-label="Correspondências externas" className="space-y-3">
-                {results.map((candidate) => {
-                  const candidateKey = getExternalCandidateKey(candidate);
-                  const isSelectingThis = selectingCandidateKey === candidateKey;
+                {results.map((entry) => {
+                  const key = `${entry.work.provider}:${entry.work.workId}`;
                   return (
-                    <li key={candidateKey}>
-                      <ExternalBookResultCard
-                        candidate={candidate}
+                    <li key={key}>
+                      <ExternalWorkResultCard
+                        work={entry.work}
+                        recommendedEdition={entry.recommendedEdition}
                         actions={
                           <button
                             type="button"
-                            disabled={selectingCandidateKey !== null || busy}
-                            onClick={() => void handlePickCandidate(candidate)}
+                            disabled={busy}
+                            onClick={() => handlePickWork(entry)}
                             className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 text-[13px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                           >
                             <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2.4} />
-                            <span>{isSelectingThis ? 'Carregando...' : 'Selecionar'}</span>
+                            <span>Escolher</span>
                           </button>
                         }
                       />
@@ -461,40 +725,154 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
               </ul>
             )}
           </>
-        ) : (
+        ) : step === 'editions' && editionsSession ? (
+          <div className="space-y-3">
+            {editionsSession.cameFromSearch && results.length > 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleBackToSearchResults}
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
+              >
+                <ArrowLeft aria-hidden="true" className="w-3.5 h-3.5" />
+                <span>Voltar aos resultados</span>
+              </button>
+            )}
+
+            <EditionSelector
+              work={editionsSession.work}
+              editions={editionsSession.editions}
+              lang={editionsSession.lang}
+              onChangeLang={(nextLang) =>
+                setEditionsSession((prev) => (prev ? { ...prev, lang: nextLang } : prev))
+              }
+              selectedEditionId={editionsSession.selectedEditionId}
+              onSelectedEditionIdChange={(editionId) =>
+                setEditionsSession((prev) =>
+                  prev ? { ...prev, selectedEditionId: editionId } : prev,
+                )
+              }
+              onConfirm={handleConfirmEdition}
+              loading={editionsSession.loading}
+              busy={selectingCandidateKey !== null || busy}
+              showHeading={false}
+              matchIsbn={isbnContext?.isbn ?? null}
+              effectiveIsbnOverride={isbnContext?.keepCurrentIsbn ? isbnContext.isbn : null}
+              noticeBanner={
+                editionsSession.notice ? (
+                  <StatusBanner
+                    tone="info"
+                    message={editionsSession.notice}
+                    action={
+                      editionsSession.degraded ? (
+                        <button
+                          type="button"
+                          onClick={handleRetryWorkEditions}
+                          className="min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border-strong)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                        >
+                          Tentar novamente
+                        </button>
+                      ) : undefined
+                    }
+                  />
+                ) : undefined
+              }
+              inlineControls={
+                isbnContext ? (
+                  <label className="flex items-start gap-2.5 rounded-xl bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isbnContext.keepCurrentIsbn}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setIsbnContext((prev) =>
+                          prev ? { ...prev, keepCurrentIsbn: checked } : prev,
+                        );
+                      }}
+                      className="mt-0.5 h-4 w-4 accent-[var(--accent)] cursor-pointer shrink-0"
+                    />
+                    <span className="min-w-0 space-y-0.5">
+                      <span className="block text-[13px] font-semibold text-[var(--ink)] tabular-nums">
+                        Manter o ISBN atual ({isbnContext.isbn})
+                      </span>
+                      <span className="block text-[12px] text-[var(--muted)]">
+                        Preserva o ISBN atual mesmo se você escolher outra Edição. Desmarque para
+                        permitir alterá-lo na próxima etapa.
+                      </span>
+                    </span>
+                  </label>
+                ) : undefined
+              }
+              footer={
+                isbnContext
+                  ? (() => {
+                      const emphasize = shouldEmphasizeTitleAuthorShortcut(
+                        editionsSession.work,
+                        editionsSession.editions,
+                      );
+                      return (
+                        <div
+                          className={[
+                            'rounded-[20px] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+                            emphasize
+                              ? 'bg-[var(--star-bg)] border border-[var(--star)]/30'
+                              : 'bg-[var(--surface)] border border-[var(--border)]',
+                          ].join(' ')}
+                        >
+                          <p className="text-[13px] text-[var(--ink-2)]">
+                            {emphasize
+                              ? 'Poucos dados encontrados para este ISBN? Você pode buscar a Obra principal por título e Autor.'
+                              : 'Não é a Obra que você procura?'}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={handleSearchWorkByTitleAndAuthor}
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors shrink-0 cursor-pointer"
+                          >
+                            <Search aria-hidden="true" className="w-3.5 h-3.5" />
+                            <span>Buscar esta Obra por título e Autor</span>
+                          </button>
+                        </div>
+                      );
+                    })()
+                  : undefined
+              }
+            />
+          </div>
+        ) : selectedCandidate ? (
           <div className="space-y-4">
             <button
               type="button"
               disabled={busy}
-              onClick={() => setSelected(null)}
+              onClick={handleBackToEditions}
               className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
             >
               <ArrowLeft aria-hidden="true" className="w-3.5 h-3.5" />
-              <span>Voltar aos resultados</span>
+              <span>Voltar para Edições</span>
             </button>
 
             <div className="flex items-start gap-3.5 rounded-2xl bg-[var(--bg)] border border-[var(--border)] p-3.5">
               <div className="w-[54px] shrink-0">
                 <BookCover
-                  title={selected.title}
-                  authors={selected.authors}
-                  coverUrl={selected.coverUrl}
-                  coverSource={selected.coverUrl ? 'external' : 'typographic'}
+                  title={selectedCandidate.title}
+                  authors={selectedCandidate.authors}
+                  coverUrl={selectedCandidate.coverUrl}
+                  coverSource={selectedCandidate.coverUrl ? 'external' : 'typographic'}
                   compact
                 />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="font-display text-[15px] font-bold text-[var(--ink)]">
-                  {selected.title}
+                  {selectedCandidate.title}
                 </div>
                 <div className="text-[12px] text-[var(--muted)]">
-                  {selected.authors.join(', ')}
+                  {selectedCandidate.authors.join(', ')}
                 </div>
-                {selected.externalRating !== null && (
+                {selectedCandidate.externalRating !== null && (
                   <ExternalRatingBadge
-                    rating={selected.externalRating}
-                    count={selected.externalRatingsCount}
-                    source={selected.externalRatingSource}
+                    rating={selectedCandidate.externalRating}
+                    count={selectedCandidate.externalRatingsCount}
+                    source={selectedCandidate.externalRatingSource}
                     showSource
                     prefix="Média externa"
                   />
@@ -507,7 +885,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
                 Selecione os campos para aplicar:
               </p>
 
-              {enrichmentOptions.map((option) => (
+              {fieldOptions.map((option) => (
                 <label
                   key={option.key}
                   className="flex items-start gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] cursor-pointer"
@@ -527,14 +905,28 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
                   </div>
                 </label>
               ))}
+
+              {showKeptIsbnNote && isbnContext && (
+                <p className="text-[12px] text-[var(--muted)] bg-[var(--bg)] border border-[var(--border)] rounded-xl px-3.5 py-2 leading-relaxed tabular-nums">
+                  ISBN atual mantido ({isbnContext.isbn}) — &ldquo;Manter o ISBN atual&rdquo; está
+                  marcado.
+                </p>
+              )}
+
+              {fieldOptions.length === 0 && (
+                <p className="text-[13px] text-[var(--muted)] bg-[var(--bg)] rounded-xl px-3.5 py-3">
+                  Todos os campos desta Edição já coincidem com o Livro atual.
+                </p>
+              )}
             </div>
 
             <p className="text-[12px] text-[var(--muted)] bg-[var(--bg)] rounded-xl px-3.5 py-2.5 leading-relaxed">
               Seus dados pessoais (Situação de posse, Estado de leitura, Progresso de leitura,
-              Avaliação, Favorito, Prateleiras e Anotações) serão preservados.
+              Avaliação, Favorito, Prateleiras, Anotações, datas, vínculo de Série) e o Formato
+              serão preservados.
             </p>
           </div>
-        )}
+        ) : null}
       </div>
 
       {/* Rodapé */}
@@ -547,7 +939,7 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
         >
           Cancelar
         </button>
-        {selected && (
+        {step === 'fields' && selectedCandidate && (
           <button
             type="button"
             disabled={busy || !hasAnySelectedField}

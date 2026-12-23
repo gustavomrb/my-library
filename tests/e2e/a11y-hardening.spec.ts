@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const API_ORIGIN = 'http://127.0.0.1:4101';
+const API_ORIGIN = process.env.E2E_API_ORIGIN ?? 'http://127.0.0.1:4101';
 const USER_EMAIL = 'leitora@exemplo.com';
 const INITIAL_PASSWORD = 'SenhaInicial123!';
 
 async function login(page: Page) {
   await page.goto('/login');
   await page.getByLabel('E-mail').fill(USER_EMAIL);
-  await page.getByLabel('Senha').fill(INITIAL_PASSWORD);
+  await page.getByLabel('Senha', { exact: true }).fill(INITIAL_PASSWORD);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: /Olá,/ })).toBeVisible();
@@ -480,7 +480,7 @@ test('WAI-ARIA tablist/menu: navegação por teclado, typeahead e restauração 
   await expect(bookMenu.getByRole('menuitem', { name: 'Trocar capa' })).toBeFocused();
 
   await page.keyboard.press('ArrowDown');
-  await expect(bookMenu.getByRole('menuitem', { name: 'Buscar dados nas bases' })).toBeFocused();
+  await expect(bookMenu.getByRole('menuitem', { name: 'Escolher edição' })).toBeFocused();
   await page.keyboard.press('End');
   await expect(bookMenu.getByRole('menuitem', { name: 'Excluir Livro' })).toBeFocused();
   // Wrap End -> ArrowDown -> first

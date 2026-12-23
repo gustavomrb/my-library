@@ -17,7 +17,7 @@ test.beforeEach(async ({ request }) => {
   expect(res.ok()).toBe(true);
 });
 
-test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/Open Library, selo Já na Biblioteca, confirmação enxuta, fallback manual e enriquecimento na Ficha do Livro)', async ({
+test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/Open Library, selo Já na Biblioteca, confirmação enxuta, fallback manual e Escolher edição na Ficha do Livro)', async ({
   page,
 }) => {
   await signIn(page);
@@ -286,10 +286,11 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   await page.getByRole('button', { name: 'Cadastrar manualmente' }).last().click();
   await expect(page.getByLabel('ISBN')).toHaveValue('9788599999999');
 
-  // 7. Cadastra "Quarto de Despejo" manualmente (sem capa/sinopse/páginas/Gêneros), registra dados pessoais e enriquece via "Buscar dados nas bases"
+  // 7. Cadastra "Quarto de Despejo" manualmente (sem capa/sinopse/páginas/Gêneros), registra dados pessoais e Formato, e usa "Escolher edição"
   await page.getByLabel('ISBN').fill('');
   await page.getByLabel(/^Título/).fill('Quarto de Despejo');
   await page.getByLabel('Autor', { exact: true }).fill('Carolina Maria de Jesus');
+  await page.getByRole('button', { name: 'E-book', exact: true }).click();
   await page.getByLabel('Novo Gênero personalizado').fill('Diário Pessoal');
   await page.getByRole('button', { name: 'Adicionar Gênero' }).click();
   await page.getByRole('button', { name: 'Salvar Livro' }).click();
@@ -320,26 +321,39 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
     page.getByTestId('floating-toast').filter({ hasText: /Avaliação atualizada|Impressão geral salva/ }),
   ).toBeVisible();
 
-  // Abre menu '...' -> "Buscar dados nas bases" e aplica metadados externos + capa
+  // Abre menu '...' -> "Escolher edição" e aplica metadados externos + capa
   await page.getByRole('button', { name: 'Mais opções' }).click();
-  await page.getByRole('menuitem', { name: 'Buscar dados nas bases' }).click();
+  await page.getByRole('menuitem', { name: 'Escolher edição' }).click();
 
-  const enrichDialog = page.getByRole('dialog', { name: 'Buscar dados nas bases' });
-  await expect(enrichDialog).toBeVisible();
-  await expect(enrichDialog.getByRole('status')).toContainText('Hardcover');
-  const matchesList = enrichDialog.getByRole('list', { name: 'Correspondências externas' });
+  const chooseEditionDialog = page.getByRole('dialog', { name: 'Escolher edição' });
+  await expect(chooseEditionDialog).toBeVisible();
+  await expect(chooseEditionDialog.getByRole('status')).toContainText('Hardcover');
+  const matchesList = chooseEditionDialog.getByRole('list', { name: 'Correspondências externas' });
   await expect(matchesList.getByRole('heading', { name: 'Quarto de Despejo' })).toBeVisible();
-  await matchesList.getByRole('button', { name: 'Selecionar' }).click();
+  await matchesList.getByRole('button', { name: 'Escolher' }).click();
 
-  await expect(enrichDialog).toContainText('Seus dados pessoais');
-  await expect(enrichDialog).toContainText('Total de páginas (200)');
-  await expect(enrichDialog).toContainText('Biografia e Memórias');
-  await expect(enrichDialog).toContainText('Média externa (4,8');
-  await expect(enrichDialog).toContainText('Google Books');
-  await enrichDialog.getByRole('button', { name: 'Aplicar dados' }).click();
-  await expect(enrichDialog).toBeHidden();
+  // Etapa Escolher Edição -> Continuar
+  await expect(chooseEditionDialog.getByRole('region', { name: 'Edição escolhida' })).toBeVisible();
+  await chooseEditionDialog
+    .getByRole('region', { name: 'Edição escolhida' })
+    .getByRole('button', { name: /Continuar/ })
+    .click();
 
-  // Confirma que metadados e capa foram aplicados E todos os dados pessoais permaneceram intactos
+  await expect(chooseEditionDialog).toContainText('Seus dados pessoais');
+  await expect(chooseEditionDialog).toContainText('Formato');
+  await expect(chooseEditionDialog).toContainText('Total de páginas (200)');
+  await expect(chooseEditionDialog).toContainText('Biografia e Memórias');
+  await expect(chooseEditionDialog).toContainText('Média externa (4,8');
+  await expect(chooseEditionDialog).toContainText('Google Books');
+  await expect(chooseEditionDialog.getByRole('checkbox', { name: /^Editora/ })).toBeChecked();
+  await expect(chooseEditionDialog.getByRole('checkbox', { name: /^Ano de publicação/ })).toBeChecked();
+  await expect(chooseEditionDialog.getByRole('checkbox', { name: /^Idioma/ })).toBeChecked();
+  await expect(chooseEditionDialog.getByRole('checkbox', { name: /^ISBN/ })).toBeChecked();
+  await expect(chooseEditionDialog.getByRole('checkbox', { name: /^Título/ })).toHaveCount(0);
+  await chooseEditionDialog.getByRole('button', { name: 'Aplicar dados' }).click();
+  await expect(chooseEditionDialog).toBeHidden();
+
+  // Confirma que metadados e capa foram aplicados E todos os dados pessoais + Formato permaneceram intactos
   await expect(
     page.getByTestId('floating-toast').filter({ hasText: 'Dados externos aplicados ao Livro.' }),
   ).toBeVisible();
@@ -355,8 +369,11 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   await expect(page.getByText('9788508171279')).toBeVisible();
   await expect(page.getByLabel('Média externa')).toContainText('4,8');
   await expect(page.getByLabel('Média externa')).toContainText('Google Books');
+  await page.getByRole('tab', { name: 'Detalhes' }).click();
+  await expect(page.getByRole('button', { name: 'E-book', exact: true, pressed: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Resumo' }).click();
 
-  // Recarrega para confirmar persistência e preservação dos dados pessoais
+  // Recarrega para confirmar persistência e preservação dos dados pessoais e Formato
   await page.reload();
   await expect(page.getByLabel('Média externa')).toContainText('Google Books');
   await expect(page.getByLabel('Situação de posse')).toHaveValue('no_acervo');
@@ -374,6 +391,8 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
       .getByLabel('Impressão geral (100% privada)'),
   ).toHaveValue('Caderno inesquecível e necessário.');
   await expect(page.getByRole('img', { name: 'Capa de Quarto de Despejo' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Detalhes' }).click();
+  await expect(page.getByRole('button', { name: 'E-book', exact: true, pressed: true })).toBeVisible();
 });
 
 test('degradação graciosa do seletor de Edições: 429/rede/offline com Tentar novamente, 0 edições, todas vazias, 1 edição sem toggle, fallback título-apenas e busca vazia', async ({
@@ -513,4 +532,199 @@ test('degradação graciosa do seletor de Edições: 429/rede/offline com Tentar
   await expect(langGroup.getByRole('button', { name: 'Todos os idiomas', pressed: true })).toBeVisible();
   await expect(tryAllBtn).toBeHidden();
   await expect(page.getByRole('button', { name: 'Cadastrar manualmente' }).last()).toBeVisible();
+});
+
+test('Escolher edição em Livro existente com ISBN válido: abertura direta, Manter o ISBN atual, atalho de busca, voltar preservando estado, Título opt-in e checkboxes individuais com Atual → Novo', async ({
+  page,
+}) => {
+  await signIn(page);
+
+  const createRes = await page.request.post('/api/books', {
+    data: {
+      title: 'Duna (Meu Rascunho)',
+      authors: ['Frank Herbert'],
+      isbn: '9786555550001',
+      publisher: 'Editora Antiga',
+      publishedYear: 2010,
+      language: null,
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lendo',
+      progressPercent: 40,
+      startedAt: '2026-01-10',
+      formats: ['ebook'],
+      isFavorite: true,
+      ratingHalfStars: 9,
+      impressionText: 'Leitura envolvente.',
+      seriesName: 'Minha Série Manual',
+      seriesVolume: 1,
+    },
+  });
+  expect(createRes.ok()).toBe(true);
+  const { book: createdBook } = (await createRes.json()) as { book: { id: string } };
+
+  await page.goto(`/livros/${createdBook.id}`);
+  await expect(page.getByRole('heading', { name: 'Duna (Meu Rascunho)' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Mais opções' }).click();
+  await page.getByRole('menuitem', { name: 'Escolher edição' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Escolher edição' });
+  await expect(dialog).toBeVisible();
+
+  // Abre diretamente em Escolher Edição (sem campo de busca)
+  await expect(dialog.getByLabel('Buscar correspondência externa')).toHaveCount(0);
+  const radios = dialog.getByRole('radiogroup', { name: 'Edições disponíveis' }).getByRole('radio');
+  await expect(radios.nth(0)).toContainText('Corresponde ao ISBN');
+  await expect(radios.nth(0)).toContainText('Tocalivros');
+  await expect(radios.nth(0)).toHaveAttribute('aria-checked', 'true');
+  await expect(radios.nth(1)).toContainText('Recomendada');
+  await expect(radios.nth(1)).toContainText('Aleph');
+
+  const keepIsbnToggle = dialog.getByRole('checkbox', {
+    name: /Manter o ISBN atual \(9786555550001\)/,
+  });
+  await expect(keepIsbnToggle).toBeChecked();
+  const shortcutBtn = dialog.getByRole('button', { name: 'Buscar esta Obra por título e Autor' });
+  await expect(shortcutBtn).toBeVisible();
+
+  // Seleciona Aleph mantendo o ISBN atual -> nota "(informado preservado)" e ISBN omitido em Selecionar campos
+  await radios.nth(1).click();
+  await expect(dialog.getByRole('region', { name: 'Edição escolhida' })).toContainText(
+    'ISBN 9786555550001 (informado preservado)',
+  );
+  await dialog
+    .getByRole('region', { name: 'Edição escolhida' })
+    .getByRole('button', { name: /Continuar/ })
+    .click();
+
+  const titleCheckbox = dialog.getByRole('checkbox', { name: /^Título/ });
+  const publisherCheckbox = dialog.getByRole('checkbox', { name: /^Editora/ });
+  const yearCheckbox = dialog.getByRole('checkbox', { name: /^Ano de publicação/ });
+  const languageCheckbox = dialog.getByRole('checkbox', { name: /^Idioma/ });
+  const isbnCheckbox = dialog.getByRole('checkbox', { name: /^ISBN/ });
+
+  await expect(titleCheckbox).not.toBeChecked();
+  await expect(dialog).toContainText('Duna (Meu Rascunho) → Duna');
+  await expect(publisherCheckbox).not.toBeChecked();
+  await expect(dialog).toContainText('Editora Antiga → Aleph');
+  await expect(yearCheckbox).not.toBeChecked();
+  await expect(dialog).toContainText('2010 → 2017');
+  await expect(languageCheckbox).toBeChecked();
+  await expect(isbnCheckbox).toHaveCount(0);
+  await expect(dialog).toContainText('ISBN atual mantido (9786555550001)');
+
+  // Volta para Edições -> preserva Obra, Edições carregadas, seleção e toggle Manter o ISBN atual
+  await dialog.getByRole('button', { name: 'Voltar para Edições' }).click();
+  await expect(radios.nth(1)).toHaveAttribute('aria-checked', 'true');
+  await expect(radios).toHaveCount(3);
+  await expect(keepIsbnToggle).toBeChecked();
+
+  // Desmarca Manter o ISBN atual -> ISBN aparece como checkbox desmarcado com Atual → Novo
+  await keepIsbnToggle.uncheck();
+  await dialog
+    .getByRole('region', { name: 'Edição escolhida' })
+    .getByRole('button', { name: /Continuar/ })
+    .click();
+  await expect(isbnCheckbox).not.toBeChecked();
+  await expect(dialog).toContainText('9786555550001 → 9788576573135');
+
+  // Volta novamente -> toggle permanece desmarcado
+  await dialog.getByRole('button', { name: 'Voltar para Edições' }).click();
+  await expect(keepIsbnToggle).not.toBeChecked();
+
+  // Usa o atalho "Buscar esta Obra por título e Autor" e retorna preservando o estado do toggle
+  await shortcutBtn.click();
+  await expect(dialog.getByLabel('Buscar correspondência externa')).toHaveValue('Duna Frank Herbert');
+  const matchesList = dialog.getByRole('list', { name: 'Correspondências externas' });
+  await expect(matchesList.getByRole('heading', { name: 'Duna', exact: true })).toBeVisible();
+  await matchesList
+    .locator('li')
+    .filter({ hasText: 'Frank Herbert' })
+    .first()
+    .getByRole('button', { name: 'Escolher' })
+    .click();
+  await expect(keepIsbnToggle).not.toBeChecked();
+
+  // Seleciona Aleph, marca Título, Editora e ISBN (mantém Ano de publicação desmarcado) e aplica
+  await dialog
+    .getByRole('radiogroup', { name: 'Edições disponíveis' })
+    .getByRole('radio')
+    .filter({ hasText: 'Aleph' })
+    .click();
+  await dialog
+    .getByRole('region', { name: 'Edição escolhida' })
+    .getByRole('button', { name: /Continuar/ })
+    .click();
+
+  await titleCheckbox.check();
+  await publisherCheckbox.check();
+  await isbnCheckbox.check();
+  await dialog.getByRole('button', { name: 'Aplicar dados' }).click();
+  await expect(dialog).toBeHidden();
+
+  await expect(
+    page.getByTestId('floating-toast').filter({ hasText: 'Dados externos aplicados ao Livro.' }),
+  ).toBeVisible();
+
+  // Recarrega e confirma alterações aplicadas + preservação integral de dados pessoais, Formato, datas e Série
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Duna', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Situação de posse')).toHaveValue('no_acervo');
+  await expect(page.getByLabel('Estado de leitura')).toHaveValue('lendo');
+  await expect(page.getByText('Página 272 de 680 (40%)')).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Cabeçalho do Livro' })
+      .getByRole('button', { name: 'Favorito', exact: true, pressed: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Sua Avaliação' })).toContainText('4,5 / 5,0');
+  await expect(
+    page
+      .getByRole('region', { name: 'Sua Avaliação' })
+      .getByLabel('Impressão geral (100% privada)'),
+  ).toHaveValue('Leitura envolvente.');
+  await expect(page.getByText('Minha Série Manual')).toBeVisible();
+  await expect(page.getByLabel('Data de início', { exact: true })).toHaveValue('10/01/2026');
+
+  await page.getByRole('tab', { name: 'Detalhes' }).click();
+  await expect(page.getByRole('button', { name: 'E-book', exact: true, pressed: true })).toBeVisible();
+  await expect(page.getByLabel('Editora')).toHaveValue('Aleph');
+  await expect(page.getByLabel('Ano de publicação')).toHaveValue('2010');
+  await expect(page.getByLabel('Idioma')).toHaveValue('Português');
+  await expect(page.getByLabel('ISBN')).toHaveValue('9788576573135');
+});
+
+test('Escolher edição em Livro existente com ISBN não encontrado: fallback para busca pré-preenchida e estado vazio sem cadastro manual', async ({
+  page,
+}) => {
+  await signIn(page);
+
+  const createRes = await page.request.post('/api/books', {
+    data: {
+      title: 'Livro Sem Match Externo',
+      authors: ['Autor Inexistente'],
+      isbn: '9788599999999',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'nao_iniciado',
+    },
+  });
+  expect(createRes.ok()).toBe(true);
+  const { book: createdBook } = (await createRes.json()) as { book: { id: string } };
+
+  await page.goto(`/livros/${createdBook.id}`);
+  await page.getByRole('button', { name: 'Mais opções' }).click();
+  await page.getByRole('menuitem', { name: 'Escolher edição' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Escolher edição' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Buscar correspondência externa')).toHaveValue(
+    'Livro Sem Match Externo Autor Inexistente',
+  );
+  await expect(dialog).toContainText('Nenhuma correspondência encontrada');
+  await expect(dialog.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Fechar' }).last()).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Cadastrar manualmente/i })).toHaveCount(0);
+
+  await dialog.getByRole('button', { name: 'Fechar' }).last().click();
+  await expect(dialog).toBeHidden();
 });

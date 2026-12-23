@@ -941,7 +941,7 @@ export function BookDetailPage() {
                 className="w-full flex items-center gap-2.5 min-h-[44px] md:min-h-0 px-3 py-2.5 rounded-xl text-[13px] font-semibold text-[var(--ink-2)] hover:bg-[var(--soft)] hover:text-[var(--accent-dark)] transition-colors text-left cursor-pointer"
               >
                 <Search aria-hidden="true" className="w-4 h-4 shrink-0" />
-                <span>Buscar dados nas bases</span>
+                <span>Escolher edição</span>
               </button>
               <button
                 type="button"
