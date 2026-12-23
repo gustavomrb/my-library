@@ -22,8 +22,12 @@ import {
   findExistingLibraryBook,
   looksLikeIsbnQuery,
   normalizeIsbn,
+  workAndEditionToExternalBook,
   type ExternalBookMetadata,
   type ExternalBookSeriesMetadata,
+  type ExternalEdition,
+  type ExternalWork,
+  type ExternalWorkSearchResult,
   type MetadataProvider,
   type SearchLangFilter,
 } from '@shared/metadata';
@@ -51,9 +55,10 @@ import {
   type BookFormErrorField,
   type BookFormState,
 } from '../components/BookMetadataFields';
+import { EditionSelector } from '../components/EditionSelector';
 import {
-  ExternalBookResultCard,
   ExternalRatingBadge,
+  ExternalWorkResultCard,
   SearchLanguageToggle,
 } from '../components/ExternalBookResultCard';
 import {
@@ -68,15 +73,13 @@ import { OWNERSHIP_PILL_STYLE } from '../lib/book-ui';
 import {
   createBook,
   fetchBootstrap,
+  fetchWorkEditions,
   lookupExternalBookByIsbn,
   searchExternalBooks,
 } from '../lib/books-api';
 import type { CompressedCoverResult } from '../lib/cover-compression';
 import { uploadBookCover } from '../lib/covers-api';
-import {
-  getExternalCandidateKey,
-  useExternalCandidateSelection,
-} from '../lib/use-external-candidate-selection';
+import { useExternalCandidateSelection } from '../lib/use-external-candidate-selection';
 import { detectSeries } from '../lib/series-api';
 import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
@@ -104,7 +107,18 @@ function resolveInitialOwnership(param: string | null): OwnershipStatus {
   return 'no_acervo';
 }
 
-type AddMode = 'search' | 'confirm';
+type AddMode = 'search' | 'editions' | 'confirm';
+
+interface EditionsSessionState {
+  work: ExternalWork;
+  providersUsed: MetadataProvider[];
+  editions: ExternalEdition[];
+  fallbackEdition: ExternalEdition;
+  lang: SearchLangFilter;
+  selectedEditionId: string;
+  loading: boolean;
+  notice: string | null;
+}
 
 type PendingCoverState =
   | { kind: 'typographic' }
@@ -144,9 +158,11 @@ export function AddBookPage() {
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [lastSearchedQuery, setLastSearchedQuery] = useState('');
-  const [results, setResults] = useState<ExternalBookMetadata[]>([]);
+  const [results, setResults] = useState<ExternalWorkSearchResult[]>([]);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchWarning, setSearchWarning] = useState<string | null>(null);
+  const [editionsSession, setEditionsSession] = useState<EditionsSessionState | null>(null);
+  const editionsRequestIdRef = useRef(0);
 
   const [libraryBooks, setLibraryBooks] = useState<Book[]>([]);
   const [shelves, setShelves] = useState<Shelf[]>([]);
@@ -384,6 +400,58 @@ export function AddBookPage() {
     setHasSearched(true);
     setLastSearchedQuery(trimmed);
 
+    if (looksLikeIsbnQuery(trimmed)) {
+      const normalized = normalizeIsbn(trimmed) ?? trimmed;
+      const isbnResponse = await lookupExternalBookByIsbn(normalized);
+      if (requestId !== searchRequestIdRef.current) return;
+      setSearching(false);
+      if (!isbnResponse.ok) {
+        setResults([]);
+        setSearchError(isbnResponse.message);
+        return;
+      }
+      if (!isbnResponse.data.result) {
+        setResults([]);
+        setSearchWarning(isbnResponse.data.warning ?? null);
+        return;
+      }
+      const book = isbnResponse.data.result;
+      const work: ExternalWork = {
+        provider: book.provider,
+        workId: book.externalId,
+        title: book.title,
+        authors: book.authors,
+        synopsis: book.synopsis,
+        genres: book.genres,
+        externalRating: book.externalRating,
+        externalRatingsCount: book.externalRatingsCount,
+        externalRatingSource: book.externalRatingSource,
+        editionsCount: 1,
+      };
+      const edition: ExternalEdition = {
+        editionId: `${book.provider}:${book.externalId}`,
+        title: book.title,
+        subtitle: null,
+        isbn: book.isbn,
+        publisher: book.publisher,
+        publishedYear: book.publishedYear,
+        totalPages: book.totalPages,
+        audioSeconds: null,
+        language: book.language,
+        languageVariant: null,
+        coverUrl: book.coverUrl,
+        readingFormat: book.readingFormat ?? null,
+        editionFormat: null,
+        usersCount: null,
+        score: 0,
+        isRecommended: true,
+        matchesIsbn: true,
+      };
+      setResults([{ work, recommendedEdition: edition, providersUsed: book.providersUsed }]);
+      setSearchWarning(isbnResponse.data.warning ?? null);
+      return;
+    }
+
     const response = await searchExternalBooks(trimmed, nextLang);
     if (requestId !== searchRequestIdRef.current) return;
 
@@ -396,7 +464,7 @@ export function AddBookPage() {
 
     setResults(response.data.results);
     setSearchWarning(response.data.warning ?? null);
-  }, []);
+  }, [cancelExternalSelection]);
 
   useEffect(() => {
     if (initialQueryParam && isOnline) {
@@ -542,12 +610,67 @@ export function AddBookPage() {
     [libraryBooks],
   );
 
-  function handleSelectExternalResult(candidate: ExternalBookMetadata) {
-    void selectExternalCandidate(candidate, (resolvedCandidate) => {
-      const hasHardcoverSeriesContext =
-        resolvedCandidate.provider === 'hardcover' ||
-        resolvedCandidate.providersUsed.includes('hardcover');
+  function handleOpenWorkEditions(entry: ExternalWorkSearchResult) {
+    cancelExternalSelection();
+    setFeedback(null);
+    const shouldFetchOnDemand = entry.work.provider === 'hardcover';
+    const requestId = ++editionsRequestIdRef.current;
 
+    setEditionsSession({
+      work: entry.work,
+      providersUsed: entry.providersUsed,
+      editions: [entry.recommendedEdition],
+      fallbackEdition: entry.recommendedEdition,
+      lang,
+      selectedEditionId: entry.recommendedEdition.editionId,
+      loading: shouldFetchOnDemand,
+      notice: null,
+    });
+    setMode('editions');
+
+    if (!shouldFetchOnDemand) {
+      return;
+    }
+
+    void fetchWorkEditions(entry.work.provider, entry.work.workId, lang).then((res) => {
+      if (requestId !== editionsRequestIdRef.current) return;
+      if (!res.ok) {
+        setEditionsSession((prev) =>
+          prev
+            ? {
+                ...prev,
+                loading: false,
+                notice: res.message,
+              }
+            : prev,
+        );
+        return;
+      }
+
+      setEditionsSession((prev) => {
+        if (!prev) return prev;
+        const firstId = res.data.editions[0]?.editionId ?? prev.selectedEditionId;
+        return {
+          ...prev,
+          work: res.data.work,
+          providersUsed: res.data.providersUsed,
+          editions: res.data.editions.length > 0 ? res.data.editions : [prev.fallbackEdition],
+          selectedEditionId: firstId,
+          loading: false,
+          notice: res.data.warning ?? null,
+        };
+      });
+    });
+  }
+
+  function handleConfirmSelectedEdition(edition: ExternalEdition) {
+    if (!editionsSession) return;
+    const candidate = workAndEditionToExternalBook(
+      editionsSession.work,
+      edition,
+      editionsSession.providersUsed,
+    );
+    void selectExternalCandidate(candidate, (resolvedCandidate) => {
       startConfirmSession(
         {
           selectedExternal: resolvedCandidate,
@@ -560,7 +683,7 @@ export function AddBookPage() {
         },
         externalBookToFormState(resolvedCandidate, initialOwnership),
         {
-          detectInBackground: !resolvedCandidate.series && !hasHardcoverSeriesContext,
+          detectInBackground: true,
           prefilledSeries: resolvedCandidate.series ?? null,
         },
       );
@@ -583,10 +706,14 @@ export function AddBookPage() {
     };
   }, [isConfirmDirty, saving]);
 
-  function performBackToSearch() {
+  function performBackFromConfirm() {
     cancelBackgroundSeriesDetection();
     setConfirmDiscard(false);
     setFeedback(null);
+    if (editionsSession && selectedExternal) {
+      setMode('editions');
+      return;
+    }
     setConfirmSession((prev) => ({
       ...prev,
       fromScanner: false,
@@ -595,13 +722,20 @@ export function AddBookPage() {
     setMode('search');
   }
 
-  function handleBackToSearch() {
+  function handleBackFromConfirm() {
     if (saving) return;
     if (isConfirmDirty && !confirmDiscard) {
       setConfirmDiscard(true);
       return;
     }
-    performBackToSearch();
+    performBackFromConfirm();
+  }
+
+  function handleBackFromEditions() {
+    editionsRequestIdRef.current += 1;
+    cancelExternalSelection();
+    setFeedback(null);
+    setMode('search');
   }
 
   function handleNavigateAway(event: React.MouseEvent<HTMLAnchorElement>) {
@@ -776,52 +910,78 @@ export function AddBookPage() {
   const coverAuthors =
     filledFormAuthors.length > 0 ? filledFormAuthors : selectedExternal?.authors ?? [];
 
+  const hasEditionsBack = Boolean(editionsSession && selectedExternal);
+
   return (
     <div className="space-y-6 max-w-[760px]">
-      <header className="space-y-2">
-        {mode === 'confirm' ? (
-          <button
-            type="button"
-            onClick={handleBackToSearch}
-            className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
-          >
-            <ArrowLeft aria-hidden="true" className="w-4 h-4" />
-            <span>Voltar para busca</span>
-          </button>
-        ) : (
-          <Link
-            to="/biblioteca"
-            onClick={handleNavigateAway}
-            className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
-          >
-            <ArrowLeft aria-hidden="true" className="w-4 h-4" />
-            <span>Voltar para Biblioteca</span>
-          </Link>
-        )}
+      {mode !== 'editions' && (
+        <header className="space-y-2">
+          {mode === 'confirm' ? (
+            <button
+              type="button"
+              onClick={handleBackFromConfirm}
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors cursor-pointer"
+            >
+              <ArrowLeft aria-hidden="true" className="w-4 h-4" />
+              <span>{hasEditionsBack ? 'Voltar para Edições' : 'Voltar para busca'}</span>
+            </button>
+          ) : (
+            <Link
+              to="/biblioteca"
+              onClick={handleNavigateAway}
+              className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 text-[13px] font-semibold text-[var(--muted)] hover:text-[var(--accent-dark)] transition-colors"
+            >
+              <ArrowLeft aria-hidden="true" className="w-4 h-4" />
+              <span>Voltar para Biblioteca</span>
+            </Link>
+          )}
 
-        <div>
-          <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
-            {mode === 'search'
-              ? 'Adicionar Livro'
-              : selectedExternal
-                ? 'Confirmar Livro'
-                : 'Cadastro manual'}
-          </h1>
-          <p className="text-[14px] text-[var(--muted)] mt-1">
-            {mode === 'search'
-              ? 'Busque por título, Autor ou ISBN nas bases externas ou cadastre manualmente.'
-              : selectedExternal
-                ? 'Revise os dados pré-preenchidos, ajuste posse, Formatos ou Gêneros e salve.'
-                : 'Informe ao menos o título e um Autor. Todos os demais campos são opcionais.'}
-          </p>
-        </div>
-      </header>
+          <div>
+            <h1 className="font-display text-[28px] font-bold tracking-[-0.03em] text-[var(--ink)]">
+              {mode === 'search'
+                ? 'Adicionar Livro'
+                : selectedExternal
+                  ? 'Confirmar Livro'
+                  : 'Cadastro manual'}
+            </h1>
+            <p className="text-[14px] text-[var(--muted)] mt-1">
+              {mode === 'search'
+                ? 'Busque por título, Autor ou ISBN nas bases externas ou cadastre manualmente.'
+                : selectedExternal
+                  ? 'Revise os dados pré-preenchidos, ajuste posse, Formatos ou Gêneros e salve.'
+                  : 'Informe ao menos o título e um Autor. Todos os demais campos são opcionais.'}
+            </p>
+          </div>
+        </header>
+      )}
 
       {feedback && (
         <StatusBanner id={feedbackId} tone={feedback.tone} message={feedback.message} />
       )}
 
-      {mode === 'search' ? (
+      {mode === 'editions' && editionsSession ? (
+        <EditionSelector
+          work={editionsSession.work}
+          editions={editionsSession.editions}
+          lang={editionsSession.lang}
+          onChangeLang={(nextLang) =>
+            setEditionsSession((prev) => (prev ? { ...prev, lang: nextLang } : prev))
+          }
+          selectedEditionId={editionsSession.selectedEditionId}
+          onSelectedEditionIdChange={(editionId) =>
+            setEditionsSession((prev) => (prev ? { ...prev, selectedEditionId: editionId } : prev))
+          }
+          onConfirm={handleConfirmSelectedEdition}
+          onBack={handleBackFromEditions}
+          loading={editionsSession.loading}
+          busy={selectingExternalKey !== null}
+          noticeBanner={
+            editionsSession.notice ? (
+              <StatusBanner tone="info" message={editionsSession.notice} />
+            ) : undefined
+          }
+        />
+      ) : mode === 'search' ? (
         <div className="space-y-5">
           {!isOnline && (
             <StatusBanner
@@ -998,14 +1158,21 @@ export function AddBookPage() {
               </div>
 
               <ul aria-label="Resultados da busca externa" className="space-y-3">
-                {results.map((candidate) => {
-                  const candidateKey = getExternalCandidateKey(candidate);
-                  const isSelectingThis = selectingExternalKey === candidateKey;
-                  const existing = findExistingLibraryBook(candidate, libraryBooks);
+                {results.map((entry) => {
+                  const candidateKey = `${entry.work.provider}:${entry.work.workId}`;
+                  const existing = findExistingLibraryBook(
+                    {
+                      title: entry.work.title,
+                      authors: entry.work.authors,
+                      isbn: entry.recommendedEdition.isbn,
+                    },
+                    libraryBooks,
+                  );
                   return (
                     <li key={candidateKey}>
-                      <ExternalBookResultCard
-                        candidate={candidate}
+                      <ExternalWorkResultCard
+                        work={entry.work}
+                        recommendedEdition={entry.recommendedEdition}
                         badge={
                           existing ? (
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -1039,22 +1206,20 @@ export function AddBookPage() {
                               </Link>
                               <button
                                 type="button"
-                                disabled={selectingExternalKey !== null}
-                                onClick={() => void handleSelectExternalResult(candidate)}
-                                className="min-h-[44px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                                onClick={() => handleOpenWorkEditions(entry)}
+                                className="min-h-[44px] md:min-h-0 px-3 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold text-[var(--muted)] hover:bg-[var(--bg)] hover:text-[var(--ink)] transition-colors cursor-pointer"
                               >
-                                {isSelectingThis ? 'Carregando...' : 'Escolher mesmo assim'}
+                                Escolher mesmo assim
                               </button>
                             </>
                           ) : (
                             <button
                               type="button"
-                              disabled={selectingExternalKey !== null}
-                              onClick={() => void handleSelectExternalResult(candidate)}
-                              className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 md:py-1.5 text-[13px] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                              onClick={() => handleOpenWorkEditions(entry)}
+                              className="soft-btn-primary inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-4 py-2 md:py-1.5 text-[13px] cursor-pointer"
                             >
                               <Check aria-hidden="true" className="w-3.5 h-3.5" strokeWidth={2.4} />
-                              <span>{isSelectingThis ? 'Carregando...' : 'Escolher'}</span>
+                              <span>Escolher</span>
                             </button>
                           )
                         }
@@ -1090,7 +1255,7 @@ export function AddBookPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={performBackToSearch}
+                  onClick={performBackFromConfirm}
                   className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--danger)] text-[var(--surface)] hover:opacity-90 transition-opacity cursor-pointer"
                 >
                   Descartar
@@ -1191,7 +1356,7 @@ export function AddBookPage() {
           <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[var(--border)]">
             <button
               type="button"
-              onClick={handleBackToSearch}
+              onClick={handleBackFromConfirm}
               disabled={saving}
               className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--ink-2)] border border-[var(--border)] hover:bg-[var(--bg)] transition-colors cursor-pointer disabled:opacity-60"
             >

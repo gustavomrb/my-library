@@ -10,6 +10,8 @@ import type {
   BookSearchResponse,
   BookSynopsisRequest,
   BookSynopsisResponse,
+  BookWorkEditionsResponse,
+  MetadataProvider,
   SearchLangFilter,
 } from '@shared/metadata';
 import { requestJson, type ApiResult } from './api';
@@ -37,6 +39,47 @@ export async function deleteBook(id: string): Promise<ApiResult<DeleteBookRespon
   return deleteBookOfflineFirst(id);
 }
 
+const workEditionsCache = new Map<string, BookWorkEditionsResponse>();
+
+function buildWorkEditionsCacheKey(provider: MetadataProvider, workId: string): string {
+  return `${provider}:${workId}`;
+}
+
+export function clearEditionsSessionCache(): void {
+  workEditionsCache.clear();
+}
+
+export async function fetchWorkEditions(
+  provider: MetadataProvider,
+  workId: string,
+  lang: SearchLangFilter = 'pt',
+): Promise<ApiResult<BookWorkEditionsResponse>> {
+  const cacheKey = buildWorkEditionsCacheKey(provider, workId);
+  const cached = workEditionsCache.get(cacheKey);
+  if (cached) {
+    return { ok: true, data: cached };
+  }
+
+  if (!isAppOnline()) {
+    return {
+      ok: false,
+      status: 0,
+      message: 'Você está sem conexão. Não foi possível carregar as outras Edições desta Obra.',
+    };
+  }
+
+  const params = new URLSearchParams({ lang });
+  const result = await requestJson<BookWorkEditionsResponse>(
+    `/api/books/works/${encodeURIComponent(provider)}/${encodeURIComponent(workId)}/editions?${params.toString()}`,
+    { method: 'GET' },
+    'Não foi possível carregar as Edições desta Obra no momento.',
+  );
+  if (result.ok) {
+    workEditionsCache.set(cacheKey, result.data);
+  }
+  return result;
+}
+
 export async function searchExternalBooks(
   query: string,
   lang: SearchLangFilter = 'pt',
@@ -44,6 +87,7 @@ export async function searchExternalBooks(
   if (!isAppOnline()) {
     return {
       ok: false,
+      status: 0,
       message:
         'A busca externa precisa de conexão com a internet. Você ainda pode cadastrar este Livro manualmente.',
     };

@@ -7,7 +7,7 @@ const INITIAL_PASSWORD = 'SenhaInicial123!';
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.getByLabel('E-mail').fill(USER_EMAIL);
-  await page.getByLabel('Senha').fill(INITIAL_PASSWORD);
+  await page.getByLabel('Senha', { exact: true }).fill(INITIAL_PASSWORD);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/$/);
 }
@@ -35,24 +35,82 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
 
   const resultsList = page.getByRole('list', { name: 'Resultados da busca externa' });
   await expect(resultsList.getByRole('heading', { name: 'Duna', exact: true })).toBeVisible();
-  await expect(resultsList.getByRole('heading', { name: 'Dune (English Edition)' })).toHaveCount(0);
+  await expect(resultsList).toContainText('656 Edições');
   await expect(resultsList).toContainText('Ficção científica');
   await expect(resultsList).toContainText('Clássico');
   await expect(resultsList).toContainText('4,7');
 
-  // Alterna para "Todos os idiomas" e vê também a edição em inglês
-  await langGroup.getByRole('button', { name: 'Todos os idiomas' }).click();
+  // 2. Seleciona Obra "Duna" -> abre etapa dedicada "Escolher Edição" com Recomendada pré-selecionada
+  let editionFetchCount = 0;
+  page.on('request', (req) => {
+    if (req.url().includes('/api/books/works/hardcover/hc-work-duna/editions')) {
+      editionFetchCount += 1;
+    }
+  });
+
+  const dunaItem = resultsList.locator('li').filter({ hasText: 'Frank Herbert' }).first();
+  await dunaItem.getByRole('button', { name: 'Escolher', exact: true }).click();
+
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  const workSummary = page.getByRole('region', { name: 'Resumo da Obra' });
+  await expect(workSummary).toContainText('Duna');
+  await expect(workSummary).toContainText('Frank Herbert');
+  await expect(workSummary).toContainText('4,7');
+
+  const editionsGroup = page.getByRole('radiogroup', { name: 'Edições disponíveis' });
+  // Recomendada (Aleph PT-BR Capa dura) já vem pré-selecionada; edição vazia é ocultada
+  await expect(editionsGroup.getByRole('radio', { checked: true })).toContainText('Aleph');
+  await expect(editionsGroup).toContainText('Recomendada');
+  await expect(editionsGroup).toContainText('Português (BR)');
+  await expect(editionsGroup).toContainText('Português (PT)');
+  await expect(editionsGroup).toContainText('8h 30min');
+  await expect(editionsGroup).not.toContainText('Duna (Incompleta)');
+  await expect(editionsGroup).not.toContainText('Dune (English Edition)');
+
+  // Alterna para "Todos os idiomas" instantaneamente no cliente sem novas requisições de rede
+  const countBeforeToggle = editionFetchCount;
+  const editionsLangGroup = workSummary.getByRole('group', { name: 'Idioma das Edições' });
+  await editionsLangGroup.getByRole('button', { name: 'Todos os idiomas' }).click();
+  await expect(editionsGroup).toContainText('Dune (English Edition)');
+  expect(editionFetchCount).toBe(countBeforeToggle);
+
+  // Seleciona o Audiobook, avança para Confirmar Livro, confere pré-seleção de Formato e idioma normalizado "Português"
+  await editionsLangGroup.getByRole('button', { name: 'Português' }).click();
+  await editionsGroup.getByRole('radio').filter({ hasText: 'Tocalivros' }).click();
+  await expect(page.getByRole('region', { name: 'Edição escolhida' })).toContainText(
+    'Duna (Audiolivro)',
+  );
+  await page.getByRole('region', { name: 'Edição escolhida' }).getByRole('button', {
+    name: /Continuar/,
+  }).click();
+
+  await expect(page.getByRole('heading', { name: 'Confirmar Livro' })).toBeVisible();
   await expect(
-    langGroup.getByRole('button', { name: 'Todos os idiomas', pressed: true }),
-  ).toBeVisible();
-  await expect(resultsList.getByRole('heading', { name: 'Duna', exact: true })).toBeVisible();
-  await expect(
-    resultsList.getByRole('heading', { name: 'Dune (English Edition)', exact: true }),
+    page.getByRole('button', { name: 'Audiobook', exact: true, pressed: true }),
   ).toBeVisible();
 
-  // 2. Seleciona resultado "Duna" -> confirmação enxuta pré-preenchida com posse contextual, Não iniciado, Gêneros normalizados e Mais detalhes
-  const dunaItem = resultsList.locator('li').filter({ hasText: 'Aleph' });
+  // Edita título e volta para Escolher Edição -> exibe aviso de descarte; descarta e preserva Edições/filtro
+  await page.getByLabel(/^Título/).fill('Duna Editado');
+  await page.getByRole('button', { name: 'Voltar para Edições' }).click();
+  await expect(page.getByRole('alert')).toContainText('Descartar');
+  await page.getByRole('button', { name: 'Descartar' }).click();
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+
+  // Volta para busca -> preserva consulta e lista de Obras
+  await page.getByRole('button', { name: 'Voltar para busca' }).click();
+  await expect(page.getByLabel('Buscar por título, Autor ou ISBN')).toHaveValue('Duna');
+  await expect(resultsList.getByRole('heading', { name: 'Duna', exact: true })).toBeVisible();
+
+  // Avança novamente para a Edição recomendada (Aleph) -> usa cache sem nova requisição HTTP
+  const countBeforeReopen = editionFetchCount;
   await dunaItem.getByRole('button', { name: 'Escolher', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  expect(editionFetchCount).toBe(countBeforeReopen);
+
+  await editionsGroup.getByRole('radio').filter({ hasText: 'Aleph' }).click();
+  await page.getByRole('region', { name: 'Edição escolhida' }).getByRole('button', {
+    name: /Continuar/,
+  }).click();
 
   await expect(page.getByRole('heading', { name: 'Confirmar Livro' })).toBeVisible();
   await expect(page.getByLabel(/^Título/)).toHaveValue('Duna');
@@ -62,6 +120,9 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Não iniciado', exact: true, pressed: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Físico', exact: true, pressed: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Ficção científica', exact: true, pressed: true }),
@@ -77,8 +138,9 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   await moreDetailsBtn.click();
   await expect(page.getByLabel('ISBN')).toHaveValue('9788576573135');
   await expect(page.getByLabel('Total de páginas')).toHaveValue('680');
+  await expect(page.getByLabel('Idioma')).toHaveValue('Português');
 
-  // Marca formato E-book e salva
+  // Marca formato E-book (editável!) e salva
   await page.getByRole('button', { name: 'E-book', exact: true }).click();
   await page.getByRole('button', { name: 'Salvar Livro' }).click();
 
@@ -172,8 +234,11 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   await evalSection
     .getByLabel('Impressão geral (100% privada)')
     .fill('Caderno inesquecível e necessário.');
+  await expect(evalSection.getByRole('button', { name: 'Salvar impressão' })).toBeVisible();
   await evalSection.getByRole('button', { name: 'Salvar impressão' }).click();
-  await expect(page.getByRole('status')).toContainText('Impressão geral salva');
+  await expect(
+    page.getByTestId('floating-toast').filter({ hasText: /Avaliação atualizada|Impressão geral salva/ }),
+  ).toBeVisible();
 
   // Abre menu '...' -> "Buscar dados nas bases" e aplica metadados externos + capa
   await page.getByRole('button', { name: 'Mais opções' }).click();
@@ -195,7 +260,9 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   await expect(enrichDialog).toBeHidden();
 
   // Confirma que metadados e capa foram aplicados E todos os dados pessoais permaneceram intactos
-  await expect(page.getByRole('status')).toContainText('Dados externos aplicados ao Livro.');
+  await expect(
+    page.getByTestId('floating-toast').filter({ hasText: 'Dados externos aplicados ao Livro.' }),
+  ).toBeVisible();
   await expect(page.getByRole('img', { name: 'Capa de Quarto de Despejo' })).toBeVisible();
   await expect(page.getByText('Página 100 de 200 (50%)')).toBeVisible();
   await expect(

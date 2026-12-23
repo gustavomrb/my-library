@@ -4,6 +4,8 @@ import {
   formatExternalRating,
   formatMetadataProviderLabel,
   type ExternalBookMetadata,
+  type ExternalEdition,
+  type ExternalWork,
   type MetadataProvider,
   type SearchLangFilter,
 } from '@shared/metadata';
@@ -181,6 +183,91 @@ export function ExternalBookResultCard({
         {candidate.genres.length > 0 && (
           <div className="flex flex-wrap gap-1 pt-0.5">
             {candidate.genres.slice(0, 4).map((genre) => (
+              <span
+                key={genre}
+                className="px-2 py-0.5 rounded-full text-[12px] font-medium bg-[var(--soft)]/70 text-[var(--accent-dark)]"
+              >
+                {genre}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {badge && <div className="pt-1">{badge}</div>}
+
+        <div className="flex flex-wrap items-center gap-2 pt-1.5">{actions}</div>
+      </div>
+    </div>
+  );
+}
+
+interface ExternalWorkResultCardProps {
+  work: ExternalWork;
+  recommendedEdition: ExternalEdition;
+  badge?: ReactNode;
+  actions: ReactNode;
+}
+
+export function ExternalWorkResultCard({
+  work,
+  recommendedEdition,
+  badge,
+  actions,
+}: ExternalWorkResultCardProps) {
+  const providerLabel = formatMetadataProviderLabel(work.provider);
+  const metaParts: string[] = [];
+  if (work.editionsCount !== null && work.editionsCount > 0) {
+    metaParts.push(
+      work.editionsCount === 1 ? '1 Edição' : `${work.editionsCount.toLocaleString('pt-BR')} Edições`,
+    );
+  }
+  if (recommendedEdition.publisher) metaParts.push(recommendedEdition.publisher);
+  if (recommendedEdition.publishedYear !== null) {
+    metaParts.push(String(recommendedEdition.publishedYear));
+  }
+  if (recommendedEdition.language) metaParts.push(recommendedEdition.language);
+  if (work.externalRating === null && providerLabel) metaParts.push(providerLabel);
+
+  return (
+    <div className="soft-card rounded-[20px] p-3.5 sm:p-4 flex items-start gap-3.5 sm:gap-4">
+      <div className="w-[54px] sm:w-[64px] shrink-0">
+        <BookCover
+          title={work.title}
+          authors={work.authors.length > 0 ? work.authors : ['Autor desconhecido']}
+          coverUrl={recommendedEdition.coverUrl}
+          coverSource={recommendedEdition.coverUrl ? 'external' : 'typographic'}
+          compact
+        />
+      </div>
+
+      <div className="flex-1 min-w-0 space-y-1.5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="font-display text-[15px] font-bold leading-snug text-[var(--ink)] break-words">
+              {work.title}
+            </h3>
+            <p className="text-[13px] text-[var(--muted)] truncate">
+              {work.authors.length > 0 ? work.authors.join(', ') : 'Autor não informado'}
+            </p>
+          </div>
+
+          {work.externalRating !== null && (
+            <ExternalRatingBadge
+              rating={work.externalRating}
+              count={work.externalRatingsCount}
+              source={work.externalRatingSource}
+              showSource
+            />
+          )}
+        </div>
+
+        {metaParts.length > 0 && (
+          <p className="text-[12px] text-[var(--muted)] tabular-nums">{metaParts.join(' · ')}</p>
+        )}
+
+        {work.genres.length > 0 && (
+          <div className="flex flex-wrap gap-1 pt-0.5">
+            {work.genres.slice(0, 4).map((genre) => (
               <span
                 key={genre}
                 className="px-2 py-0.5 rounded-full text-[12px] font-medium bg-[var(--soft)]/70 text-[var(--accent-dark)]"

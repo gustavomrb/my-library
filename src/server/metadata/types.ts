@@ -1,4 +1,9 @@
-import type { MetadataProvider, SearchLangFilter } from '../../shared/metadata.js';
+import type { BookFormat } from '../../shared/books.js';
+import type {
+  LanguageVariant,
+  MetadataProvider,
+  SearchLangFilter,
+} from '../../shared/metadata.js';
 
 export type HardcoverUnavailableReason = 'missing_token' | 'rate_limited' | 'request_failed';
 
@@ -52,8 +57,53 @@ export interface RawHardcoverSeriesDetection {
   knownVolumes: RawHardcoverSeriesKnownVolume[];
 }
 
+export interface RawExternalEdition {
+  editionId: string;
+  title: string;
+  subtitle: string | null;
+  isbn: string | null;
+  publisher: string | null;
+  publishedYear: number | null;
+  totalPages: number | null;
+  audioSeconds: number | null;
+  language: string | null;
+  languageVariant: LanguageVariant | null;
+  countryCode2?: string | null;
+  countryCode3?: string | null;
+  countryName?: string | null;
+  coverUrl: string | null;
+  readingFormat: BookFormat | null;
+  editionFormat: string | null;
+  editionInformation?: string | null;
+  usersCount: number | null;
+}
+
+export interface RawExternalWorkWithEditions {
+  provider: MetadataProvider;
+  workId: string;
+  title: string;
+  authors: string[];
+  synopsis: string | null;
+  rawCategories: string[];
+  coverUrl: string | null;
+  externalRating: number | null;
+  externalRatingsCount: number | null;
+  editionsCount: number | null;
+  defaultPhysicalEditionId?: string | null;
+  defaultCoverEditionId?: string | null;
+  editions: RawExternalEdition[];
+}
+
 export interface BookMetadataClient {
   searchHardcover(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]>;
+  searchHardcoverWorks?(
+    query: string,
+    lang: SearchLangFilter,
+  ): Promise<RawExternalWorkWithEditions[]>;
+  getHardcoverWorkEditions?(
+    workId: string,
+    lang: SearchLangFilter,
+  ): Promise<RawExternalWorkWithEditions | null>;
   searchHardcoverCovers(query: string): Promise<RawExternalBook[]>;
   lookupHardcoverByIsbn(isbn: string): Promise<RawExternalBook | null>;
   detectHardcoverSeries(input: SeriesDetectionQuery): Promise<RawHardcoverSeriesDetection | null>;

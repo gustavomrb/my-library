@@ -23,9 +23,12 @@ import {
   normalizeExternalRatingFields,
   normalizeIsbn,
   resolvePatchedExternalRatingFields,
+  SEARCH_LANG_FILTERS,
   type BookIsbnResponse,
   type BookSearchResponse,
   type BookSynopsisResponse,
+  type BookWorkEditionsResponse,
+  type SearchLangFilter,
 } from '../../shared/metadata.js';
 import {
   bookSearchQuerySchema,
@@ -50,13 +53,14 @@ import {
 } from '../series/repository.js';
 import {
   MetadataProvidersUnavailableError,
+  getWorkEditions,
   lookupBookMetadataByIsbn,
   resolvePortugueseSynopsis,
   searchBookCovers,
   searchBooksMetadata,
 } from '../metadata/cascade.js';
 import { createHttpBookMetadataClient } from '../metadata/http-client.js';
-import type { BookMetadataClient } from '../metadata/types.js';
+import { HardcoverUnavailableError, type BookMetadataClient } from '../metadata/types.js';
 import { createBookNoteHandler } from './notes.js';
 import { serializeRecommendationsCache } from './recommendations.js';
 import { syncBookShelvesForBook, verifyShelvesExist } from './shelves.js';
@@ -261,8 +265,51 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
         parsed.data.q,
         parsed.data.lang,
       );
+      c.header('Cache-Control', 'private, max-age=300');
       return c.json(payload);
     } catch (error) {
+      return handleMetadataError(c, error);
+    }
+  });
+
+  routes.get('/works/:provider/:workId/editions', async (c) => {
+    const provider = c.req.param('provider');
+    const workId = c.req.param('workId').trim();
+    const rawLang = c.req.query('lang') ?? 'pt';
+
+    if (provider !== 'hardcover') {
+      return c.json(
+        { error: 'Carregamento de Edições sob demanda está disponível apenas para a Hardcover.' },
+        400,
+      );
+    }
+    if (!workId) {
+      return c.json({ error: 'Identificador da Obra inválido.' }, 400);
+    }
+    if (!(SEARCH_LANG_FILTERS as readonly string[]).includes(rawLang)) {
+      return c.json({ error: 'Filtro de idioma inválido.' }, 400);
+    }
+
+    const lang = rawLang as SearchLangFilter;
+    try {
+      const payload: BookWorkEditionsResponse | null = await getWorkEditions(
+        metadataClient,
+        provider,
+        workId,
+        lang,
+      );
+      if (!payload) {
+        return c.json({ error: 'Obra não encontrada na Hardcover.' }, 404);
+      }
+      c.header('Cache-Control', 'private, max-age=300');
+      return c.json(payload);
+    } catch (error) {
+      if (error instanceof HardcoverUnavailableError && error.reason === 'rate_limited') {
+        return c.json(
+          { error: 'Limite de consultas da Hardcover atingido temporariamente (429).' },
+          429,
+        );
+      }
       return handleMetadataError(c, error);
     }
   });

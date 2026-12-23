@@ -7,7 +7,7 @@ const INITIAL_PASSWORD = 'SenhaInicial123!';
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.getByLabel('E-mail').fill(USER_EMAIL);
-  await page.getByLabel('Senha').fill(INITIAL_PASSWORD);
+  await page.getByLabel('Senha', { exact: true }).fill(INITIAL_PASSWORD);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/$/);
 }
@@ -22,8 +22,8 @@ test('detecção em segundo plano em /adicionar, busca por Série, ordenação d
 }) => {
   await signIn(page);
 
-  // 1. Em /adicionar, busca "Duna" e escolhe o resultado da Hardcover:
-  //    pré-preenche Série, volume e volumes conhecidos automaticamente SEM chamar POST /api/series/detect
+  // 1. Em /adicionar, busca "Duna" e escolhe a Obra + Edição recomendada:
+  //    a busca textual é enxuta (sem árvore de Série) e resolve POST /api/series/detect sob demanda ao confirmar a Edição
   let detectCallsDuringSelection = 0;
   const onRequest = (req: { method: () => string; url: () => string }) => {
     if (req.method() === 'POST' && req.url().includes('/api/series/detect')) {
@@ -37,11 +37,14 @@ test('detecção em segundo plano em /adicionar, busca por Série, ordenação d
   await page.getByRole('button', { name: 'Buscar' }).click();
   await expect(page.getByRole('heading', { name: 'Duna' })).toBeVisible();
   await page.getByRole('button', { name: 'Escolher' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  expect(detectCallsDuringSelection).toBe(0);
+  await page.getByRole('region', { name: 'Edição escolhida' }).getByRole('button', { name: /Continuar/ }).click();
 
   await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
   await expect(page.getByLabel('Volume')).toHaveValue('1');
   await expect(page.getByText('Sugerido', { exact: true })).toBeVisible();
-  expect(detectCallsDuringSelection).toBe(0);
+  expect(detectCallsDuringSelection).toBe(1);
   page.off('request', onRequest);
 
   await page.getByRole('button', { name: 'Salvar Livro' }).click();
@@ -223,7 +226,7 @@ test('atualização de volumes conhecidos via Hardcover e banner discreto de avi
   await expect(page.getByRole('status').filter({ hasText: /Hardcover/ })).toBeVisible();
 });
 
-test('pré-preenchimento automático de Série pela Hardcover permite limpar ou ajustar posição antes de salvar sem chamar /api/series/detect', async ({
+test('detecção sob demanda de Série ao confirmar Edição permite limpar ou ajustar posição antes de salvar', async ({
   page,
 }) => {
   await signIn(page);
@@ -235,12 +238,14 @@ test('pré-preenchimento automático de Série pela Hardcover permite limpar ou 
     }
   });
 
-  // 1. Seleciona resultado da Hardcover com Série pré-preenchida e limpa a Série antes de salvar
+  // 1. Seleciona Obra e Edição -> detecção de Série roda sob demanda e permite limpar antes de salvar
   await page.goto('/adicionar');
   await page.getByLabel('Buscar por título, Autor ou ISBN').fill('Duna');
   await page.getByRole('button', { name: 'Buscar' }).click();
   await expect(page.getByRole('heading', { name: 'Duna' })).toBeVisible();
   await page.getByRole('button', { name: 'Escolher' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await page.getByRole('region', { name: 'Edição escolhida' }).getByRole('button', { name: /Continuar/ }).click();
 
   await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
   await expect(page.getByLabel('Volume')).toHaveValue('1');
@@ -249,12 +254,14 @@ test('pré-preenchimento automático de Série pela Hardcover permite limpar ou 
   await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
   await expect(page.getByRole('link', { name: /Crônicas de Duna/ })).toHaveCount(0);
 
-  // 2. Seleciona resultado da Hardcover, ajusta o volume de 1 para 1,5 e salva preservando volumes conhecidos
+  // 2. Seleciona Obra e Edição novamente, ajusta o volume de 1 para 1,5 e salva preservando volumes conhecidos
   await page.goto('/adicionar');
   await page.getByLabel('Buscar por título, Autor ou ISBN').fill('Duna');
   await page.getByRole('button', { name: 'Buscar' }).click();
   await expect(page.getByRole('heading', { name: 'Duna' })).toBeVisible();
   await page.getByRole('button', { name: 'Escolher mesmo assim' }).click();
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await page.getByRole('region', { name: 'Edição escolhida' }).getByRole('button', { name: /Continuar/ }).click();
 
   await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
   await page.getByLabel('Volume').fill('1,5');
@@ -269,5 +276,5 @@ test('pré-preenchimento automático de Série pela Hardcover permite limpar ou 
     page.getByRole('article', { name: 'Volume fora da Biblioteca: Messias de Duna' }),
   ).toBeVisible();
 
-  expect(detectCalls).toBe(0);
+  expect(detectCalls).toBe(2);
 });

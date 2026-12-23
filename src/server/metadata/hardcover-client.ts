@@ -1,9 +1,16 @@
+import {
+  detectLanguageVariant,
+  normalizeEditionFormat,
+  normalizeReadingFormat,
+} from '../../shared/editions.js';
 import { normalizeIsbn, type SearchLangFilter } from '../../shared/metadata.js';
 import { normalizeSearchText } from '../../shared/text.js';
 import {
   HardcoverUnavailableError,
   type BookMetadataClient,
   type RawExternalBook,
+  type RawExternalEdition,
+  type RawExternalWorkWithEditions,
   type RawHardcoverSeriesDetection,
   type RawHardcoverSeriesKnownVolume,
   type SeriesDetectionQuery,
@@ -22,10 +29,21 @@ const HARDCOVER_SEARCH_QUERY = `
 const HARDCOVER_EDITION_FIELDS = `
         id
         title
+        subtitle
+        edition_information
+        edition_format
+        reading_format_id
+        reading_format {
+          id
+          format
+        }
         isbn_13
         isbn_10
         pages
+        audio_seconds
         release_date
+        release_year
+        users_count
         cached_image
         publisher {
           name
@@ -50,6 +68,7 @@ const HARDCOVER_BOOK_CORE_FIELDS = `
       pages
       rating
       ratings_count
+      editions_count
       cached_image
       cached_contributors
       cached_tags
@@ -115,10 +134,40 @@ const HARDCOVER_BOOKS_BY_IDS_QUERY = `
       ${HARDCOVER_BOOK_CORE_FIELDS}
       default_physical_edition_id
       default_cover_edition_id
-      editions {
+      editions(order_by: { users_count: desc }, limit: 20) {
         ${HARDCOVER_EDITION_FIELDS}
       }
-      ${HARDCOVER_BOOK_SERIES_SELECTION}
+      ptEditions: editions(
+        where: { language: { code2: { _in: ["pt", "pb"] } } }
+        order_by: { users_count: desc }
+        limit: 20
+      ) {
+        ${HARDCOVER_EDITION_FIELDS}
+      }
+    }
+  }
+`;
+
+const HARDCOVER_WORK_EDITIONS_QUERY = `
+  query HardcoverWorkEditions($bookId: Int!) {
+    books(where: { id: { _eq: $bookId } }, limit: 1) {
+      ${HARDCOVER_BOOK_CORE_FIELDS}
+      default_physical_edition_id
+      default_cover_edition_id
+    }
+    ptEditions: editions(
+      where: { book_id: { _eq: $bookId }, language: { code2: { _in: ["pt", "pb"] } } }
+      order_by: { users_count: desc }
+      limit: 50
+    ) {
+      ${HARDCOVER_EDITION_FIELDS}
+    }
+    topEditions: editions(
+      where: { book_id: { _eq: $bookId } }
+      order_by: { users_count: desc }
+      limit: 50
+    ) {
+      ${HARDCOVER_EDITION_FIELDS}
     }
   }
 `;
@@ -161,13 +210,26 @@ interface HardcoverCountry {
   name?: string | null;
 }
 
+interface HardcoverReadingFormat {
+  id?: number | null;
+  format?: string | null;
+}
+
 interface HardcoverEdition {
   id?: number | string | null;
   title?: string | null;
+  subtitle?: string | null;
+  edition_information?: string | null;
+  edition_format?: string | null;
+  reading_format_id?: number | null;
+  reading_format?: HardcoverReadingFormat | null;
   isbn_13?: string | null;
   isbn_10?: string | null;
   pages?: number | null;
+  audio_seconds?: number | null;
   release_date?: string | null;
+  release_year?: number | null;
+  users_count?: number | null;
   cached_image?: unknown;
   publisher?: { name?: string | null } | null;
   country?: HardcoverCountry | null;
@@ -182,12 +244,14 @@ interface HardcoverBook {
   pages?: number | null;
   rating?: number | null;
   ratings_count?: number | null;
+  editions_count?: number | null;
   cached_image?: unknown;
   cached_contributors?: unknown;
   cached_tags?: unknown;
   default_physical_edition_id?: number | null;
   default_cover_edition_id?: number | null;
   editions?: HardcoverEdition[] | null;
+  ptEditions?: HardcoverEdition[] | null;
 }
 
 interface HardcoverEditionWithBook extends HardcoverEdition {
@@ -463,6 +527,143 @@ function selectHardcoverEditionForLang(
   return pickBestHardcoverEdition(editions, book);
 }
 
+function mergeUniqueHardcoverEditions(
+  ...groups: ReadonlyArray<readonly HardcoverEdition[] | null | undefined>
+): HardcoverEdition[] {
+  const seen = new Set<string>();
+  const merged: HardcoverEdition[] = [];
+  for (const group of groups) {
+    if (!group) continue;
+    for (const edition of group) {
+      const idKey =
+        edition.id !== null && edition.id !== undefined ? String(edition.id) : null;
+      if (idKey) {
+        if (seen.has(idKey)) continue;
+        seen.add(idKey);
+      }
+      merged.push(edition);
+    }
+  }
+  return merged;
+}
+
+function mapHardcoverEdition(
+  edition: HardcoverEdition,
+  book: HardcoverBook,
+  index: number,
+): RawExternalEdition {
+  const isbn = normalizeIsbn(edition.isbn_13 ?? edition.isbn_10 ?? null);
+  const rawLang =
+    edition.language?.code2?.trim() ||
+    edition.language?.code3?.trim() ||
+    edition.language?.language?.trim() ||
+    null;
+
+  const readingFormat = normalizeReadingFormat({
+    readingFormatId: edition.reading_format_id ?? edition.reading_format?.id ?? null,
+    readingFormatLabel: edition.reading_format?.format ?? null,
+    editionFormat: edition.edition_format ?? null,
+    editionInformation: edition.edition_information ?? null,
+    audioSeconds: edition.audio_seconds ?? null,
+  });
+
+  const publishedYear =
+    typeof edition.release_year === 'number' &&
+    Number.isInteger(edition.release_year) &&
+    edition.release_year >= 1 &&
+    edition.release_year <= 9999
+      ? edition.release_year
+      : extractPublishedYear(edition.release_date ?? undefined);
+
+  const totalPages =
+    typeof edition.pages === 'number' && edition.pages > 0 ? edition.pages : null;
+  const audioSeconds =
+    typeof edition.audio_seconds === 'number' && edition.audio_seconds > 0
+      ? edition.audio_seconds
+      : null;
+
+  const languageVariant = detectLanguageVariant({
+    languageCode2: edition.language?.code2 ?? null,
+    languageCode3: edition.language?.code3 ?? null,
+    languageLabel: edition.language?.language ?? null,
+    countryCode2: edition.country?.code2 ?? null,
+    countryCode3: edition.country?.code3 ?? null,
+    countryName: edition.country?.name ?? null,
+    isbn,
+  });
+
+  return {
+    editionId:
+      edition.id !== null && edition.id !== undefined
+        ? String(edition.id)
+        : `hc-ed-${book.id ?? 'work'}-${index}`,
+    title: edition.title?.trim() || book.title?.trim() || '',
+    subtitle: edition.subtitle?.trim() || null,
+    isbn,
+    publisher: edition.publisher?.name?.trim() || null,
+    publishedYear,
+    totalPages,
+    audioSeconds,
+    language: rawLang,
+    languageVariant,
+    countryCode2: edition.country?.code2 ?? null,
+    countryCode3: edition.country?.code3 ?? null,
+    countryName: edition.country?.name ?? null,
+    coverUrl: extractHardcoverImageUrl(edition.cached_image),
+    readingFormat,
+    editionFormat: normalizeEditionFormat(edition.edition_format ?? null, readingFormat),
+    editionInformation: edition.edition_information?.trim() || null,
+    usersCount:
+      typeof edition.users_count === 'number' && Number.isFinite(edition.users_count)
+        ? edition.users_count
+        : null,
+  };
+}
+
+function mapHardcoverWorkWithEditions(
+  book: HardcoverBook,
+  editions: readonly HardcoverEdition[],
+): RawExternalWorkWithEditions | null {
+  const workTitle = book.title?.trim() || editions[0]?.title?.trim() || '';
+  if (!workTitle) return null;
+
+  const workId =
+    book.id !== null && book.id !== undefined ? String(book.id) : `hc-${workTitle}`;
+
+  const mappedEditions = editions.map((edition, idx) =>
+    mapHardcoverEdition(edition, book, idx),
+  );
+
+  const editionsCount =
+    typeof book.editions_count === 'number' && Number.isInteger(book.editions_count) && book.editions_count >= 0
+      ? book.editions_count
+      : mappedEditions.length > 0
+        ? mappedEditions.length
+        : null;
+
+  return {
+    provider: 'hardcover',
+    workId,
+    title: workTitle,
+    authors: extractHardcoverAuthors(book.cached_contributors),
+    synopsis: book.description ?? null,
+    rawCategories: extractHardcoverTags(book.cached_tags),
+    coverUrl: extractHardcoverImageUrl(book.cached_image),
+    externalRating: typeof book.rating === 'number' ? book.rating : null,
+    externalRatingsCount: typeof book.ratings_count === 'number' ? book.ratings_count : null,
+    editionsCount,
+    defaultPhysicalEditionId:
+      book.default_physical_edition_id !== null && book.default_physical_edition_id !== undefined
+        ? String(book.default_physical_edition_id)
+        : null,
+    defaultCoverEditionId:
+      book.default_cover_edition_id !== null && book.default_cover_edition_id !== undefined
+        ? String(book.default_cover_edition_id)
+        : null,
+    editions: mappedEditions,
+  };
+}
+
 function mapHardcoverBook(
   book: HardcoverBook,
   edition: HardcoverEdition | null,
@@ -609,7 +810,12 @@ export interface HardcoverClientOptions {
 
 export type HardcoverMetadataClient = Pick<
   BookMetadataClient,
-  'searchHardcover' | 'searchHardcoverCovers' | 'lookupHardcoverByIsbn' | 'detectHardcoverSeries'
+  | 'searchHardcover'
+  | 'searchHardcoverWorks'
+  | 'getHardcoverWorkEditions'
+  | 'searchHardcoverCovers'
+  | 'lookupHardcoverByIsbn'
+  | 'detectHardcoverSeries'
 >;
 
 export function createHardcoverMetadataClient(
@@ -722,8 +928,54 @@ export function createHardcoverMetadataClient(
   }
 
   return {
+    async searchHardcoverWorks(
+      query: string,
+      lang: SearchLangFilter,
+    ): Promise<RawExternalWorkWithEditions[]> {
+      const orderedBooks = await searchAndFetchBooks<HardcoverBook>(
+        query,
+        lang === 'pt' ? 20 : 10,
+        HARDCOVER_BOOKS_BY_IDS_QUERY,
+      );
+
+      const results: RawExternalWorkWithEditions[] = [];
+      for (const book of orderedBooks) {
+        const mergedEditions = mergeUniqueHardcoverEditions(book.ptEditions, book.editions);
+        const mapped = mapHardcoverWorkWithEditions(book, mergedEditions);
+        if (mapped) {
+          results.push(mapped);
+        }
+      }
+
+      return results;
+    },
+
+    async getHardcoverWorkEditions(
+      workId: string,
+      _lang: SearchLangFilter,
+    ): Promise<RawExternalWorkWithEditions | null> {
+      const numericId = Number(workId.trim());
+      if (!Number.isInteger(numericId) || numericId <= 0) {
+        return null;
+      }
+
+      const data = await queryHardcover<{
+        books?: HardcoverBook[];
+        ptEditions?: HardcoverEdition[];
+        topEditions?: HardcoverEdition[];
+      }>(HARDCOVER_WORK_EDITIONS_QUERY, { bookId: numericId });
+
+      const book = data.books?.[0];
+      if (!book) {
+        return null;
+      }
+
+      const mergedEditions = mergeUniqueHardcoverEditions(data.ptEditions, data.topEditions);
+      return mapHardcoverWorkWithEditions(book, mergedEditions);
+    },
+
     async searchHardcover(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]> {
-      const orderedBooks = await searchAndFetchBooks<HardcoverBookWithSeries>(
+      const orderedBooks = await searchAndFetchBooks<HardcoverBook>(
         query,
         lang === 'pt' ? 20 : 10,
         HARDCOVER_BOOKS_BY_IDS_QUERY,
@@ -731,9 +983,9 @@ export function createHardcoverMetadataClient(
 
       const results: RawExternalBook[] = [];
       for (const book of orderedBooks) {
-        const edition = selectHardcoverEditionForLang(book, lang);
-        const series = mapHardcoverSeriesDetection(book, lang);
-        const mapped = mapHardcoverBook(book, edition, undefined, undefined, series);
+        const mergedEditions = mergeUniqueHardcoverEditions(book.ptEditions, book.editions);
+        const edition = selectHardcoverEditionForLang({ ...book, editions: mergedEditions }, lang);
+        const mapped = mapHardcoverBook(book, edition);
         if (mapped) {
           results.push(mapped);
         }

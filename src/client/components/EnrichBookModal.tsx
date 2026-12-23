@@ -5,6 +5,7 @@ import {
   formatExternalRating,
   formatMetadataProviderLabel,
   normalizeIsbn,
+  workAndEditionToExternalBook,
   type ExternalBookMetadata,
   type SearchLangFilter,
 } from '@shared/metadata';
@@ -212,7 +213,15 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
       return;
     }
 
-    setResults(response.data.results);
+    setResults(
+      response.data.results.map((entry) =>
+        workAndEditionToExternalBook(
+          entry.work,
+          entry.recommendedEdition,
+          entry.providersUsed,
+        ),
+      ),
+    );
     setWarningMessage(response.data.warning ?? null);
   }, []);
 

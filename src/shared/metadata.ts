@@ -1,4 +1,4 @@
-import { BASE_GENRES, type BaseGenre, type Book } from './books.js';
+import { BASE_GENRES, type BaseGenre, type Book, type BookFormat } from './books.js';
 import {
   METADATA_PROVIDERS,
   METADATA_PROVIDER_LABELS,
@@ -32,6 +32,51 @@ export interface ExternalBookSeriesMetadata {
   knownVolumes: DetectedKnownVolume[];
 }
 
+export const LANGUAGE_VARIANTS = ['pt-BR', 'pt-PT'] as const;
+export type LanguageVariant = (typeof LANGUAGE_VARIANTS)[number];
+
+export interface ExternalWork {
+  provider: MetadataProvider;
+  workId: string;
+  title: string;
+  authors: string[];
+  synopsis: string | null;
+  genres: string[];
+  externalRating: number | null;
+  externalRatingsCount: number | null;
+  externalRatingSource: MetadataProvider | null;
+  editionsCount: number | null;
+  defaultPhysicalEditionId?: string | null;
+  defaultCoverEditionId?: string | null;
+}
+
+export interface ExternalEdition {
+  editionId: string;
+  title: string;
+  subtitle: string | null;
+  isbn: string | null;
+  publisher: string | null;
+  publishedYear: number | null;
+  totalPages: number | null;
+  audioSeconds: number | null;
+  language: string | null;
+  languageVariant: LanguageVariant | null;
+  coverUrl: string | null;
+  readingFormat: BookFormat | null;
+  editionFormat: string | null;
+  editionInformation?: string | null;
+  usersCount: number | null;
+  score: number;
+  isRecommended: boolean;
+  matchesIsbn: boolean;
+}
+
+export interface ExternalWorkSearchResult {
+  work: ExternalWork;
+  recommendedEdition: ExternalEdition;
+  providersUsed: MetadataProvider[];
+}
+
 export interface ExternalBookMetadata {
   provider: MetadataProvider;
   providersUsed: MetadataProvider[];
@@ -49,15 +94,52 @@ export interface ExternalBookMetadata {
   externalRating: number | null;
   externalRatingsCount: number | null;
   externalRatingSource: MetadataProvider | null;
+  readingFormat?: BookFormat | null;
   series?: ExternalBookSeriesMetadata | null;
 }
 
 export interface BookSearchResponse {
   query: string;
   lang: SearchLangFilter;
-  results: ExternalBookMetadata[];
+  results: ExternalWorkSearchResult[];
   providersUsed: MetadataProvider[];
   warning?: string;
+}
+
+export interface BookWorkEditionsResponse {
+  work: ExternalWork;
+  editions: ExternalEdition[];
+  effectiveLang: SearchLangFilter;
+  providersUsed: MetadataProvider[];
+  warning?: string;
+}
+
+export function workAndEditionToExternalBook(
+  work: ExternalWork,
+  edition: ExternalEdition,
+  providersUsed: MetadataProvider[] = [work.provider],
+  series?: ExternalBookSeriesMetadata | null,
+): ExternalBookMetadata {
+  return {
+    provider: work.provider,
+    providersUsed,
+    externalId: work.workId,
+    title: edition.title || work.title,
+    authors: [...work.authors],
+    isbn: edition.isbn,
+    language: edition.language,
+    publisher: edition.publisher,
+    publishedYear: edition.publishedYear,
+    totalPages: edition.totalPages,
+    synopsis: work.synopsis,
+    genres: [...work.genres],
+    coverUrl: edition.coverUrl,
+    externalRating: work.externalRating,
+    externalRatingsCount: work.externalRatingsCount,
+    externalRatingSource: work.externalRatingSource,
+    readingFormat: edition.readingFormat,
+    ...(series !== undefined ? { series } : {}),
+  };
 }
 
 export interface BookIsbnResponse {

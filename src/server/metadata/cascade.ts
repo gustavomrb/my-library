@@ -1,15 +1,23 @@
 import {
+  detectLanguageVariant,
+  selectAndRankEditions,
+} from '../../shared/editions.js';
+import {
   isBrazilianIsbn,
-  looksLikeIsbnQuery,
   looksLikePortugueseSynopsis,
   normalizeExternalGenres,
   normalizeExternalRatingFields,
   normalizeIsbn,
   normalizeLanguageLabel,
   PORTUGUESE_LANGUAGE_LABEL,
+  type BookSearchResponse,
   type BookSynopsisResponse,
+  type BookWorkEditionsResponse,
   type ExternalBookMetadata,
   type ExternalBookSeriesMetadata,
+  type ExternalEdition,
+  type ExternalWork,
+  type ExternalWorkSearchResult,
   type MetadataProvider,
   type SearchLangFilter,
 } from '../../shared/metadata.js';
@@ -25,6 +33,8 @@ import {
   type BookMetadataClient,
   type HardcoverUnavailableReason,
   type RawExternalBook,
+  type RawExternalEdition,
+  type RawExternalWorkWithEditions,
   type RawHardcoverSeriesDetection,
 } from './types.js';
 
@@ -424,64 +434,290 @@ export async function lookupBookMetadataByIsbn(
 
 const MAX_SEARCH_RESULTS = 10;
 
+function sanitizeAudioSeconds(raw: number | null | undefined): number | null {
+  if (raw === null || raw === undefined || !Number.isFinite(raw) || raw <= 0) return null;
+  return Math.round(raw);
+}
+
+function normalizeRawEdition(
+  raw: RawExternalEdition,
+  fallbackTitle: string,
+): ExternalEdition {
+  const isbn = normalizeIsbn(raw.isbn);
+  const language = normalizeLanguageLabel(raw.language);
+  const languageVariant =
+    raw.languageVariant ??
+    detectLanguageVariant({
+      languageCode2: raw.language,
+      countryCode2: raw.countryCode2,
+      countryCode3: raw.countryCode3,
+      countryName: raw.countryName,
+      isbn,
+    });
+
+  return {
+    editionId: raw.editionId,
+    title: raw.title.trim() || fallbackTitle,
+    subtitle: raw.subtitle?.trim() || null,
+    isbn,
+    publisher: raw.publisher?.trim() || null,
+    publishedYear: sanitizeYear(raw.publishedYear),
+    totalPages: sanitizePages(raw.totalPages),
+    audioSeconds: sanitizeAudioSeconds(raw.audioSeconds),
+    language,
+    languageVariant: language === PORTUGUESE_LANGUAGE_LABEL ? languageVariant : null,
+    coverUrl: sanitizeCoverUrl(raw.coverUrl),
+    readingFormat: raw.readingFormat ?? null,
+    editionFormat: raw.editionFormat?.trim() || null,
+    editionInformation: raw.editionInformation?.trim() || null,
+    usersCount:
+      typeof raw.usersCount === 'number' && Number.isFinite(raw.usersCount) && raw.usersCount >= 0
+        ? Math.round(raw.usersCount)
+        : null,
+    score: 0,
+    isRecommended: false,
+    matchesIsbn: false,
+  };
+}
+
+function buildSynthesizedEdition(work: ExternalWork, rawCoverUrl: string | null): ExternalEdition {
+  return {
+    editionId: `work-${work.workId}`,
+    title: work.title,
+    subtitle: null,
+    isbn: null,
+    publisher: null,
+    publishedYear: null,
+    totalPages: null,
+    audioSeconds: null,
+    language: null,
+    languageVariant: null,
+    coverUrl: sanitizeCoverUrl(rawCoverUrl),
+    readingFormat: null,
+    editionFormat: null,
+    usersCount: null,
+    score: 0,
+    isRecommended: true,
+    matchesIsbn: false,
+  };
+}
+
+function normalizeRawWorkWithEditions(
+  raw: RawExternalWorkWithEditions,
+  lang: SearchLangFilter,
+): {
+  work: ExternalWork;
+  editions: ExternalEdition[];
+  effectiveLang: SearchLangFilter;
+  synthesized: boolean;
+  allEditionsEmpty: boolean;
+} {
+  const title = raw.title.trim();
+  const authors = sanitizeAuthors(raw.authors);
+  const ratingFields = normalizeExternalRatingFields({
+    externalRating: sanitizeRating(raw.externalRating),
+    externalRatingsCount: sanitizeRatingsCount(raw.externalRatingsCount),
+    externalRatingSource: raw.provider,
+  });
+
+  const work: ExternalWork = {
+    provider: raw.provider,
+    workId: raw.workId,
+    title,
+    authors,
+    synopsis: sanitizeSynopsis(raw.synopsis),
+    genres: normalizeExternalGenres(raw.rawCategories),
+    ...ratingFields,
+    editionsCount:
+      typeof raw.editionsCount === 'number' &&
+      Number.isInteger(raw.editionsCount) &&
+      raw.editionsCount >= 0
+        ? raw.editionsCount
+        : raw.editions.length > 0
+          ? raw.editions.length
+          : null,
+    defaultPhysicalEditionId: raw.defaultPhysicalEditionId ?? null,
+    defaultCoverEditionId: raw.defaultCoverEditionId ?? null,
+  };
+
+  if (raw.editions.length === 0) {
+    return {
+      work,
+      editions: [buildSynthesizedEdition(work, raw.coverUrl)],
+      effectiveLang: lang,
+      synthesized: true,
+      allEditionsEmpty: true,
+    };
+  }
+
+  const normalizedEditions = raw.editions.map((ed) => normalizeRawEdition(ed, title));
+  const ranked = selectAndRankEditions(normalizedEditions, {
+    lang,
+    defaultPhysicalEditionId: work.defaultPhysicalEditionId,
+    defaultCoverEditionId: work.defaultCoverEditionId,
+  });
+
+  return {
+    work,
+    editions: ranked.editions,
+    effectiveLang: ranked.effectiveLang,
+    synthesized: false,
+    allEditionsEmpty: ranked.allEditionsEmpty,
+  };
+}
+
+function normalizeRawBookToWorkSummary(
+  raw: RawExternalBook,
+  providersUsed: MetadataProvider[] = [raw.provider],
+): ExternalWorkSearchResult {
+  const book = normalizeRawExternalBook(raw, providersUsed);
+  const work: ExternalWork = {
+    provider: book.provider,
+    workId: book.externalId,
+    title: book.title,
+    authors: book.authors,
+    synopsis: book.synopsis,
+    genres: book.genres,
+    externalRating: book.externalRating,
+    externalRatingsCount: book.externalRatingsCount,
+    externalRatingSource: book.externalRatingSource,
+    editionsCount: book.provider === 'hardcover' ? null : 1,
+  };
+  const recommendedEdition: ExternalEdition = {
+    editionId: `${book.provider}:${book.externalId}`,
+    title: book.title,
+    subtitle: null,
+    isbn: book.isbn,
+    publisher: book.publisher,
+    publishedYear: book.publishedYear,
+    totalPages: book.totalPages,
+    audioSeconds: null,
+    language: book.language,
+    languageVariant:
+      book.language === PORTUGUESE_LANGUAGE_LABEL
+        ? detectLanguageVariant({ languageCode2: raw.language, isbn: book.isbn })
+        : null,
+    coverUrl: book.coverUrl,
+    readingFormat: null,
+    editionFormat: null,
+    usersCount: null,
+    score: 0,
+    isRecommended: true,
+    matchesIsbn: false,
+  };
+  return {
+    work,
+    recommendedEdition,
+    providersUsed,
+  };
+}
+
 function matchesSearchLanguage(book: ExternalBookMetadata, lang: SearchLangFilter): boolean {
   if (lang === 'all') return true;
   return book.language === PORTUGUESE_LANGUAGE_LABEL;
 }
 
-function prepareSearchResults(
+function deduplicateWorkResults(
+  items: ExternalWorkSearchResult[],
+): ExternalWorkSearchResult[] {
+  const seen = new Set<string>();
+  const output: ExternalWorkSearchResult[] = [];
+  for (const item of items) {
+    if (!item.work.title) continue;
+    const key =
+      item.work.provider === 'hardcover'
+        ? `hc:${item.work.workId}`
+        : item.recommendedEdition.isbn
+          ? `isbn:${item.recommendedEdition.isbn}`
+          : `title:${normalizeSearchText(item.work.title)}|author:${normalizeSearchText(item.work.authors[0] ?? '')}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    output.push(item);
+  }
+  return output;
+}
+
+function prepareWorkSearchResults(
   items: RawExternalBook[],
   lang: SearchLangFilter,
-): ExternalBookMetadata[] {
-  return deduplicateResults(
+): ExternalWorkSearchResult[] {
+  return deduplicateWorkResults(
     items
       .filter((item) => item.title.trim().length > 0)
-      .map((item) => normalizeRawExternalBook(item))
-      .filter((item) => matchesSearchLanguage(item, lang)),
+      .map((item) => normalizeRawBookToWorkSummary(item))
+      .filter((item) =>
+        lang === 'all' ? true : item.recommendedEdition.language === PORTUGUESE_LANGUAGE_LABEL,
+      ),
   ).slice(0, MAX_SEARCH_RESULTS);
+}
+
+function prepareHardcoverWorkResults(
+  items: RawExternalWorkWithEditions[],
+  lang: SearchLangFilter,
+): ExternalWorkSearchResult[] {
+  const prepared: ExternalWorkSearchResult[] = [];
+  for (const item of items) {
+    if (!item.title.trim()) continue;
+    const normalized = normalizeRawWorkWithEditions(item, lang);
+    const recommendedEdition = normalized.editions[0];
+    if (!recommendedEdition) continue;
+
+    if (lang === 'pt') {
+      const hasPortuguese = item.editions.some(
+        (ed) => normalizeLanguageLabel(ed.language) === PORTUGUESE_LANGUAGE_LABEL,
+      );
+      if (item.editions.length > 0 && !hasPortuguese) continue;
+    }
+
+    prepared.push({
+      work: normalized.work,
+      recommendedEdition,
+      providersUsed: [normalized.work.provider],
+    });
+  }
+  return deduplicateWorkResults(prepared).slice(0, MAX_SEARCH_RESULTS);
 }
 
 export async function searchBooksMetadata(
   client: BookMetadataClient,
   query: string,
   lang: SearchLangFilter,
-): Promise<{
-  query: string;
-  lang: SearchLangFilter;
-  results: ExternalBookMetadata[];
-  providersUsed: MetadataProvider[];
-  warning?: string;
-}> {
+): Promise<BookSearchResponse> {
   const trimmedQuery = query.trim();
-
-  if (looksLikeIsbnQuery(trimmedQuery)) {
-    const lookup = await lookupBookMetadataByIsbn(client, trimmedQuery);
-    return {
-      query: trimmedQuery,
-      lang,
-      results: lookup.result ? [lookup.result] : [],
-      providersUsed: lookup.providersUsed,
-      ...(lookup.warning ? { warning: lookup.warning } : {}),
-    };
-  }
 
   const tracker = createCascadeTracker();
   const providersUsed: MetadataProvider[] = [];
-  let results: ExternalBookMetadata[] = [];
+  let results: ExternalWorkSearchResult[] = [];
   let warning: string | undefined;
 
-  // 1. Hardcover (primária; sem chamadas extras por item ao Google Books)
-  const hcItems = await tracker.run(
-    () => client.searchHardcover(trimmedQuery, lang),
-    (error) => {
-      warning = formatHardcoverWarning(error);
-    },
-  );
-  if (hcItems) {
-    const normalized = prepareSearchResults(hcItems, lang);
-    if (normalized.length > 0) {
-      results = normalized;
-      providersUsed.push('hardcover');
+  // 1. Hardcover (primária; busca textual enxuta sem árvore de Séries)
+  if (client.searchHardcoverWorks) {
+    const hcWorks = await tracker.run(
+      () => client.searchHardcoverWorks!(trimmedQuery, lang),
+      (error) => {
+        warning = formatHardcoverWarning(error);
+      },
+    );
+    if (hcWorks) {
+      const normalized = prepareHardcoverWorkResults(hcWorks, lang);
+      if (normalized.length > 0) {
+        results = normalized;
+        providersUsed.push('hardcover');
+      }
+    }
+  } else {
+    const hcItems = await tracker.run(
+      () => client.searchHardcover(trimmedQuery, lang),
+      (error) => {
+        warning = formatHardcoverWarning(error);
+      },
+    );
+    if (hcItems) {
+      const normalized = prepareWorkSearchResults(hcItems, lang);
+      if (normalized.length > 0) {
+        results = normalized;
+        providersUsed.push('hardcover');
+      }
     }
   }
 
@@ -489,7 +725,7 @@ export async function searchBooksMetadata(
   if (results.length === 0) {
     const gbItems = await tracker.run(() => client.searchGoogleBooks(trimmedQuery, lang));
     if (gbItems) {
-      const normalized = prepareSearchResults(gbItems, lang);
+      const normalized = prepareWorkSearchResults(gbItems, lang);
       if (normalized.length > 0) {
         results = normalized;
         providersUsed.push('google_books');
@@ -501,7 +737,7 @@ export async function searchBooksMetadata(
   if (results.length === 0) {
     const olItems = await tracker.run(() => client.searchOpenLibrary(trimmedQuery, lang));
     if (olItems) {
-      const normalized = prepareSearchResults(olItems, lang);
+      const normalized = prepareWorkSearchResults(olItems, lang);
       if (normalized.length > 0) {
         results = normalized;
         providersUsed.push('open_library');
@@ -518,6 +754,68 @@ export async function searchBooksMetadata(
     lang,
     results,
     providersUsed,
+    ...(warning ? { warning } : {}),
+  };
+}
+
+export async function getWorkEditions(
+  client: BookMetadataClient,
+  provider: MetadataProvider,
+  workId: string,
+  lang: SearchLangFilter,
+): Promise<BookWorkEditionsResponse | null> {
+  if (provider !== 'hardcover') {
+    return null;
+  }
+  if (!client.getHardcoverWorkEditions) {
+    throw new MetadataProvidersUnavailableError(
+      'O carregamento de Edições sob demanda não está disponível no momento.',
+    );
+  }
+
+  const raw = await client.getHardcoverWorkEditions(workId, lang);
+  if (!raw) {
+    return null;
+  }
+
+  const normalized = normalizeRawWorkWithEditions(raw, lang);
+  // Preserva também as edições em outros idiomas para alternância instantânea no cliente
+  // (Português ↔ Todos os idiomas) sem novas requisições de rede.
+  const allNormalizedEditions =
+    raw.editions.length > 0
+      ? selectAndRankEditions(
+          raw.editions.map((ed) => normalizeRawEdition(ed, normalized.work.title)),
+          {
+            lang: 'all',
+            defaultPhysicalEditionId: normalized.work.defaultPhysicalEditionId,
+            defaultCoverEditionId: normalized.work.defaultCoverEditionId,
+          },
+        ).editions
+      : normalized.editions;
+
+  const returnedEditions =
+    allNormalizedEditions.length > 0 ? allNormalizedEditions : normalized.editions;
+  // Mantém a ordem inicial e o selo isRecommended para o idioma efetivo solicitado
+  const initialRecommendedId = normalized.editions[0]?.editionId ?? null;
+  const effectiveIds = new Set(normalized.editions.map((ed) => ed.editionId));
+  const extraEditions = returnedEditions.filter((ed) => !effectiveIds.has(ed.editionId));
+  const editionsWithAllLanguages = [
+    ...normalized.editions,
+    ...extraEditions.map((ed) => ({
+      ...ed,
+      isRecommended: ed.editionId === initialRecommendedId,
+    })),
+  ];
+
+  const warning = normalized.synthesized
+    ? 'Esta Obra ainda não possui Edições detalhadas na base; exibindo os dados gerais da Obra.'
+    : undefined;
+
+  return {
+    work: normalized.work,
+    editions: editionsWithAllLanguages,
+    effectiveLang: normalized.effectiveLang,
+    providersUsed: [normalized.work.provider],
     ...(warning ? { warning } : {}),
   };
 }

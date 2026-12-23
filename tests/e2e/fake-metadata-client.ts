@@ -2,6 +2,7 @@ import {
   HardcoverUnavailableError,
   type BookMetadataClient,
   type RawExternalBook,
+  type RawExternalWorkWithEditions,
   type RawHardcoverSeriesDetection,
   type SeriesDetectionQuery,
 } from '../../src/server/metadata/types.js';
@@ -376,8 +377,150 @@ const E2E_RECOMMENDATION_CATALOG: Array<{ needle: string; book: RawExternalBook 
   },
 ];
 
+const DUNA_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
+  provider: 'hardcover',
+  workId: 'hc-work-duna',
+  title: 'Duna',
+  authors: ['Frank Herbert'],
+  synopsis: 'Uma jornada épica no planeta desértico Arrakis em disputa pela especiaria.',
+  rawCategories: ['Fiction / Science Fiction / Space Opera', 'Fiction / Classics'],
+  coverUrl: '/icon.svg?cover=duna-pt',
+  externalRating: 4.7,
+  externalRatingsCount: 3420,
+  editionsCount: 656,
+  defaultPhysicalEditionId: 'hc-ed-duna-br',
+  defaultCoverEditionId: 'hc-ed-duna-br',
+  editions: [
+    {
+      editionId: 'hc-ed-duna-br',
+      title: 'Duna',
+      subtitle: 'Edição de luxo',
+      isbn: '9788576573135',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 680,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=duna-pt',
+      readingFormat: 'fisico',
+      editionFormat: 'Capa dura',
+      usersCount: 420,
+    },
+    {
+      editionId: 'hc-ed-duna-audio',
+      title: 'Duna (Audiolivro)',
+      subtitle: null,
+      isbn: '9786555550001',
+      publisher: 'Tocalivros',
+      publishedYear: 2021,
+      totalPages: null,
+      audioSeconds: 30600,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=duna-audio',
+      readingFormat: 'audiobook',
+      editionFormat: 'Audiobook',
+      usersCount: 95,
+    },
+    {
+      editionId: 'hc-ed-duna-pt-pt',
+      title: 'Duna (Edição Portuguesa)',
+      subtitle: null,
+      isbn: '9789722351234',
+      publisher: 'Saída de Emergência',
+      publishedYear: 2019,
+      totalPages: 640,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: 'pt-PT',
+      countryCode2: 'PT',
+      countryName: 'Portugal',
+      coverUrl: '/icon.svg?cover=duna-ptpt',
+      readingFormat: 'fisico',
+      editionFormat: 'Brochura',
+      usersCount: 80,
+    },
+    {
+      editionId: 'hc-ed-duna-empty',
+      title: 'Duna (Incompleta)',
+      subtitle: null,
+      isbn: null,
+      publisher: null,
+      publishedYear: null,
+      totalPages: null,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: null,
+      coverUrl: null,
+      readingFormat: null,
+      editionFormat: null,
+      usersCount: 0,
+    },
+    {
+      editionId: 'hc-ed-dune-en',
+      title: 'Dune (English Edition)',
+      subtitle: null,
+      isbn: '9780441172719',
+      publisher: 'Ace Books',
+      publishedYear: 1990,
+      totalPages: 896,
+      audioSeconds: null,
+      language: 'en',
+      languageVariant: null,
+      countryCode2: 'US',
+      countryName: 'United States',
+      coverUrl: '/icon.svg?cover=dune-en',
+      readingFormat: 'fisico',
+      editionFormat: 'Brochura',
+      usersCount: 15200,
+    },
+  ],
+};
+
 export function createE2eFakeMetadataClient(): BookMetadataClient {
   return {
+    async searchHardcoverWorks(
+      query: string,
+      _lang: SearchLangFilter,
+    ): Promise<RawExternalWorkWithEditions[]> {
+      const norm = normalizeSearchText(query);
+
+      if (norm.includes('erro-provedores')) {
+        throw new HardcoverUnavailableError('request_failed', 'Falha simulada na Hardcover');
+      }
+      if (norm.includes('mar ceruleo')) {
+        throw new HardcoverUnavailableError(
+          'rate_limited',
+          'Limite 429 simulado na Hardcover (dispara fallback com aviso)',
+        );
+      }
+      if (norm.includes('quarto de despejo') || norm.includes('carolina maria')) {
+        throw new HardcoverUnavailableError(
+          'missing_token',
+          'Token ausente simulado na Hardcover (dispara fallback Google Books com aviso)',
+        );
+      }
+      if (norm.includes('duna') || norm.includes('dune')) {
+        return [DUNA_WORK_WITH_EDITIONS];
+      }
+      return [];
+    },
+
+    async getHardcoverWorkEditions(
+      workId: string,
+      _lang: SearchLangFilter,
+    ): Promise<RawExternalWorkWithEditions | null> {
+      if (workId === DUNA_WORK_WITH_EDITIONS.workId) {
+        return DUNA_WORK_WITH_EDITIONS;
+      }
+      return null;
+    },
+
     async searchHardcover(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]> {
       const norm = normalizeSearchText(query);
 

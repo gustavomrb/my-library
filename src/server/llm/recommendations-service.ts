@@ -341,15 +341,31 @@ async function validateAndEnrichCandidate(
   try {
     const query = `${title} ${authors[0]}`.trim();
     const searchRes = await searchBooksMetadata(ctx.metadataClient, query, langFilter);
-    const match = searchRes.results.find(
+    const matchEntry = searchRes.results.find(
       (result) =>
-        titlesLookSimilar(title, result.title) &&
-        authorsOverlap(authors, result.authors) &&
-        isAllowedLanguage(result.language, ctx.allowedLanguageSet),
+        titlesLookSimilar(title, result.recommendedEdition.title || result.work.title) &&
+        authorsOverlap(authors, result.work.authors) &&
+        isAllowedLanguage(result.recommendedEdition.language, ctx.allowedLanguageSet),
     );
-    if (!match) {
+    if (!matchEntry) {
       return null;
     }
+
+    const match = {
+      title: matchEntry.recommendedEdition.title || matchEntry.work.title,
+      authors: matchEntry.work.authors,
+      isbn: matchEntry.recommendedEdition.isbn,
+      language: matchEntry.recommendedEdition.language,
+      publisher: matchEntry.recommendedEdition.publisher,
+      publishedYear: matchEntry.recommendedEdition.publishedYear,
+      totalPages: matchEntry.recommendedEdition.totalPages,
+      synopsis: matchEntry.work.synopsis,
+      genres: matchEntry.work.genres,
+      coverUrl: matchEntry.recommendedEdition.coverUrl,
+      externalRating: matchEntry.work.externalRating,
+      externalRatingsCount: matchEntry.work.externalRatingsCount,
+      externalRatingSource: matchEntry.work.externalRatingSource,
+    };
 
     const finalTitle = match.title.trim() || title;
     const finalAuthors = match.authors.length > 0 ? match.authors : authors;

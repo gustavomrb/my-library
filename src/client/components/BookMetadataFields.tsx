@@ -84,7 +84,7 @@ export function externalBookToFormState(
     authors: candidate.authors.length > 0 ? [...candidate.authors] : [''],
     ownershipStatus: initialOwnership,
     readingStatus: 'nao_iniciado',
-    formats: [],
+    formats: candidate.readingFormat ? [candidate.readingFormat] : [],
     genres: [...candidate.genres],
     seriesName: candidate.series?.seriesName ?? '',
     seriesVolume:

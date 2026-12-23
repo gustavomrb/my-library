@@ -3,6 +3,7 @@ import type { AccountProfile, AccountProfileResponse } from '@shared/account';
 export interface ApiErrorResult {
   ok: false;
   message: string;
+  status?: number;
 }
 
 export interface ApiSuccessResult<T = void> {
@@ -56,12 +57,12 @@ export async function requestJson<T>(
     });
     if (!res.ok) {
       const message = await parseErrorMessage(res, fallbackError);
-      return { ok: false, message };
+      return { ok: false, message, status: res.status };
     }
     const data = (await res.json()) as T;
     return { ok: true, data };
   } catch {
-    return { ok: false, message: 'Não foi possível conectar ao servidor.' };
+    return { ok: false, message: 'Não foi possível conectar ao servidor.', status: 0 };
   }
 }
 
