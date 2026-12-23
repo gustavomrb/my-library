@@ -25,8 +25,16 @@ _Evitar_: Coleção, tag, etiqueta, pasta, lista
 ### Núcleo do livro
 
 **Livro**:
-Uma obra registrada na **Biblioteca**, identificada minimamente por título e ao menos um **Autor**, podendo associar-se a **Formatos**, **Gêneros**, **Prateleiras** e a uma **Série**.
-_Evitar_: Obra, exemplar, edição, item
+O registro pessoal de uma **Obra** na **Biblioteca**, identificado minimamente por título e ao menos um **Autor**, preenchido manualmente ou a partir de uma **Edição**, podendo associar-se a **Formatos**, **Gêneros**, **Prateleiras** e a uma **Série**.
+_Evitar_: Exemplar, item, registro
+
+**Obra**:
+A criação literária abstrata (independente de idioma, editora, capa ou ISBN), à qual pertencem a **Média externa** e as diferentes **Edições**.
+_Evitar_: Título, livro-base, work
+
+**Edição**:
+Uma publicação específica de uma **Obra** — com capa, idioma, editora, ano, ISBN e número de páginas próprios — apresentada para preencher ou atualizar os dados de um **Livro**, sem existir como registro separado na **Biblioteca** nem se confundir com **Formato**.
+_Evitar_: Versão, publicação, tiragem, exemplar
 
 **Autor**:
 Pessoa responsável pela autoria de um **Livro**; um **Livro** pode ter um ou mais **Autores**.
@@ -67,7 +75,7 @@ O julgamento opcional (0 ou 1 por **Livro**) atribuído pela leitora a partir do
 _Evitar_: Nota, review, classificação, resenha
 
 **Média externa**:
-Pontuação média agregada de leitores fora do aplicativo para a obra correspondente a um **Livro** ou **Recomendação**, acompanhada da quantidade de votos e da fonte de origem; refere-se à obra independentemente da edição específica e não se confunde com a **Avaliação** pessoal.
+Pontuação média agregada de leitores fora do aplicativo para a **Obra** correspondente a um **Livro** ou **Recomendação**, acompanhada da quantidade de votos e da fonte de origem; refere-se à **Obra** independentemente da **Edição** específica e não se confunde com a **Avaliação** pessoal.
 _Evitar_: Nota externa, nota da API, avaliação externa, rating
 
 **Favorito**:
