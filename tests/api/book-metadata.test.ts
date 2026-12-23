@@ -3801,4 +3801,226 @@ describe('API de busca externa de metadados e enriquecimento', () => {
       providersUsed: [],
     });
   });
+
+  it('cobre casos de borda do Ticket #48: 0 edições sem capa, todas as edições vazias, erro de rede (502) e fallback textual mínimo deduplicado', async () => {
+    const getHardcoverWorkEditions = vi.fn(async (workId: string) => {
+      if (workId === 'net-err') {
+        throw new HardcoverUnavailableError('request_failed', 'ECONNRESET');
+      }
+      if (workId === 'zero-no-cover') {
+        return {
+          provider: 'hardcover' as const,
+          workId: 'zero-no-cover',
+          title: 'Obra Sem Edições Nem Capa',
+          authors: [],
+          synopsis: null,
+          rawCategories: [],
+          coverUrl: null,
+          externalRating: null,
+          externalRatingsCount: null,
+          editionsCount: 0,
+          editions: [],
+        };
+      }
+      if (workId === 'all-empty') {
+        return {
+          provider: 'hardcover' as const,
+          workId: 'all-empty',
+          title: 'Obra Com Edições Vazias',
+          authors: ['Autor Teste'],
+          synopsis: null,
+          rawCategories: [],
+          coverUrl: null,
+          externalRating: null,
+          externalRatingsCount: null,
+          editionsCount: 2,
+          editions: [
+            {
+              editionId: 'e-1',
+              title: 'Obra Com Edições Vazias (1)',
+              subtitle: null,
+              isbn: null,
+              publisher: null,
+              publishedYear: null,
+              totalPages: null,
+              audioSeconds: null,
+              language: 'pt',
+              languageVariant: null,
+              coverUrl: null,
+              readingFormat: null,
+              editionFormat: null,
+              usersCount: 0,
+            },
+            {
+              editionId: 'e-2',
+              title: 'Obra Com Edições Vazias (2)',
+              subtitle: null,
+              isbn: null,
+              publisher: null,
+              publishedYear: null,
+              totalPages: null,
+              audioSeconds: null,
+              language: 'pt',
+              languageVariant: null,
+              coverUrl: null,
+              readingFormat: null,
+              editionFormat: null,
+              usersCount: 0,
+            },
+          ],
+        };
+      }
+      return null;
+    });
+
+    const searchOpenLibrary = vi.fn(async () => [
+      {
+        provider: 'open_library' as const,
+        externalId: 'ol-1',
+        title: 'Título Único',
+        authors: [],
+        isbn: null,
+        language: null,
+        publisher: null,
+        publishedYear: null,
+        totalPages: null,
+        synopsis: null,
+        rawCategories: [],
+        coverUrl: null,
+        externalRating: null,
+        externalRatingsCount: null,
+      },
+      // Duplicata por título + primeiro autor normalizados (sem ISBN)
+      {
+        provider: 'open_library' as const,
+        externalId: 'ol-dup-title',
+        title: 'titulo unico',
+        authors: [],
+        isbn: null,
+        language: null,
+        publisher: 'Ignorada',
+        publishedYear: null,
+        totalPages: null,
+        synopsis: null,
+        rawCategories: [],
+        coverUrl: null,
+        externalRating: null,
+        externalRatingsCount: null,
+      },
+      // Duplicata por ISBN
+      {
+        provider: 'open_library' as const,
+        externalId: 'ol-isbn-1',
+        title: 'Outro Livro',
+        authors: ['Ana Silva'],
+        isbn: '978-85-0000-001-1',
+        language: 'en',
+        publisher: 'Editora A',
+        publishedYear: 2020,
+        totalPages: null,
+        synopsis: null,
+        rawCategories: [],
+        coverUrl: null,
+        externalRating: null,
+        externalRatingsCount: null,
+      },
+      {
+        provider: 'open_library' as const,
+        externalId: 'ol-isbn-2',
+        title: 'Outro Livro (Edição 2)',
+        authors: ['Ana Silva'],
+        isbn: '9788500000011',
+        language: 'en',
+        publisher: 'Editora B',
+        publishedYear: 2021,
+        totalPages: null,
+        synopsis: null,
+        rawCategories: [],
+        coverUrl: null,
+        externalRating: null,
+        externalRatingsCount: null,
+      },
+      // Sem título -> descartado
+      {
+        provider: 'open_library' as const,
+        externalId: 'ol-blank',
+        title: '   ',
+        authors: ['Sem Título'],
+        isbn: null,
+        language: null,
+        publisher: null,
+        publishedYear: null,
+        totalPages: null,
+        synopsis: null,
+        rawCategories: [],
+        coverUrl: null,
+        externalRating: null,
+        externalRatingsCount: null,
+      },
+    ]);
+
+    const client = createFakeClient({
+      getHardcoverWorkEditions,
+      searchOpenLibrary,
+    });
+    const { app, cookie } = await setupAuthenticated(client);
+
+    // Erro de rede (request_failed) retorna 502 (distinto de 429 rate-limit)
+    const netErrRes = await app.request('/api/books/works/hardcover/net-err/editions', {
+      headers: { cookie },
+    });
+    expect(netErrRes.status).toBe(502);
+
+    // 0 edições sem capa sintetiza 1 edição de contingência com aviso discreto
+    const zeroRes = await app.request('/api/books/works/hardcover/zero-no-cover/editions?lang=pt', {
+      headers: { cookie },
+    });
+    expect(zeroRes.status).toBe(200);
+    const zeroBody = (await zeroRes.json()) as BookWorkEditionsResponse;
+    expect(zeroBody.editions).toHaveLength(1);
+    expect(zeroBody.editions[0]).toMatchObject({
+      editionId: 'work-zero-no-cover',
+      title: 'Obra Sem Edições Nem Capa',
+      coverUrl: null,
+      isRecommended: true,
+    });
+    expect(zeroBody.warning).toBeTruthy();
+
+    // Todas as edições vazias permanecem visíveis
+    const allEmptyRes = await app.request('/api/books/works/hardcover/all-empty/editions?lang=pt', {
+      headers: { cookie },
+    });
+    expect(allEmptyRes.status).toBe(200);
+    const allEmptyBody = (await allEmptyRes.json()) as BookWorkEditionsResponse;
+    expect(allEmptyBody.editions).toHaveLength(2);
+    expect(allEmptyBody.editions.every((e) => e.coverUrl === null && e.isbn === null && e.publisher === null)).toBe(true);
+
+    // Fallback textual: aceita apenas title, deduplica por ISBN e título+primeiro autor, modela 1 Obra = 1 Edição
+    const searchRes = await app.request('/api/books/search?q=fallback&lang=all', {
+      headers: { cookie },
+    });
+    expect(searchRes.status).toBe(200);
+    const searchBody = (await searchRes.json()) as BookSearchResponse;
+    expect(searchBody.providersUsed).toEqual(['open_library']);
+    expect(searchBody.results).toHaveLength(2);
+    expect(searchBody.results[0]?.work).toMatchObject({
+      provider: 'open_library',
+      title: 'Título Único',
+      authors: [],
+      externalRating: null,
+      editionsCount: 1,
+    });
+    expect(searchBody.results[0]?.recommendedEdition).toMatchObject({
+      title: 'Título Único',
+      coverUrl: null,
+      isbn: null,
+      publisher: null,
+      publishedYear: null,
+      totalPages: null,
+      editionFormat: null,
+      usersCount: null,
+    });
+    expect(searchBody.results[1]?.recommendedEdition.isbn).toBe('9788500000011');
+    expect(searchBody.results[1]?.work.title).toBe('Outro Livro');
+  });
 });

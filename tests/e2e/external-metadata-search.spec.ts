@@ -375,3 +375,142 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   ).toHaveValue('Caderno inesquecível e necessário.');
   await expect(page.getByRole('img', { name: 'Capa de Quarto de Despejo' })).toBeVisible();
 });
+
+test('degradação graciosa do seletor de Edições: 429/rede/offline com Tentar novamente, 0 edições, todas vazias, 1 edição sem toggle, fallback título-apenas e busca vazia', async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  await page.goto('/adicionar');
+
+  const searchInput = page.getByLabel('Buscar por título, Autor ou ISBN');
+  const searchButton = page.getByRole('button', { name: 'Buscar', exact: true });
+  const resultsList = page.getByRole('list', { name: 'Resultados da busca externa' });
+  const editionsGroup = page.getByRole('radiogroup', { name: 'Edições disponíveis' });
+  const workSummary = page.getByRole('region', { name: 'Resumo da Obra' });
+
+  // 1. Modo degradado por rate-limit (429) com recuperação ao clicar em "Tentar novamente"
+  let attempts429 = 0;
+  await page.route('**/api/books/works/hardcover/hc-work-duna/editions*', async (route) => {
+    attempts429 += 1;
+    if (attempts429 === 1) {
+      await route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Rate limit exceeded' }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await searchInput.fill('Duna');
+  await searchButton.click();
+  await resultsList.getByRole('button', { name: 'Escolher', exact: true }).first().click();
+
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await expect(page.getByRole('status')).toContainText(/limite de consultas/i);
+  await expect(editionsGroup.getByRole('radio')).toHaveCount(1);
+  await expect(editionsGroup).toContainText('Aleph');
+
+  const retryButton = page.getByRole('button', { name: 'Tentar novamente' });
+  await expect(retryButton).toBeVisible();
+  await retryButton.click();
+
+  await expect(editionsGroup).toContainText('Tocalivros');
+  await expect(retryButton).toBeHidden();
+  await page.unroute('**/api/books/works/hardcover/hc-work-duna/editions*');
+
+  // 2. Modo degradado por erro de rede com mensagem distinta e botão "Tentar novamente"
+  await page.getByRole('button', { name: 'Voltar para busca' }).click();
+  await page.route('**/api/books/works/hardcover/hc-work-edicoes-vazias/editions*', async (route) => {
+    await route.abort('failed');
+  });
+
+  await searchInput.fill('edicoes-vazias');
+  await searchButton.click();
+  await resultsList.getByRole('button', { name: 'Escolher', exact: true }).first().click();
+
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await expect(page.getByRole('status')).toContainText(/erro de rede/i);
+  await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
+
+  // Remove erro de rede -> "Tentar novamente" carrega as 2 edições vazias com aviso de dados incompletos e capa tipográfica
+  await page.unroute('**/api/books/works/hardcover/hc-work-edicoes-vazias/editions*');
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(editionsGroup.getByRole('radio')).toHaveCount(2);
+  await expect(page.getByRole('status')).toContainText(/dados incompletos/i);
+  await expect(workSummary.getByRole('group', { name: 'Idioma das Edições' })).toBeHidden();
+
+  // 3. Modo offline ao abrir Edições de uma Obra já em memória
+  await page.getByRole('button', { name: 'Voltar para busca' }).click();
+  await searchInput.fill('obra-sem-edicoes');
+  await searchButton.click();
+  await expect(resultsList.getByRole('heading', { name: 'Obra Sem Edições' })).toBeVisible();
+
+  await context.setOffline(true);
+  await resultsList.getByRole('button', { name: 'Escolher', exact: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  const offlineBanner = page.getByRole('status').filter({ hasText: /sem conexão/i });
+  await expect(offlineBanner).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
+
+  // Reconecta e tenta novamente -> sintetiza 1 edição de contingência com apenas 1 aviso discreto e sem toggle de idioma
+  await context.setOffline(false);
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(editionsGroup.getByRole('radio')).toHaveCount(1);
+  await expect(workSummary).toContainText('Autor não informado');
+  await expect(workSummary.getByRole('group', { name: 'Idioma das Edições' })).toBeHidden();
+  await expect(page.getByRole('status')).toHaveCount(1);
+  await expect(page.getByRole('status')).toContainText(/não possui Edições detalhadas/i);
+
+  // 4. Obra com apenas 1 edição em inglês (0 PT) oculta o toggle de idioma
+  await page.getByRole('button', { name: 'Voltar para busca' }).click();
+  const langGroup = page.getByRole('group', { name: 'Idioma da busca' });
+  await langGroup.getByRole('button', { name: 'Todos os idiomas' }).click();
+  await searchInput.fill('edicao-unica');
+  await searchButton.click();
+  await resultsList.getByRole('button', { name: 'Escolher', exact: true }).first().click();
+
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await expect(editionsGroup.getByRole('radio')).toHaveCount(1);
+  await expect(workSummary.getByRole('group', { name: 'Idioma das Edições' })).toBeHidden();
+
+  // 5. Fallback textual Open Library (1 Obra = 1 Edição) com apenas title -> NÃO chama endpoint de edições
+  let fallbackEditionEndpointCalled = false;
+  page.on('request', (req) => {
+    if (req.url().includes('/api/books/works/open_library')) {
+      fallbackEditionEndpointCalled = true;
+    }
+  });
+
+  await page.getByRole('button', { name: 'Voltar para busca' }).click();
+  await searchInput.fill('titulo-apenas');
+  await searchButton.click();
+
+  await expect(resultsList.getByRole('heading', { name: 'Registro Apenas Título' })).toBeVisible();
+  await expect(resultsList).toContainText('Autor não informado');
+  await resultsList.getByRole('button', { name: 'Escolher', exact: true }).first().click();
+
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await expect(workSummary).toContainText('Autor não informado');
+  await expect(workSummary.getByRole('group', { name: 'Idioma das Edições' })).toBeHidden();
+  await expect(editionsGroup.getByRole('radio')).toHaveCount(1);
+  expect(fallbackEditionEndpointCalled).toBe(false);
+
+  // 6. Busca textual vazia em Português oferece "Tentar em Todos os idiomas" e "Cadastrar manualmente"
+  await page.getByRole('button', { name: 'Voltar para busca' }).click();
+  await langGroup.getByRole('button', { name: 'Português' }).click();
+  await searchInput.fill('consulta-totalmente-inexistente');
+  await searchButton.click();
+
+  await expect(page.getByRole('heading', { name: 'Nenhum resultado encontrado' })).toBeVisible();
+  const tryAllBtn = page.getByRole('button', { name: 'Tentar em Todos os idiomas' });
+  await expect(tryAllBtn).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cadastrar manualmente' }).last()).toBeVisible();
+
+  await tryAllBtn.click();
+  await expect(langGroup.getByRole('button', { name: 'Todos os idiomas', pressed: true })).toBeVisible();
+  await expect(tryAllBtn).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Cadastrar manualmente' }).last()).toBeVisible();
+});

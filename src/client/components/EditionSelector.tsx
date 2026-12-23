@@ -162,16 +162,19 @@ export function EditionSelector({
     ? normalizeEditionFormat(selectedEdition.editionFormat, selectedEdition.readingFormat)
     : null;
 
-  const hasPtEditions = editions.some((e) => e.language === PORTUGUESE_LANGUAGE_LABEL);
+  const hasPortugueseEditions = editions.some(
+    (e) => e.language === PORTUGUESE_LANGUAGE_LABEL,
+  );
   const fellBackMessage =
-    matchIsbn && hasPtEditions
+    matchIsbn && hasPortugueseEditions
       ? 'O ISBN informado corresponde a uma Edição em outro idioma. Exibindo todos os idiomas.'
       : 'Não encontramos Edições em português para esta Obra. Exibindo todos os idiomas.';
 
   const showLanguageToggle =
     !loading &&
-    (ranked.hasOtherLanguages || ranked.fellBackToAll) &&
-    editions.some((e) => e.language !== null);
+    editions.length > 1 &&
+    hasPortugueseEditions &&
+    ranked.hasOtherLanguages;
 
   return (
     <div className="space-y-5 max-w-[760px]">
@@ -266,11 +269,11 @@ export function EditionSelector({
 
       {noticeBanner}
 
-      {!loading && ranked.fellBackToAll && (
+      {!loading && !noticeBanner && ranked.fellBackToAll && (
         <StatusBanner tone="info" message={fellBackMessage} />
       )}
 
-      {!loading && ranked.allEditionsEmpty && visibleEditions.length > 0 && (
+      {!loading && !noticeBanner && ranked.allEditionsEmpty && visibleEditions.length > 0 && (
         <StatusBanner
           tone="info"
           message="As Edições disponíveis estão com dados incompletos (sem capa, ISBN ou editora). Você ainda pode continuar e complementar manualmente."

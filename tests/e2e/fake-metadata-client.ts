@@ -482,6 +482,117 @@ const DUNA_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
   ],
 };
 
+const WORK_WITHOUT_EDITIONS: RawExternalWorkWithEditions = {
+  provider: 'hardcover',
+  workId: 'hc-work-sem-edicoes',
+  title: 'Obra Sem Edições',
+  authors: [],
+  synopsis: null,
+  rawCategories: [],
+  coverUrl: null,
+  externalRating: null,
+  externalRatingsCount: null,
+  editionsCount: 0,
+  editions: [],
+};
+
+const WORK_ALL_EMPTY_EDITIONS: RawExternalWorkWithEditions = {
+  provider: 'hardcover',
+  workId: 'hc-work-edicoes-vazias',
+  title: 'Obra Edições Vazias',
+  authors: ['Autora Exemplo'],
+  synopsis: null,
+  rawCategories: [],
+  coverUrl: null,
+  externalRating: null,
+  externalRatingsCount: null,
+  editionsCount: 2,
+  editions: [
+    {
+      editionId: 'hc-ed-empty-1',
+      title: 'Obra Edições Vazias (1)',
+      subtitle: null,
+      isbn: null,
+      publisher: null,
+      publishedYear: null,
+      totalPages: null,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: null,
+      coverUrl: null,
+      readingFormat: null,
+      editionFormat: null,
+      usersCount: 0,
+    },
+    {
+      editionId: 'hc-ed-empty-2',
+      title: 'Obra Edições Vazias (2)',
+      subtitle: null,
+      isbn: null,
+      publisher: null,
+      publishedYear: null,
+      totalPages: null,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: null,
+      coverUrl: null,
+      readingFormat: null,
+      editionFormat: null,
+      usersCount: 0,
+    },
+  ],
+};
+
+const WORK_SINGLE_EN_EDITION: RawExternalWorkWithEditions = {
+  provider: 'hardcover',
+  workId: 'hc-work-edicao-unica',
+  title: 'Only English Work',
+  authors: ['Jane Doe'],
+  synopsis: null,
+  rawCategories: [],
+  coverUrl: '/icon.svg?cover=only-en',
+  externalRating: 4.2,
+  externalRatingsCount: 150,
+  editionsCount: 1,
+  editions: [
+    {
+      editionId: 'hc-ed-only-en',
+      title: 'Only English Edition',
+      subtitle: null,
+      isbn: '9780000000002',
+      publisher: 'Penguin',
+      publishedYear: 2022,
+      totalPages: 320,
+      audioSeconds: null,
+      language: 'en',
+      languageVariant: null,
+      countryCode2: 'US',
+      countryName: 'United States',
+      coverUrl: '/icon.svg?cover=only-en',
+      readingFormat: 'fisico',
+      editionFormat: 'Brochura',
+      usersCount: 120,
+    },
+  ],
+};
+
+const OPEN_LIBRARY_TITLE_ONLY: RawExternalBook = {
+  provider: 'open_library',
+  externalId: '/works/OL-titulo-apenas',
+  title: 'Registro Apenas Título',
+  authors: [],
+  isbn: null,
+  language: null,
+  publisher: null,
+  publishedYear: null,
+  totalPages: null,
+  synopsis: null,
+  rawCategories: [],
+  coverUrl: null,
+  externalRating: null,
+  externalRatingsCount: null,
+};
+
 export function createE2eFakeMetadataClient(): BookMetadataClient {
   return {
     async searchHardcoverWorks(
@@ -505,6 +616,15 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
           'Token ausente simulado na Hardcover (dispara fallback Google Books com aviso)',
         );
       }
+      if (norm.includes('obra-sem-edicoes')) {
+        return [WORK_WITHOUT_EDITIONS];
+      }
+      if (norm.includes('edicoes-vazias')) {
+        return [WORK_ALL_EMPTY_EDITIONS];
+      }
+      if (norm.includes('edicao-unica')) {
+        return [WORK_SINGLE_EN_EDITION];
+      }
       if (norm.includes('duna') || norm.includes('dune')) {
         return [DUNA_WORK_WITH_EDITIONS];
       }
@@ -517,6 +637,15 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
     ): Promise<RawExternalWorkWithEditions | null> {
       if (workId === DUNA_WORK_WITH_EDITIONS.workId) {
         return DUNA_WORK_WITH_EDITIONS;
+      }
+      if (workId === WORK_WITHOUT_EDITIONS.workId) {
+        return WORK_WITHOUT_EDITIONS;
+      }
+      if (workId === WORK_ALL_EMPTY_EDITIONS.workId) {
+        return WORK_ALL_EMPTY_EDITIONS;
+      }
+      if (workId === WORK_SINGLE_EN_EDITION.workId) {
+        return WORK_SINGLE_EN_EDITION;
       }
       return null;
     },
@@ -721,6 +850,9 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       }
       if (norm.includes('mar ceruleo')) {
         return [MAR_CERULEO_OL];
+      }
+      if (norm.includes('titulo-apenas')) {
+        return [OPEN_LIBRARY_TITLE_ONLY];
       }
       return [];
     },

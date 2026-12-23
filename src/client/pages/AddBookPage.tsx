@@ -139,6 +139,7 @@ interface EditionsSessionState {
   selectedEditionId: string;
   loading: boolean;
   notice: string | null;
+  degraded: boolean;
 }
 
 type PendingCoverState =
@@ -650,37 +651,21 @@ export function AddBookPage() {
     [libraryBooks, openIsbnEditionsSession],
   );
 
-  function handleOpenWorkEditions(entry: ExternalWorkSearchResult) {
-    cancelExternalSelection();
-    setFeedback(null);
-    const shouldFetchOnDemand = entry.work.provider === 'hardcover';
+  function loadWorkEditions(work: ExternalWork, requestLang: SearchLangFilter) {
     const requestId = ++editionsRequestIdRef.current;
 
-    setEditionsSession({
-      work: entry.work,
-      providersUsed: entry.providersUsed,
-      editions: [entry.recommendedEdition],
-      fallbackEdition: entry.recommendedEdition,
-      lang,
-      selectedEditionId: entry.recommendedEdition.editionId,
-      loading: shouldFetchOnDemand,
-      notice: null,
-    });
-    setMode('editions');
-
-    if (!shouldFetchOnDemand) {
-      return;
-    }
-
-    void fetchWorkEditions(entry.work.provider, entry.work.workId, lang).then((res) => {
+    void fetchWorkEditions(work.provider, work.workId, requestLang).then((res) => {
       if (requestId !== editionsRequestIdRef.current) return;
       if (!res.ok) {
         setEditionsSession((prev) =>
           prev
             ? {
                 ...prev,
+                editions: [prev.fallbackEdition],
+                selectedEditionId: prev.fallbackEdition.editionId,
                 loading: false,
                 notice: res.message,
+                degraded: true,
               }
             : prev,
         );
@@ -698,9 +683,43 @@ export function AddBookPage() {
           selectedEditionId: firstId,
           loading: false,
           notice: res.data.warning ?? null,
+          degraded: false,
         };
       });
     });
+  }
+
+  function handleOpenWorkEditions(entry: ExternalWorkSearchResult) {
+    cancelExternalSelection();
+    setFeedback(null);
+    const shouldFetchOnDemand = entry.work.provider === 'hardcover';
+
+    setEditionsSession({
+      work: entry.work,
+      providersUsed: entry.providersUsed,
+      editions: [entry.recommendedEdition],
+      fallbackEdition: entry.recommendedEdition,
+      lang,
+      selectedEditionId: entry.recommendedEdition.editionId,
+      loading: shouldFetchOnDemand,
+      notice: null,
+      degraded: false,
+    });
+    setMode('editions');
+
+    if (!shouldFetchOnDemand) {
+      return;
+    }
+
+    loadWorkEditions(entry.work, lang);
+  }
+
+  function handleRetryWorkEditions() {
+    if (!editionsSession) return;
+    setEditionsSession((prev) =>
+      prev ? { ...prev, loading: true, notice: null, degraded: false } : prev,
+    );
+    loadWorkEditions(editionsSession.work, editionsSession.lang);
   }
 
   function handleConfirmSelectedEdition(edition: ExternalEdition) {
@@ -1085,7 +1104,21 @@ export function AddBookPage() {
           }
           noticeBanner={
             editionsSession.notice ? (
-              <StatusBanner tone="info" message={editionsSession.notice} />
+              <StatusBanner
+                tone="info"
+                message={editionsSession.notice}
+                action={
+                  editionsSession.degraded ? (
+                    <button
+                      type="button"
+                      onClick={handleRetryWorkEditions}
+                      className="min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--surface)] text-[var(--accent-dark)] border border-[var(--border-strong)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                    >
+                      Tentar novamente
+                    </button>
+                  ) : undefined
+                }
+              />
             ) : undefined
           }
           inlineControls={
