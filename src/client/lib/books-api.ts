@@ -49,11 +49,17 @@ export function clearEditionsSessionCache(): void {
   workEditionsCache.clear();
 }
 
+export type WorkEditionsErrorKind = 'rate_limited' | 'offline' | 'network' | 'request_failed';
+
+export type FetchWorkEditionsResult =
+  | { ok: true; data: BookWorkEditionsResponse }
+  | { ok: false; kind: WorkEditionsErrorKind; message: string; status?: number };
+
 export async function fetchWorkEditions(
   provider: MetadataProvider,
   workId: string,
   lang: SearchLangFilter = 'pt',
-): Promise<ApiResult<BookWorkEditionsResponse>> {
+): Promise<FetchWorkEditionsResult> {
   const cacheKey = buildWorkEditionsCacheKey(provider, workId);
   const cached = workEditionsCache.get(cacheKey);
   if (cached) {
@@ -63,8 +69,9 @@ export async function fetchWorkEditions(
   if (!isAppOnline()) {
     return {
       ok: false,
+      kind: 'offline',
       status: 0,
-      message: 'Você está sem conexão. Não foi possível carregar as outras Edições desta Obra.',
+      message: 'Você está sem conexão. Exibindo a Edição recomendada já carregada.',
     };
   }
 
@@ -76,8 +83,36 @@ export async function fetchWorkEditions(
   );
   if (result.ok) {
     workEditionsCache.set(cacheKey, result.data);
+    return result;
   }
-  return result;
+
+  if (result.status === 429) {
+    return {
+      ok: false,
+      kind: 'rate_limited',
+      status: 429,
+      message:
+        'Limite de consultas da Hardcover atingido temporariamente. Exibindo a Edição recomendada já carregada.',
+    };
+  }
+
+  if (result.status === 0) {
+    return {
+      ok: false,
+      kind: 'network',
+      status: 0,
+      message:
+        'Erro de rede ao consultar a Hardcover. Exibindo a Edição recomendada já carregada.',
+    };
+  }
+
+  return {
+    ok: false,
+    kind: 'request_failed',
+    status: result.status,
+    message:
+      'Não foi possível carregar as outras Edições da Hardcover no momento. Exibindo a Edição recomendada já carregada.',
+  };
 }
 
 export async function searchExternalBooks(

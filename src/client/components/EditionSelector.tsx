@@ -8,6 +8,7 @@ import {
 } from '@shared/editions';
 import {
   formatMetadataProviderLabel,
+  PORTUGUESE_LANGUAGE_LABEL,
   type ExternalEdition,
   type ExternalWork,
   type SearchLangFilter,
@@ -158,10 +159,14 @@ export function EditionSelector({
     ? normalizeEditionFormat(selectedEdition.editionFormat, selectedEdition.readingFormat)
     : null;
 
+  const hasPortugueseEditions = editions.some(
+    (e) => e.language === PORTUGUESE_LANGUAGE_LABEL,
+  );
   const showLanguageToggle =
     !loading &&
-    (ranked.hasOtherLanguages || ranked.fellBackToAll) &&
-    editions.some((e) => e.language !== null);
+    editions.length > 1 &&
+    hasPortugueseEditions &&
+    ranked.hasOtherLanguages;
 
   return (
     <div className="space-y-5 max-w-[760px]">
@@ -256,14 +261,14 @@ export function EditionSelector({
 
       {noticeBanner}
 
-      {!loading && ranked.fellBackToAll && (
+      {!loading && !noticeBanner && ranked.fellBackToAll && (
         <StatusBanner
           tone="info"
           message="Não encontramos Edições em português para esta Obra. Exibindo todos os idiomas."
         />
       )}
 
-      {!loading && ranked.allEditionsEmpty && visibleEditions.length > 0 && (
+      {!loading && !noticeBanner && ranked.allEditionsEmpty && visibleEditions.length > 0 && (
         <StatusBanner
           tone="info"
           message="As Edições disponíveis estão com dados incompletos (sem capa, ISBN ou editora). Você ainda pode continuar e complementar manualmente."
