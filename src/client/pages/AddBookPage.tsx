@@ -451,6 +451,7 @@ export function AddBookPage() {
         selectedEditionId: matchedEdition.editionId,
         loading: false,
         notice: data.warning ?? null,
+        degraded: false,
       });
       setMode('editions');
     },
