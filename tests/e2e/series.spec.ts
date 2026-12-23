@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const API_ORIGIN = 'http://127.0.0.1:4101';
+const API_ORIGIN = process.env.E2E_API_PORT
+  ? `http://127.0.0.1:${process.env.E2E_API_PORT}`
+  : 'http://127.0.0.1:4101';
 const USER_EMAIL = 'leitora@exemplo.com';
 const INITIAL_PASSWORD = 'SenhaInicial123!';
 
@@ -23,11 +25,16 @@ test('detecção em segundo plano em /adicionar, busca por Série, ordenação d
   await signIn(page);
 
   // 1. Em /adicionar, busca "Duna" e escolhe a Obra + Edição recomendada:
-  //    a busca textual é enxuta (sem árvore de Série) e resolve POST /api/series/detect sob demanda ao confirmar a Edição
-  let detectCallsDuringSelection = 0;
-  const onRequest = (req: { method: () => string; url: () => string }) => {
+  //    a busca textual é enxuta (sem árvore de Série) e resolve POST /api/series/detect sob demanda
+  //    com externalWorkId da Hardcover ao confirmar a Edição
+  const detectBodies: Array<Record<string, unknown>> = [];
+  const onRequest = (req: {
+    method: () => string;
+    url: () => string;
+    postDataJSON: () => unknown;
+  }) => {
     if (req.method() === 'POST' && req.url().includes('/api/series/detect')) {
-      detectCallsDuringSelection += 1;
+      detectBodies.push(req.postDataJSON() as Record<string, unknown>);
     }
   };
   page.on('request', onRequest);
@@ -38,13 +45,14 @@ test('detecção em segundo plano em /adicionar, busca por Série, ordenação d
   await expect(page.getByRole('heading', { name: 'Duna' })).toBeVisible();
   await page.getByRole('button', { name: 'Escolher' }).first().click();
   await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
-  expect(detectCallsDuringSelection).toBe(0);
+  expect(detectBodies).toHaveLength(0);
   await page.getByRole('region', { name: 'Edição escolhida' }).getByRole('button', { name: /Continuar/ }).click();
 
   await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
-  await expect(page.getByLabel('Volume')).toHaveValue('1');
+  await expect(page.getByRole('textbox', { name: 'Volume' })).toHaveValue('1');
   await expect(page.getByText('Sugerido', { exact: true })).toBeVisible();
-  expect(detectCallsDuringSelection).toBe(1);
+  expect(detectBodies).toHaveLength(1);
+  expect(detectBodies[0]?.externalWorkId).toBe('hc-work-duna');
   page.off('request', onRequest);
 
   await page.getByRole('button', { name: 'Salvar Livro' }).click();
@@ -86,16 +94,28 @@ test('detecção em segundo plano em /adicionar, busca por Série, ordenação d
     'Apêndice de Arrakis',
   ]);
 
-  // 4. Adiciona volume faltante "Messias de Duna" à Lista de desejos diretamente da Série
+  // 4. Adiciona volume faltante "Messias de Duna" à Lista de desejos via modal Escolher Edição
+  //    (escolhendo E-book para validar pré-preenchimento de Formato e vínculo da Série)
   const messiasCard = page.getByRole('article', {
     name: 'Volume fora da Biblioteca: Messias de Duna',
   });
   await messiasCard.getByRole('button', { name: '+ Lista de desejos' }).click();
+  const wishlistDialog = page.getByRole('dialog', { name: 'Escolher Edição' });
+  await expect(wishlistDialog).toBeVisible();
   await expect(
-    page.getByText('"Messias de Duna" adicionado à Lista de desejos.'),
+    wishlistDialog.getByRole('radio', { name: /Messias de Duna \(E-book\)/ }),
+  ).toBeVisible();
+  await wishlistDialog.getByRole('radio', { name: /Messias de Duna \(E-book\)/ }).click();
+  await wishlistDialog
+    .getByRole('region', { name: 'Edição escolhida' })
+    .getByRole('button', { name: /Lista de desejos/ })
+    .click();
+  await expect(
+    page.getByText('"Messias de Duna (E-book)" adicionado à Lista de desejos.'),
   ).toBeVisible();
   await expect(messiasCard).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /Messias de Duna/ })).toBeVisible();
+  const messiasLink = page.getByRole('link', { name: /Messias de Duna \(E-book\)/ });
+  await expect(messiasLink).toBeVisible();
 
   // 5. Dispensa referência incorreta "Apêndice de Arrakis"
   const apendiceCard = page.getByRole('article', {
@@ -105,15 +125,42 @@ test('detecção em segundo plano em /adicionar, busca por Série, ordenação d
   await expect(page.getByText('"Apêndice de Arrakis" dispensado desta Série.')).toBeVisible();
   await expect(apendiceCard).toHaveCount(0);
 
-  // 6. Clica "+ Adicionar" em "Prelúdio de Arrakis" (vol 0,5) e confirma em /adicionar
+  // 6. Clica "+ Adicionar" em "Prelúdio de Arrakis" (vol 0,5, sem externalWorkId nem ISBN):
+  //    abre Escolher Edição em fallback sem bloqueio, preserva Série/volume/No acervo e não sobrescreve via auto-detecção
+  let prefillDetectCalls = 0;
+  const onPrefillRequest = (req: { method: () => string; url: () => string }) => {
+    if (req.method() === 'POST' && req.url().includes('/api/series/detect')) {
+      prefillDetectCalls += 1;
+    }
+  };
+  page.on('request', onPrefillRequest);
   const preludioCard = page.getByRole('article', {
     name: 'Volume fora da Biblioteca: Prelúdio de Arrakis',
   });
   await preludioCard.getByRole('button', { name: '+ Adicionar' }).click();
   await expect(page).toHaveURL(/\/adicionar/);
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: /dados básicos/i }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Buscar esta Obra por título e Autor' }),
+  ).toBeVisible();
+  await page
+    .getByRole('region', { name: 'Edição escolhida' })
+    .getByRole('button', { name: /Continuar/ })
+    .click();
+
+  await expect(page.getByRole('heading', { name: 'Confirmar Livro' })).toBeVisible();
   await expect(page.getByLabel(/^Título/)).toHaveValue('Prelúdio de Arrakis');
   await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
   await expect(page.getByLabel('Volume')).toHaveValue('0,5');
+  await expect(page.getByRole('button', { name: 'No acervo' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(prefillDetectCalls).toBe(0);
+  page.off('request', onPrefillRequest);
   await page.getByRole('button', { name: 'Salvar Livro' }).click();
   await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
 
@@ -277,4 +324,134 @@ test('detecção sob demanda de Série ao confirmar Edição permite limpar ou a
   ).toBeVisible();
 
   expect(detectCalls).toBe(2);
+});
+
+test('volumes conhecidos: + Adicionar com externalWorkId pré-preenche Formato e Série sem auto-detecção, volume legado faz fallback por ISBN e 429 não bloqueia', async ({
+  page,
+  request,
+}) => {
+  await signIn(page);
+
+  // 1. Cria Série com volume conhecido via Hardcover (Messias), volume legado sem externalWorkId (apenas ISBN)
+  //    e volume cujo Work ID retorna 429
+  const signInCookies = await page.context().cookies();
+  const cookieHeader = signInCookies.map((c) => `${c.name}=${c.value}`).join('; ');
+
+  const createRes = await request.post(`${API_ORIGIN}/api/books`, {
+    headers: { 'content-type': 'application/json', cookie: cookieHeader },
+    data: {
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      language: 'Português',
+      seriesName: 'Crônicas de Duna',
+      seriesVolume: 1,
+      seriesKnownVolumes: [
+        {
+          title: 'Messias de Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 2,
+          isbn: '9788576573142',
+          externalProvider: 'hardcover',
+          externalWorkId: 'hc-work-messias',
+        },
+        {
+          title: 'Messias Legado',
+          authors: ['Frank Herbert'],
+          volumeNumber: 3,
+          isbn: '9788576573142',
+        },
+        {
+          title: 'Volume Com Rate Limit',
+          authors: ['Frank Herbert'],
+          volumeNumber: 4,
+          isbn: null,
+          externalProvider: 'hardcover',
+          externalWorkId: 'hc-work-rate-limit',
+        },
+      ],
+    },
+  });
+  expect(createRes.ok()).toBe(true);
+  const created = (await createRes.json()) as { book: { seriesId: string } };
+  const seriesUrl = `/biblioteca/series/${created.book.seriesId}`;
+
+  // 2. + Adicionar em volume com externalWorkId: abre direto em Escolher Edição,
+  //    escolhe E-book, preserva No acervo + Formato E-book + Série + volume sem auto-detecção
+  let detectCalls = 0;
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().includes('/api/series/detect')) {
+      detectCalls += 1;
+    }
+  });
+
+  await page.goto(seriesUrl);
+  await page
+    .getByRole('article', { name: 'Volume fora da Biblioteca: Messias de Duna' })
+    .getByRole('button', { name: '+ Adicionar' })
+    .click();
+
+  await expect(page).toHaveURL(/\/adicionar/);
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await page.getByRole('radio', { name: /Messias de Duna \(E-book\)/ }).click();
+  await page
+    .getByRole('region', { name: 'Edição escolhida' })
+    .getByRole('button', { name: /Continuar/ })
+    .click();
+
+  await expect(page.getByRole('heading', { name: 'Confirmar Livro' })).toBeVisible();
+  await expect(page.getByLabel(/^Título/)).toHaveValue('Messias de Duna (E-book)');
+  await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
+  await expect(page.getByLabel('Volume')).toHaveValue('2');
+  await expect(page.getByRole('button', { name: 'No acervo' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: 'E-book' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(detectCalls).toBe(0);
+
+  await page.getByRole('button', { name: 'Salvar Livro' }).click();
+  await expect(page).toHaveURL(/\/livros\/[0-9a-f-]+$/);
+  await expect(page.getByRole('link', { name: /Crônicas de Duna · Vol\. 2/ })).toBeVisible();
+
+  // 3. Volume legado sem externalWorkId: faz fallback por ISBN no modal + Lista de desejos
+  await page.goto(seriesUrl);
+  await page
+    .getByRole('article', { name: 'Volume fora da Biblioteca: Messias Legado' })
+    .getByRole('button', { name: '+ Lista de desejos' })
+    .click();
+
+  const legacyDialog = page.getByRole('dialog', { name: 'Escolher Edição' });
+  await expect(legacyDialog).toBeVisible();
+  await expect(
+    legacyDialog.getByRole('radio', { name: /Messias de Duna \(E-book\)/ }),
+  ).toBeVisible();
+  await legacyDialog.getByRole('button', { name: 'Fechar' }).click();
+
+  // 4. Volume com erro 429 na Hardcover: exibe aviso + Tentar novamente + atalho, mas permite prosseguir sem bloquear
+  await page
+    .getByRole('article', { name: 'Volume fora da Biblioteca: Volume Com Rate Limit' })
+    .getByRole('button', { name: '+ Lista de desejos' })
+    .click();
+
+  const rateLimitDialog = page.getByRole('dialog', { name: 'Escolher Edição' });
+  await expect(rateLimitDialog).toBeVisible();
+  await expect(
+    rateLimitDialog.getByRole('status').filter({ hasText: /Hardcover/ }),
+  ).toBeVisible();
+  await expect(
+    rateLimitDialog.getByRole('button', { name: 'Tentar novamente' }),
+  ).toBeVisible();
+  await expect(
+    rateLimitDialog.getByRole('button', { name: 'Buscar esta Obra por título e Autor' }),
+  ).toBeVisible();
+  await rateLimitDialog
+    .getByRole('region', { name: 'Edição escolhida' })
+    .getByRole('button', { name: /Lista de desejos/ })
+    .click();
+  await expect(
+    page.getByText('"Volume Com Rate Limit" adicionado à Lista de desejos.'),
+  ).toBeVisible();
 });

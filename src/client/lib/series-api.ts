@@ -33,6 +33,7 @@ export async function detectSeries(
         title: input.title,
         authors: input.authors,
         language: input.language ?? null,
+        ...(input.externalWorkId ? { externalWorkId: input.externalWorkId } : {}),
       }),
       signal,
     },

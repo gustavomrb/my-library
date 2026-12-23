@@ -39,6 +39,7 @@ export interface SeriesDetectionQuery {
   readonly title: string;
   readonly authors: readonly string[];
   readonly language: string | null;
+  readonly externalWorkId?: string | null;
 }
 
 export interface RawHardcoverSeriesKnownVolume {
@@ -49,6 +50,8 @@ export interface RawHardcoverSeriesKnownVolume {
   coverUrl: string | null;
   externalRating: number | null;
   externalRatingsCount: number | null;
+  externalProvider?: MetadataProvider | null;
+  externalWorkId?: string | null;
 }
 
 export interface RawHardcoverSeriesDetection {

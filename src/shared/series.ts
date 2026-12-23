@@ -29,6 +29,8 @@ export interface SeriesKnownVolume {
   externalRating: number | null;
   externalRatingsCount: number | null;
   externalRatingSource: MetadataProvider | null;
+  externalProvider: MetadataProvider | null;
+  externalWorkId: string | null;
   dismissed: boolean;
   createdAt: string;
   updatedAt: string;

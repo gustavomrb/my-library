@@ -204,6 +204,129 @@ describe('API de Séries (Hardcover sem IA) e volumes conhecidos', () => {
     });
   });
 
+  it('POST /api/series/detect repassa externalWorkId opcional, persiste externalProvider/externalWorkId em series_known_volumes e faz backfill no refresh sem alterar a tabela books', async () => {
+    const stub = createStubMetadataClient(async () => ({
+      seriesName: 'Crônicas de Duna',
+      volumeNumber: 1,
+      knownVolumes: [
+        {
+          title: 'Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 1,
+          isbn: '9788576573135',
+          coverUrl: 'https://assets.hardcover.app/duna.jpg',
+          externalRating: 4.6,
+          externalRatingsCount: 15000,
+          externalProvider: 'hardcover',
+          externalWorkId: '100',
+        },
+        {
+          title: 'Messias de Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 2,
+          isbn: '9788576573142',
+          coverUrl: 'https://assets.hardcover.app/messias.jpg',
+          externalRating: 4.3,
+          externalRatingsCount: 9200,
+          externalProvider: 'hardcover',
+          externalWorkId: '101',
+        },
+      ],
+    }));
+
+    const { app, cookie } = await setupAuthenticated({ metadataClient: stub.client });
+
+    // 1. detect repassa externalWorkId e devolve externalProvider/externalWorkId nos volumes conhecidos
+    const detectRes = await app.request('/api/series/detect', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        title: 'Duna',
+        authors: ['Frank Herbert'],
+        language: 'Português',
+        externalWorkId: '100',
+        impressionText: 'Não pode ser repassado',
+      }),
+    });
+    expect(detectRes.status).toBe(200);
+    const detected = (await detectRes.json()) as DetectSeriesResponse;
+    expect(stub.detectCalls[0]).toEqual({
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      language: 'Português',
+      externalWorkId: '100',
+    });
+    expect(detected.knownVolumes[1]).toMatchObject({
+      title: 'Messias de Duna',
+      externalProvider: 'hardcover',
+      externalWorkId: '101',
+    });
+
+    // 2. Cria Livro com volume legado (sem externalWorkId) + volume novo (com externalWorkId)
+    const createRes = await app.request('/api/books', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({
+        title: 'Duna',
+        authors: ['Frank Herbert'],
+        language: 'Português',
+        seriesName: 'Crônicas de Duna',
+        seriesVolume: 1,
+        seriesKnownVolumes: [
+          {
+            title: 'Messias de Duna',
+            authors: ['Frank Herbert'],
+            volumeNumber: 2,
+          },
+          {
+            title: 'Filhos de Duna',
+            authors: ['Frank Herbert'],
+            volumeNumber: 3,
+            externalProvider: 'hardcover',
+            externalWorkId: '102',
+          },
+        ],
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const createdBook = ((await createRes.json()) as { book: Book }).book;
+    expect('externalProvider' in createdBook).toBe(false);
+    expect('externalWorkId' in createdBook).toBe(false);
+
+    const beforeBootstrap = (await (
+      await app.request('/api/bootstrap', { headers: { cookie } })
+    ).json()) as BootstrapResponse;
+    const legacyBefore = beforeBootstrap.seriesKnownVolumes.find(
+      (v) => v.title === 'Messias de Duna',
+    );
+    const newBefore = beforeBootstrap.seriesKnownVolumes.find(
+      (v) => v.title === 'Filhos de Duna',
+    );
+    expect(legacyBefore).toMatchObject({ externalProvider: null, externalWorkId: null });
+    expect(newBefore).toMatchObject({ externalProvider: 'hardcover', externalWorkId: '102' });
+
+    // 3. Refresh faz backfill automático de externalProvider/externalWorkId no volume legado
+    const refreshRes = await app.request(`/api/series/${createdBook.seriesId}/refresh`, {
+      method: 'POST',
+      headers: { cookie },
+    });
+    expect(refreshRes.status).toBe(200);
+    const refreshed = (await refreshRes.json()) as RefreshSeriesResponse;
+    expect(refreshed.updatedCount).toBe(1);
+    expect(
+      refreshed.knownVolumes.find((v) => v.title === 'Messias de Duna'),
+    ).toMatchObject({
+      externalProvider: 'hardcover',
+      externalWorkId: '101',
+    });
+    expect(
+      refreshed.knownVolumes.find((v) => v.title === 'Filhos de Duna'),
+    ).toMatchObject({
+      externalProvider: 'hardcover',
+      externalWorkId: '102',
+    });
+  });
+
   it('POST /api/series/detect retorna resposta vazia limpa para obra sem Série e degrada com warning em token ausente, 429 ou erro da Hardcover', async () => {
     const emptyStub = createStubMetadataClient(async () => null);
     const { app: emptyApp, cookie: emptyCookie } = await setupAuthenticated({

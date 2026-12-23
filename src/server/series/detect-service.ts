@@ -6,11 +6,13 @@ export async function detectSeriesFromHardcover(
   metadataClient: BookMetadataClient,
   input: SeriesDetectionQuery,
 ): Promise<DetectSeriesResponse> {
-  // Constrói um objeto novo garantindo que APENAS título, Autores e idioma cheguem à Hardcover.
+  // Constrói um objeto novo garantindo que APENAS título, Autores, idioma e externalWorkId opcional cheguem à Hardcover.
+  const externalWorkId = input.externalWorkId?.trim() || null;
   const strictInput: SeriesDetectionQuery = {
     title: input.title.trim(),
     authors: input.authors.map((a) => a.trim()).filter(Boolean),
     language: input.language?.trim() || null,
+    ...(externalWorkId ? { externalWorkId } : {}),
   };
 
   let detected;

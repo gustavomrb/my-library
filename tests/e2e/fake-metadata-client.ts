@@ -31,6 +31,8 @@ const DUNA_SERIES: RawHardcoverSeriesDetection = {
       coverUrl: '/icon.svg?cover=duna-pt',
       externalRating: 4.7,
       externalRatingsCount: 3420,
+      externalProvider: 'hardcover',
+      externalWorkId: 'hc-work-duna',
     },
     {
       title: 'Contos do Deserto',
@@ -49,6 +51,8 @@ const DUNA_SERIES: RawHardcoverSeriesDetection = {
       coverUrl: '/icon.svg?cover=messias',
       externalRating: 4.35,
       externalRatingsCount: 9120,
+      externalProvider: 'hardcover',
+      externalWorkId: 'hc-work-messias',
     },
     {
       title: 'Apêndice de Arrakis',
@@ -377,6 +381,59 @@ const E2E_RECOMMENDATION_CATALOG: Array<{ needle: string; book: RawExternalBook 
     },
   },
 ];
+
+const MESSIAS_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
+  provider: 'hardcover',
+  workId: 'hc-work-messias',
+  title: 'Messias de Duna',
+  authors: ['Frank Herbert'],
+  synopsis: 'Doze anos após a vitória em Arrakis, Paul Atreides enfrenta conspirações imperiais.',
+  rawCategories: ['Fiction / Science Fiction'],
+  coverUrl: '/icon.svg?cover=messias',
+  externalRating: 4.35,
+  externalRatingsCount: 9120,
+  editionsCount: 42,
+  defaultPhysicalEditionId: 'hc-ed-messias-br',
+  defaultCoverEditionId: 'hc-ed-messias-br',
+  editions: [
+    {
+      editionId: 'hc-ed-messias-br',
+      title: 'Messias de Duna',
+      subtitle: null,
+      isbn: '9788576573142',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 272,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=messias',
+      readingFormat: 'fisico',
+      editionFormat: 'Brochura',
+      usersCount: 380,
+    },
+    {
+      editionId: 'hc-ed-messias-ebook',
+      title: 'Messias de Duna (E-book)',
+      subtitle: null,
+      isbn: '9788576579007',
+      publisher: 'Aleph Digital',
+      publishedYear: 2019,
+      totalPages: 272,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=messias-ebook',
+      readingFormat: 'ebook',
+      editionFormat: 'E-book',
+      usersCount: 140,
+    },
+  ],
+};
 
 const DUNA_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
   provider: 'hardcover',
@@ -748,6 +805,9 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       if (norm.includes('edicao-unica')) {
         return [WORK_SINGLE_EN_EDITION];
       }
+      if (norm.includes('messias')) {
+        return [MESSIAS_WORK_WITH_EDITIONS];
+      }
       if (norm.includes('duna') || norm.includes('dune')) {
         return [DUNA_WORK_WITH_EDITIONS];
       }
@@ -761,8 +821,17 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       workId: string,
       _lang: SearchLangFilter,
     ): Promise<RawExternalWorkWithEditions | null> {
+      if (workId === 'hc-work-rate-limit') {
+        throw new HardcoverUnavailableError(
+          'rate_limited',
+          'Limite 429 simulado na Hardcover para Edições',
+        );
+      }
       if (workId === DUNA_WORK_WITH_EDITIONS.workId) {
         return DUNA_WORK_WITH_EDITIONS;
+      }
+      if (workId === MESSIAS_WORK_WITH_EDITIONS.workId) {
+        return MESSIAS_WORK_WITH_EDITIONS;
       }
       if (workId === WORK_WITHOUT_EDITIONS.workId) {
         return WORK_WITHOUT_EDITIONS;
@@ -831,6 +900,9 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       isbn: string,
       _lang?: SearchLangFilter,
     ): Promise<RawExternalWorkWithEditions | null> {
+      if (isbn === '9788576573142') {
+        return MESSIAS_WORK_WITH_EDITIONS;
+      }
       if (
         isbn === '9788576573135' ||
         isbn === '9786555550001' ||
@@ -929,6 +1001,8 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
               coverUrl: '/icon.svg?cover=alem-do-mar',
               externalRating: 4.5,
               externalRatingsCount: 1850,
+              externalProvider: 'hardcover',
+              externalWorkId: 'hc-work-rate-limit',
             },
           ],
         };

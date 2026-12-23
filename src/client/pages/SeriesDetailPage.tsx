@@ -18,6 +18,7 @@ import {
   formatHalfStars,
   type Book,
 } from '@shared/books';
+import type { ExternalBookMetadata } from '@shared/metadata';
 import {
   compareSeriesVolumes,
   formatSeriesVolume,
@@ -30,6 +31,11 @@ import { ExternalRatingBadge } from '../components/ExternalBookResultCard';
 
 const RenameSeriesModal = lazy(() =>
   import('../components/SeriesModals').then((m) => ({ default: m.RenameSeriesModal })),
+);
+const SeriesWishlistEditionModal = lazy(() =>
+  import('../components/SeriesWishlistEditionModal').then((m) => ({
+    default: m.SeriesWishlistEditionModal,
+  })),
 );
 import { type StatusBannerProps } from '../components/StatusBanner';
 import { Toast } from '../components/Toast';
@@ -89,6 +95,8 @@ export function SeriesDetailPage() {
   const [renaming, setRenaming] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyVolumeId, setBusyVolumeId] = useState<string | null>(null);
+  const [wishlistVolume, setWishlistVolume] = useState<SeriesKnownVolume | null>(null);
+  const [wishlistError, setWishlistError] = useState<string | null>(null);
   const [undoDismissVolume, setUndoDismissVolume] = useState<SeriesKnownVolume | null>(null);
   const pendingDismissRef = useRef<{
     seriesId: string;
@@ -292,34 +300,60 @@ export function SeriesDetailPage() {
     setFeedback({ tone: 'success', message });
   }
 
-  async function handleAddMissingToListaDeDesejos(volume: SeriesKnownVolume) {
-    if (!series) return;
-    setBusyVolumeId(volume.id);
+  function handleOpenWishlistEditionModal(volume: SeriesKnownVolume) {
+    setWishlistError(null);
+    setWishlistVolume(volume);
+  }
+
+  async function handleConfirmWishlistEdition(candidate: ExternalBookMetadata) {
+    if (!series || !wishlistVolume) return;
+    setBusyVolumeId(wishlistVolume.id);
+    setWishlistError(null);
     setFeedback(null);
 
+    const coverUrl = candidate.coverUrl ?? wishlistVolume.coverUrl;
     const result = await createBook({
-      title: volume.title,
-      authors: volume.authors.length > 0 ? volume.authors : ['Autor não informado'],
-      isbn: volume.isbn,
-      coverUrl: volume.coverUrl,
-      coverSource: volume.coverUrl ? 'external' : 'typographic',
-      externalRating: volume.externalRating,
-      externalRatingsCount: volume.externalRatingsCount,
-      externalRatingSource: volume.externalRatingSource,
+      title: candidate.title,
+      authors:
+        candidate.authors.length > 0
+          ? candidate.authors
+          : wishlistVolume.authors.length > 0
+            ? wishlistVolume.authors
+            : ['Autor não informado'],
+      isbn: candidate.isbn ?? wishlistVolume.isbn,
+      language: candidate.language,
+      publisher: candidate.publisher,
+      publishedYear: candidate.publishedYear,
+      totalPages: candidate.totalPages,
+      synopsis: candidate.synopsis,
+      genres: candidate.genres,
+      formats: candidate.readingFormat ? [candidate.readingFormat] : [],
+      coverUrl,
+      coverSource: coverUrl ? 'external' : 'typographic',
+      externalRating: candidate.externalRating ?? wishlistVolume.externalRating,
+      externalRatingsCount:
+        candidate.externalRatingsCount ?? wishlistVolume.externalRatingsCount,
+      externalRatingSource:
+        candidate.externalRatingSource ?? wishlistVolume.externalRatingSource,
       ownershipStatus: 'lista_de_desejos',
       readingStatus: 'nao_iniciado',
       seriesId: series.id,
-      seriesVolume: volume.volumeNumber,
+      seriesVolume: wishlistVolume.volumeNumber,
     });
 
     setBusyVolumeId(null);
 
     if (!result.ok) {
-      setFeedback({ tone: 'error', message: result.message });
+      setWishlistError(result.message);
       return;
     }
 
-    setBooks((prev) => [...prev, result.data]);
+    setWishlistVolume(null);
+    setBooks((prev) =>
+      prev.some((item) => item.id === result.data.id)
+        ? prev.map((item) => (item.id === result.data.id ? result.data : item))
+        : [...prev, result.data],
+    );
     setFeedback({
       tone: 'success',
       message: `"${result.data.title}" adicionado à Lista de desejos.`,
@@ -338,6 +372,8 @@ export function SeriesDetailPage() {
           externalRating: volume.externalRating,
           externalRatingsCount: volume.externalRatingsCount,
           externalRatingSource: volume.externalRatingSource,
+          externalProvider: volume.externalProvider,
+          externalWorkId: volume.externalWorkId,
           seriesName: series.name,
           seriesVolume: volume.volumeNumber,
         },
@@ -507,7 +543,7 @@ export function SeriesDetailPage() {
             <button
               type="button"
               disabled={isBusy}
-              onClick={() => void handleAddMissingToListaDeDesejos(volume)}
+              onClick={() => handleOpenWishlistEditionModal(volume)}
               className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 md:px-3 py-2 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <BookmarkPlus aria-hidden="true" className="w-3.5 h-3.5" />
@@ -757,6 +793,23 @@ export function SeriesDetailPage() {
             errorMessage={renameError}
             onClose={() => setRenameOpen(false)}
             onSubmit={handleRename}
+          />
+        </Suspense>
+      )}
+
+      {wishlistVolume && (
+        <Suspense fallback={null}>
+          <SeriesWishlistEditionModal
+            seriesName={series.name}
+            volume={wishlistVolume}
+            saving={busyVolumeId === wishlistVolume.id}
+            errorMessage={wishlistError}
+            onClose={() => {
+              if (busyVolumeId === wishlistVolume.id) return;
+              setWishlistVolume(null);
+              setWishlistError(null);
+            }}
+            onConfirm={handleConfirmWishlistEdition}
           />
         </Suspense>
       )}
