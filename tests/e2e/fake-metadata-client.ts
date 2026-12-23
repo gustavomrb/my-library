@@ -827,6 +827,59 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       return [];
     },
 
+    async lookupHardcoverWorkByIsbn(
+      isbn: string,
+      _lang?: SearchLangFilter,
+    ): Promise<RawExternalWorkWithEditions | null> {
+      if (
+        isbn === '9788576573135' ||
+        isbn === '9786555550001' ||
+        isbn === '9780441172719'
+      ) {
+        return DUNA_WORK_WITH_EDITIONS;
+      }
+      if (isbn === '9788576579999') {
+        // Cadastro brasileiro isolado (sem votos, 1 edição) para testar atalho "Buscar esta Obra por título e Autor"
+        return {
+          provider: 'hardcover',
+          workId: 'hc-work-duna-isolada',
+          title: 'Duna',
+          authors: ['Frank Herbert'],
+          synopsis: null,
+          rawCategories: [],
+          coverUrl: null,
+          externalRating: null,
+          externalRatingsCount: 0,
+          editionsCount: 1,
+          editions: [
+            {
+              editionId: 'hc-ed-duna-isolada',
+              title: 'Duna (Edição Nacional Isolada)',
+              subtitle: null,
+              isbn: '9788576579999',
+              publisher: 'Editora Alternativa',
+              publishedYear: 2015,
+              totalPages: 600,
+              audioSeconds: null,
+              language: 'pt',
+              languageVariant: 'pt-BR',
+              coverUrl: null,
+              readingFormat: 'fisico',
+              editionFormat: 'Brochura',
+              usersCount: 0,
+            },
+          ],
+        };
+      }
+      if (isbn === '9786555321456') {
+        throw new HardcoverUnavailableError(
+          'rate_limited',
+          'Limite 429 simulado na Hardcover para ISBN',
+        );
+      }
+      return null;
+    },
+
     async lookupHardcoverByIsbn(isbn: string): Promise<RawExternalBook | null> {
       if (isbn === '9788576573135') return DUNA_PT;
       if (isbn === '9786555321456') {

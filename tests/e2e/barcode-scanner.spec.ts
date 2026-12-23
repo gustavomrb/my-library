@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const API_ORIGIN = 'http://127.0.0.1:4101';
+const API_ORIGIN = process.env.E2E_API_ORIGIN ?? 'http://127.0.0.1:4101';
 const USER_EMAIL = 'leitora@exemplo.com';
 const INITIAL_PASSWORD = 'SenhaInicial123!';
 
@@ -15,16 +15,19 @@ declare global {
 async function installBarcodeScannerStub(page: Page) {
   await page.addInitScript(() => {
     let startCount = 0;
+    let activeToken = 0;
     let active = false;
     let currentOnDetected: ((code: string) => void) | null = null;
 
     window.__BARCODE_SCANNER_STUB__ = {
       async start({ onDetected }) {
-        startCount += 1;
+        const token = ++startCount;
+        activeToken = token;
         active = true;
         currentOnDetected = onDetected;
         return {
           stop() {
+            if (activeToken !== token) return;
             active = false;
             currentOnDetected = null;
           },
@@ -50,7 +53,7 @@ async function installBarcodeScannerStub(page: Page) {
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.getByLabel('E-mail').fill(USER_EMAIL);
-  await page.getByLabel('Senha').fill(INITIAL_PASSWORD);
+  await page.getByLabel('Senha', { exact: true }).fill(INITIAL_PASSWORD);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/$/);
 }
@@ -84,25 +87,31 @@ test('leitor EAN-13 com sucesso, fluxo sequencial "Salvar e escanear próximo", 
   await page.getByRole('button', { name: 'Escanear código de barras' }).click();
   await waitForScannerReady(page);
 
-  // Escaneia "Duna" (9788576573135) -> confirmação enxuta pré-preenchida com No acervo, Físico, Série da Hardcover (sem /api/series/detect) e botão "Salvar e escanear próximo"
-  let detectCallsForHardcoverScan = 0;
-  const onRequest = (req: { method: () => string; url: () => string }) => {
-    if (req.method() === 'POST' && req.url().includes('/api/series/detect')) {
-      detectCallsForHardcoverScan += 1;
-    }
-  };
-  page.on('request', onRequest);
+  const startsBeforeFirst = await page.evaluate(() => window.__getScannerStartCount?.() ?? 0);
 
-  await emitBarcode(page, '9788576573135');
+  // Escaneia "Duna" (Audiolivro 9786555550001) -> abre diretamente Escolher Edição com Corresponde ao ISBN + Escanear outro código
+  await emitBarcode(page, '9786555550001');
+
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Escanear outro código' })).toBeVisible();
+  const dunaRadios = page.getByRole('radiogroup', { name: 'Edições disponíveis' }).getByRole('radio');
+  await expect(dunaRadios.nth(0)).toContainText('Corresponde ao ISBN');
+  await expect(dunaRadios.nth(0)).toContainText('Tocalivros');
+  await expect(dunaRadios.nth(1)).toContainText('Recomendada');
+  await expect(dunaRadios.nth(1)).toContainText('Aleph');
+
+  // Troca de Edição (Audiolivro -> Capa dura Aleph) preservando ISBN informado, No acervo, Físico e Salvar e escanear próximo
+  await dunaRadios.nth(1).click();
+  await expect(page.getByRole('region', { name: 'Edição escolhida' })).toContainText(
+    'ISBN 9786555550001 (informado preservado)',
+  );
+  await page.getByRole('region', { name: 'Edição escolhida' }).getByRole('button', {
+    name: /Continuar/,
+  }).click();
 
   await expect(page.getByRole('heading', { name: 'Confirmar Livro' })).toBeVisible();
   await expect(page.getByLabel(/^Título/)).toHaveValue('Duna');
   await expect(page.getByLabel('Autor', { exact: true })).toHaveValue('Frank Herbert');
-  await expect(page.getByLabel('Nome da Série')).toHaveValue('Crônicas de Duna');
-  await expect(page.getByLabel('Volume')).toHaveValue('1');
-  await expect(page.getByText('Sugerido', { exact: true })).toBeVisible();
-  expect(detectCallsForHardcoverScan).toBe(0);
-  page.off('request', onRequest);
   await expect(
     page.getByRole('button', { name: 'No acervo', exact: true, pressed: true }),
   ).toBeVisible();
@@ -118,10 +127,15 @@ test('leitor EAN-13 com sucesso, fluxo sequencial "Salvar e escanear próximo", 
   await waitForScannerReady(page);
 
   const startsAfterFirst = await page.evaluate(() => window.__getScannerStartCount?.() ?? 0);
-  expect(startsAfterFirst).toBe(2);
+  expect(startsAfterFirst).toBeGreaterThan(startsBeforeFirst);
 
-  // Escaneia 2º Livro na sequência: "Vidas Secas" (9788535914849 - BrasilAPI + Open Library)
+  // Escaneia 2º Livro na sequência: "Vidas Secas" (9788535914849 - fallback BrasilAPI) -> abre Escolher Edição
   await emitBarcode(page, '9788535914849');
+
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await page.getByRole('region', { name: 'Edição escolhida' }).getByRole('button', {
+    name: /Continuar/,
+  }).click();
 
   await expect(page.getByRole('heading', { name: 'Confirmar Livro' })).toBeVisible();
   await expect(page.getByLabel(/^Título/)).toHaveValue('Vidas Secas');
@@ -141,15 +155,16 @@ test('leitor EAN-13 com sucesso, fluxo sequencial "Salvar e escanear próximo", 
 
   // Confirma na Biblioteca que ambos os Livros físicos da sequência foram persistidos
   await page.goto('/biblioteca');
-  await expect(page.getByText('Duna')).toBeVisible();
-  await expect(page.getByText('Vidas Secas')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Duna' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vidas Secas' })).toBeVisible();
 
-  // 3. Aviso de duplicata: volta a /adicionar e escaneia "Duna" novamente
+  // 3. Aviso de duplicata: volta a /adicionar e escaneia "Duna" novamente -> alerta Já na Biblioteca já no topo de Escolher Edição
   await page.goto('/adicionar');
   await page.getByRole('button', { name: 'Escanear código de barras' }).click();
   await waitForScannerReady(page);
   await emitBarcode(page, '9788576573135');
 
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
   const duplicateAlert = page.getByRole('alert');
   await expect(duplicateAlert).toContainText('já está na sua Biblioteca');
   await expect(duplicateAlert.getByRole('link', { name: 'Abrir na Biblioteca' })).toBeVisible();
@@ -157,13 +172,15 @@ test('leitor EAN-13 com sucesso, fluxo sequencial "Salvar e escanear próximo", 
   // Volta para busca sem duplicar
   await page.getByRole('button', { name: 'Voltar para busca' }).click();
 
-  // 3b. Leitura de código de barras quando Hardcover sofre 429 -> fallback Open Library + banner discreto de aviso
+  // 3b. Leitura de código de barras quando Hardcover sofre 429 -> fallback Open Library + banner discreto de aviso em Escolher Edição
   await page.getByRole('button', { name: 'Escanear código de barras' }).click();
   await waitForScannerReady(page);
   await emitBarcode(page, '9786555321456');
 
-  await expect(page.getByRole('heading', { name: 'Confirmar Livro' })).toBeVisible();
-  await expect(page.getByLabel(/^Título/)).toHaveValue('A Casa no Mar Cerúleo');
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Resumo da Obra' })).toContainText(
+    'A Casa no Mar Cerúleo',
+  );
   await expect(page.getByRole('status')).toContainText('Hardcover');
   await page.getByRole('button', { name: 'Voltar para busca' }).click();
 

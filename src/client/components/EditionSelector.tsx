@@ -8,6 +8,7 @@ import {
 } from '@shared/editions';
 import {
   formatMetadataProviderLabel,
+  normalizeIsbn,
   PORTUGUESE_LANGUAGE_LABEL,
   type ExternalEdition,
   type ExternalWork,
@@ -154,7 +155,9 @@ export function EditionSelector({
 
   const providerLabel = formatMetadataProviderLabel(work.provider);
   const effectiveIsbn = effectiveIsbnOverride ?? selectedEdition?.isbn ?? null;
-  const isbnPreserved = Boolean(effectiveIsbnOverride);
+  const isbnPreserved =
+    Boolean(effectiveIsbnOverride) &&
+    normalizeIsbn(selectedEdition?.isbn) !== normalizeIsbn(effectiveIsbnOverride);
   const selectedFormatLabel = selectedEdition
     ? normalizeEditionFormat(selectedEdition.editionFormat, selectedEdition.readingFormat)
     : null;
@@ -162,6 +165,11 @@ export function EditionSelector({
   const hasPortugueseEditions = editions.some(
     (e) => e.language === PORTUGUESE_LANGUAGE_LABEL,
   );
+  const fellBackMessage =
+    matchIsbn && hasPortugueseEditions
+      ? 'O ISBN informado corresponde a uma Edição em outro idioma. Exibindo todos os idiomas.'
+      : 'Não encontramos Edições em português para esta Obra. Exibindo todos os idiomas.';
+
   const showLanguageToggle =
     !loading &&
     editions.length > 1 &&
@@ -262,10 +270,7 @@ export function EditionSelector({
       {noticeBanner}
 
       {!loading && !noticeBanner && ranked.fellBackToAll && (
-        <StatusBanner
-          tone="info"
-          message="Não encontramos Edições em português para esta Obra. Exibindo todos os idiomas."
-        />
+        <StatusBanner tone="info" message={fellBackMessage} />
       )}
 
       {!loading && !noticeBanner && ranked.allEditionsEmpty && visibleEditions.length > 0 && (

@@ -241,10 +241,19 @@ export function EnrichBookModal({ book, busy, onClose, onApply }: EnrichBookModa
         setSearching(true);
         setErrorMessage(null);
         setWarningMessage(null);
-        const isbnRes = await lookupExternalBookByIsbn(normalizedIsbn);
+        const isbnRes = await lookupExternalBookByIsbn(normalizedIsbn, 'pt');
         if (!active || requestId !== requestIdRef.current) return;
-        if (isbnRes.ok && isbnRes.data.result) {
-          setResults([isbnRes.data.result]);
+        if (isbnRes.ok && isbnRes.data.work && isbnRes.data.editions.length > 0) {
+          const matchedEdition =
+            isbnRes.data.editions.find((ed) => ed.editionId === isbnRes.data.matchedEditionId) ??
+            isbnRes.data.editions[0]!;
+          setResults([
+            workAndEditionToExternalBook(
+              isbnRes.data.work,
+              matchedEdition,
+              isbnRes.data.providersUsed,
+            ),
+          ]);
           setWarningMessage(isbnRes.data.warning ?? null);
           setSearching(false);
           return;

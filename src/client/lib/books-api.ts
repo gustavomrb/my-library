@@ -40,6 +40,7 @@ export async function deleteBook(id: string): Promise<ApiResult<DeleteBookRespon
 }
 
 const workEditionsCache = new Map<string, BookWorkEditionsResponse>();
+const isbnLookupCache = new Map<string, BookIsbnResponse>();
 
 function buildWorkEditionsCacheKey(provider: MetadataProvider, workId: string): string {
   return `${provider}:${workId}`;
@@ -47,6 +48,7 @@ function buildWorkEditionsCacheKey(provider: MetadataProvider, workId: string): 
 
 export function clearEditionsSessionCache(): void {
   workEditionsCache.clear();
+  isbnLookupCache.clear();
 }
 
 export type WorkEditionsErrorKind = 'rate_limited' | 'offline' | 'network' | 'request_failed';
@@ -137,19 +139,33 @@ export async function searchExternalBooks(
 
 export async function lookupExternalBookByIsbn(
   isbn: string,
+  lang: SearchLangFilter = 'pt',
 ): Promise<ApiResult<BookIsbnResponse>> {
+  const cacheKey = isbn.trim().replace(/[\s.-]/g, '').toUpperCase();
+  const cached = isbnLookupCache.get(cacheKey);
+  if (cached) {
+    return { ok: true, data: cached };
+  }
+
   if (!isAppOnline()) {
     return {
       ok: false,
+      status: 0,
       message:
         'Sem conexão para consultar o ISBN nas bases externas. Você pode cadastrar manualmente com o ISBN já preenchido.',
     };
   }
-  return requestJson<BookIsbnResponse>(
-    `/api/books/isbn/${encodeURIComponent(isbn.trim())}`,
+  const params = new URLSearchParams({ lang });
+  const result = await requestJson<BookIsbnResponse>(
+    `/api/books/isbn/${encodeURIComponent(isbn.trim())}?${params.toString()}`,
     { method: 'GET' },
     'Não foi possível consultar o ISBN nas bases externas no momento.',
   );
+  if (result.ok && result.data.work !== null) {
+    isbnLookupCache.set(result.data.isbn, result.data);
+    isbnLookupCache.set(cacheKey, result.data);
+  }
+  return result;
 }
 
 export async function resolveExternalBookSynopsis(

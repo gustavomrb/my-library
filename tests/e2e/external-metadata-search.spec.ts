@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const API_ORIGIN = 'http://127.0.0.1:4101';
+const API_ORIGIN = process.env.E2E_API_ORIGIN ?? 'http://127.0.0.1:4101';
 const USER_EMAIL = 'leitora@exemplo.com';
 const INITIAL_PASSWORD = 'SenhaInicial123!';
 
@@ -160,16 +160,95 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   await expect(resultsList.getByText('Já na Biblioteca')).toBeVisible();
   await expect(resultsList.getByRole('link', { name: 'Abrir na Biblioteca' })).toBeVisible();
 
-  // 4. Cascata BrasilAPI (?providers=cbl) + Open Library para ISBN brasileiro 97885...
+  // 4. ISBN brasileiro digitado (sem merge): abre diretamente Escolher Edição com BrasilAPI (fallback) e atalho destacado
   await page.getByLabel('Buscar por título, Autor ou ISBN').fill('9788535914849');
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
 
-  await expect(resultsList.getByRole('heading', { name: 'Vidas Secas' })).toBeVisible();
-  await expect(resultsList).toContainText('Graciliano Ramos');
-  await expect(resultsList).toContainText('Record');
-  await expect(resultsList).toContainText('Ficção literária');
-  await expect(resultsList).toContainText('Clássico');
-  await expect(resultsList).toContainText('4,4');
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Resumo da Obra' })).toContainText('Vidas Secas');
+  await expect(page.getByRole('region', { name: 'Resumo da Obra' })).toContainText(
+    'Graciliano Ramos',
+  );
+  await expect(page.getByRole('radiogroup', { name: 'Edições disponíveis' })).toContainText(
+    'Corresponde ao ISBN',
+  );
+  await expect(
+    page.getByRole('button', { name: 'Buscar esta Obra por título e Autor' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar para busca' }).click();
+
+  // 4b. ISBN digitado (Hardcover multi-edição): Corresponde ao ISBN em 1º, Recomendada em 2º, Manter ISBN informado, alternância automática para Todos os idiomas em ISBN estrangeiro e atalho preservando estado
+  await page.getByLabel('Buscar por título, Autor ou ISBN').fill('9786555550001');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  const isbnRadios = page.getByRole('radiogroup', { name: 'Edições disponíveis' }).getByRole('radio');
+  await expect(isbnRadios.nth(0)).toContainText('Corresponde ao ISBN');
+  await expect(isbnRadios.nth(0)).toContainText('Tocalivros');
+  await expect(isbnRadios.nth(0)).toHaveAttribute('aria-checked', 'true');
+  await expect(isbnRadios.nth(1)).toContainText('Recomendada');
+  await expect(isbnRadios.nth(1)).toContainText('Aleph');
+
+  const keepIsbnCheckbox = page.getByRole('checkbox', {
+    name: /Manter o ISBN informado \(9786555550001\)/,
+  });
+  await expect(keepIsbnCheckbox).toBeChecked();
+
+  // Troca para Aleph mantendo ISBN informado -> "(informado preservado)"
+  await isbnRadios.nth(1).click();
+  await expect(page.getByRole('region', { name: 'Edição escolhida' })).toContainText(
+    'ISBN 9786555550001 (informado preservado)',
+  );
+
+  // Desmarca Manter ISBN informado -> adota o ISBN da nova Edição
+  await keepIsbnCheckbox.uncheck();
+  await expect(page.getByRole('region', { name: 'Edição escolhida' })).toContainText(
+    'ISBN 9788576573135',
+  );
+  await expect(page.getByRole('region', { name: 'Edição escolhida' })).not.toContainText(
+    'informado preservado',
+  );
+
+  // ISBN estrangeiro alterna automaticamente para Todos os idiomas
+  await page.getByRole('button', { name: 'Voltar para busca' }).click();
+  await page.getByLabel('Buscar por título, Autor ou ISBN').fill('9780441172719');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Resumo da Obra' })
+      .getByRole('group', { name: 'Idioma das Edições' })
+      .getByRole('button', { name: 'Todos os idiomas', pressed: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('radiogroup', { name: 'Edições disponíveis' }).getByRole('radio').nth(0),
+  ).toContainText('Dune (English Edition)');
+
+  // Cadastro isolado -> atalho "Buscar esta Obra por título e Autor" preserva estado de Manter o ISBN informado
+  await page.getByRole('button', { name: 'Voltar para busca' }).click();
+  await page.getByLabel('Buscar por título, Autor ou ISBN').fill('9788576579999');
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await expect(
+    page.getByRole('checkbox', { name: /Manter o ISBN informado \(9788576579999\)/ }),
+  ).toBeChecked();
+  await page.getByRole('button', { name: 'Buscar esta Obra por título e Autor' }).click();
+  await expect(resultsList.getByRole('heading', { name: 'Duna', exact: true })).toBeVisible();
+  await resultsList
+    .locator('li')
+    .filter({ hasText: 'Frank Herbert' })
+    .first()
+    .getByRole('button', { name: /Escolher/ })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Escolher Edição' })).toBeVisible();
+  await expect(
+    page.getByRole('checkbox', { name: /Manter o ISBN informado \(9788576579999\)/ }),
+  ).toBeChecked();
+  await expect(page.getByRole('region', { name: 'Edição escolhida' })).toContainText(
+    'ISBN 9788576579999 (informado preservado)',
+  );
+  await page.getByRole('button', { name: 'Voltar para busca' }).click();
+  await page.getByRole('button', { name: 'Descartar vínculo' }).click();
 
   // 5. Fallback Open Library na busca textual quando Hardcover sofre 429 e Google Books falha, exibindo banner discreto
   await page.getByLabel('Buscar por título, Autor ou ISBN').fill('mar ceruleo');
@@ -198,11 +277,12 @@ test('busca externa em /adicionar (PT-BR e Todos os idiomas, cascata BrasilAPI/O
   await page.getByRole('button', { name: 'Cadastrar manualmente' }).last().click();
   await expect(page.getByLabel(/^Título/)).toHaveValue('erro-provedores');
 
-  // Volta para busca e testa fallback com ISBN não encontrado -> pré-preenche campo ISBN e abre Mais detalhes
+  // Volta para busca e testa fallback com ISBN não encontrado -> exibe "Buscar por título ou Autor" e pré-preenche campo ISBN
   await page.getByRole('button', { name: 'Voltar para busca' }).click();
   await page.getByLabel('Buscar por título, Autor ou ISBN').fill('9788599999999');
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Nenhum resultado encontrado' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Buscar por título ou Autor' })).toBeVisible();
   await page.getByRole('button', { name: 'Cadastrar manualmente' }).last().click();
   await expect(page.getByLabel('ISBN')).toHaveValue('9788599999999');
 
