@@ -7,6 +7,7 @@ import {
   HardcoverUnavailableError,
   type BookMetadataClient,
   type RawExternalBook,
+  type RawExternalWorkWithEditions,
 } from '@server/metadata/types.js';
 import type { Book } from '@shared/books.js';
 import {
@@ -490,46 +491,50 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     const badRes = await app.request('/api/books/isbn/123', { headers: { cookie } });
     expect(badRes.status).toBe(400);
 
-    // 1. ISBN brasileiro 97885: Google Books vazio -> BrasilAPI (CBL) + Open Library para capa e média externa
+    // 1. ISBN brasileiro 97885: BrasilAPI (CBL) responde -> para sem chamar Open Library nem mesclar
     const brRes = await app.request('/api/books/isbn/978-85-359-1484-9', {
       headers: { cookie },
     });
     expect(brRes.status).toBe(200);
+    expect(brRes.headers.get('cache-control')).toBe('private, max-age=300');
     const brBody = (await brRes.json()) as BookIsbnResponse;
     expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9788535914849');
     expect(brBody.isbn).toBe('9788535914849');
-    expect(brBody.providersUsed).toEqual(['brasilapi', 'open_library']);
-    expect(brBody.result).toMatchObject({
-      title: 'Vidas Secas', // preserva título PT-BR da BrasilAPI
+    expect(brBody.providersUsed).toEqual(['brasilapi']);
+    expect(brBody.work).toMatchObject({
+      title: 'Vidas Secas',
       authors: ['Graciliano Ramos'],
+      genres: ['Ficção literária', 'Clássico'],
+      externalRating: null,
+      externalRatingSource: null,
+    });
+    expect(brBody.editions[0]).toMatchObject({
       publisher: 'Record',
       publishedYear: 2019,
       totalPages: 176,
-      genres: ['Ficção literária', 'Clássico'],
-      coverUrl: 'https://covers.openlibrary.org/b/id/777-L.jpg', // capa preenchida pela Open Library
-      externalRating: 4.4,
-      externalRatingsCount: 820,
-      externalRatingSource: 'open_library',
+      coverUrl: null,
+      matchesIsbn: true,
     });
 
-    // 2. ISBN brasileiro 97865: BrasilAPI (CBL) fornece sinopse/páginas/editora/gênero e Google Books completa capa/média
+    // 2. ISBN brasileiro 97865: BrasilAPI (CBL) responde -> para sem mesclar com Google Books
     const br65Res = await app.request('/api/books/isbn/9786580309313', {
       headers: { cookie },
     });
     expect(br65Res.status).toBe(200);
     const br65Body = (await br65Res.json()) as BookIsbnResponse;
     expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9786580309313');
-    expect(br65Body.providersUsed).toEqual(['brasilapi', 'google_books']);
-    expect(br65Body.result).toMatchObject({
+    expect(br65Body.providersUsed).toEqual(['brasilapi']);
+    expect(br65Body.work).toMatchObject({
       title: 'Torto Arado',
+      genres: ['Ficção literária'],
+      externalRating: null,
+    });
+    expect(br65Body.editions[0]).toMatchObject({
       publisher: 'Todavia',
       publishedYear: 2019,
       totalPages: 264,
-      genres: ['Ficção literária'],
-      coverUrl: 'https://books.googleusercontent.com/torto-arado.jpg',
-      externalRating: 4.8,
-      externalRatingsCount: 1950,
-      externalRatingSource: 'google_books',
+      coverUrl: null,
+      matchesIsbn: true,
     });
 
     // 3. ISBN estrangeiro (97814...): NÃO aciona BrasilAPI, cai direto para Open Library
@@ -541,12 +546,16 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     const foreignBody = (await foreignRes.json()) as BookIsbnResponse;
     expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
     expect(foreignBody.providersUsed).toEqual(['open_library']);
-    expect(foreignBody.result).toMatchObject({
+    expect(foreignBody.effectiveLang).toBe('all');
+    expect(foreignBody.work).toMatchObject({
       title: 'Pachinko',
-      language: 'Inglês',
       genres: ['Ficção histórica', 'Ficção literária'],
       externalRating: 4.3,
       externalRatingsCount: 4100,
+    });
+    expect(foreignBody.editions[0]).toMatchObject({
+      language: 'Inglês',
+      matchesIsbn: true,
     });
 
     // 4. GET /api/books/search é estritamente busca textual (não delega para ISBN)
@@ -557,13 +566,15 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     const searchByIsbnBody = (await searchByIsbnRes.json()) as BookSearchResponse;
     expect(searchByIsbnBody.providersUsed).not.toContain('brasilapi');
 
-    // 5. Nenhum provedor encontra -> 200 com result: null
+    // 5. Nenhum provedor encontra -> 200 com work: null, editions: [], matchedEditionId: null
     const notFoundRes = await app.request('/api/books/isbn/9780000000000', {
       headers: { cookie },
     });
     expect(notFoundRes.status).toBe(200);
     const notFoundBody = (await notFoundRes.json()) as BookIsbnResponse;
-    expect(notFoundBody.result).toBeNull();
+    expect(notFoundBody.work).toBeNull();
+    expect(notFoundBody.editions).toEqual([]);
+    expect(notFoundBody.matchedEditionId).toBeNull();
     expect(notFoundBody.providersUsed).toEqual([]);
   });
 
@@ -1597,46 +1608,46 @@ describe('API de busca externa de metadados e enriquecimento', () => {
 
     const { app, cookie } = await setupAuthenticated(client);
 
-    // 1. ISBN brasileiro: Hardcover primária + BrasilAPI complementa sinopse PT, editora e páginas
+    // 1. ISBN brasileiro: Hardcover primária retorna imediatamente sem consultar BrasilAPI/Google/OL
     const brRes = await app.request('/api/books/isbn/9788576573135', { headers: { cookie } });
     expect(brRes.status).toBe(200);
     const brBody = (await brRes.json()) as BookIsbnResponse;
     expect(brBody.warning).toBeUndefined();
-    expect(brBody.providersUsed).toEqual(['hardcover', 'brasilapi']);
-    expect(brBody.result).toMatchObject({
+    expect(brBody.providersUsed).toEqual(['hardcover']);
+    expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
+    expect(brBody.work).toMatchObject({
       provider: 'hardcover',
       title: 'Duna',
-      publisher: 'Aleph',
-      totalPages: 680,
-      synopsis: 'Sinopse em português vinda da CBL.',
-      coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
       externalRating: 4.55,
       externalRatingsCount: 1,
       externalRatingSource: 'hardcover',
     });
+    expect(brBody.editions[0]).toMatchObject({
+      publisher: null,
+      totalPages: null,
+      coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+      matchesIsbn: true,
+    });
 
-    // 2. ISBN estrangeiro com Hardcover sem Média externa: pula BrasilAPI, pega Média externa do Google Books pareada com fonte
+    // 2. ISBN estrangeiro na Hardcover: retorna imediatamente sem consultar fallback e com effectiveLang='all'
     lookupBrasilApiByIsbn.mockClear();
     const foreignRes = await app.request('/api/books/isbn/9780141036144', { headers: { cookie } });
     expect(foreignRes.status).toBe(200);
     const foreignBody = (await foreignRes.json()) as BookIsbnResponse;
     expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
-    expect(foreignBody.providersUsed).toEqual(['hardcover', 'google_books']);
-    expect(foreignBody.result).toMatchObject({
-      externalRating: 4.1,
-      externalRatingsCount: 2,
-      externalRatingSource: 'google_books',
-    });
+    expect(foreignBody.providersUsed).toEqual(['hardcover']);
+    expect(foreignBody.effectiveLang).toBe('all');
+    expect(foreignBody.work?.externalRating).toBeNull();
 
-    // 3. Hardcover com 429 no lookup por ISBN (e via /api/books/search?q=ISBN) -> fallback + warning
+    // 3. Hardcover com 429 no lookup por ISBN -> fallback sequencial para Google Books + warning
     const degradedIsbnRes = await app.request('/api/books/isbn/9786555321456', {
       headers: { cookie },
     });
     expect(degradedIsbnRes.status).toBe(200);
     const degradedIsbnBody = (await degradedIsbnRes.json()) as BookIsbnResponse;
     expect(degradedIsbnBody.warning).toContain('Hardcover');
-    expect(degradedIsbnBody.result?.title).toBe('A Casa no Mar Cerúleo');
-    expect(degradedIsbnBody.result?.externalRatingSource).toBe('google_books');
+    expect(degradedIsbnBody.work?.title).toBe('A Casa no Mar Cerúleo');
+    expect(degradedIsbnBody.work?.externalRatingSource).toBe('google_books');
   });
 
   it('adaptador HTTP Hardcover consulta book_series (detectHardcoverSeries), prioriza edições PT, preserva Média externa da obra, trata obras sem Série e erros/429/token ausente', async () => {
@@ -1984,18 +1995,15 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(searchBody.results).toHaveLength(2);
     expect(searchBody.results[0]?.work.title).toBe('Duna');
 
-    // 2. Lookup por ISBN preserva Série da Hardcover mesmo após merge com BrasilAPI
+    // 2. Lookup por ISBN retorna contrato ExternalWork + ExternalEdition diretamente da Hardcover (sem merge com BrasilAPI; Série sob demanda)
     const isbnRes = await app.request('/api/books/isbn/9788576573135', {
       headers: { cookie },
     });
     expect(isbnRes.status).toBe(200);
     const isbnBody = (await isbnRes.json()) as BookIsbnResponse;
-    expect(isbnBody.providersUsed).toEqual(['hardcover', 'brasilapi']);
-    expect(isbnBody.result?.synopsis).toBe('Sinopse em português vinda da BrasilAPI.');
-    expect(isbnBody.result?.series?.seriesName).toBe('Crônicas de Duna');
-    expect(isbnBody.result?.series?.volumeNumber).toBe(1);
-    expect(isbnBody.result?.series?.knownVolumes).toHaveLength(3);
-    expect(isbnBody.result?.series?.knownVolumes[2]?.externalRatingSource).toBe('hardcover');
+    expect(isbnBody.providersUsed).toEqual(['hardcover']);
+    expect(isbnBody.work?.title).toBe('Duna');
+    expect(isbnBody.editions[0]?.matchesIsbn).toBe(true);
   });
 
   it('adaptador HTTP Hardcover extrai book_series diretamente em searchHardcover e lookupHardcoverByIsbn', async () => {
@@ -2302,29 +2310,27 @@ describe('API de busca externa de metadados e enriquecimento', () => {
 
     const { app, cookie } = await setupAuthenticated(client);
 
-    // Caso 1: Hardcover retorna ISBN 97885* com sinopse em inglês -> BrasilAPI substitui pela sinopse em português
+    // Caso 1: Hardcover retorna ISBN 97885* -> não chama BrasilAPI nem Google Books no lookup de ISBN (sinopse PT é resolvida sob demanda via /api/books/synopsis)
     const res1 = await app.request('/api/books/isbn/9788576573135', { headers: { cookie } });
     expect(res1.status).toBe(200);
     const body1 = (await res1.json()) as BookIsbnResponse;
-    expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9788576573135');
+    expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
     expect(lookupGoogleBooksByIsbn).not.toHaveBeenCalled();
-    expect(body1.providersUsed).toEqual(['hardcover', 'brasilapi']);
-    expect(body1.result).toMatchObject({
-      synopsis: brasilApiPtSynopsis.synopsis,
+    expect(body1.providersUsed).toEqual(['hardcover']);
+    expect(body1.work).toMatchObject({
       externalRating: 4.55,
       externalRatingsCount: 18420,
       externalRatingSource: 'hardcover',
     });
 
-    // Caso 2: BrasilAPI não encontra -> Google Books substitui pela sinopse em português e preserva Média externa da Hardcover
+    // Caso 2: idem para segundo ISBN encontrado na Hardcover
     const res2 = await app.request('/api/books/isbn/9788535914849', { headers: { cookie } });
     expect(res2.status).toBe(200);
     const body2 = (await res2.json()) as BookIsbnResponse;
-    expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9788535914849');
-    expect(lookupGoogleBooksByIsbn).toHaveBeenCalledWith('9788535914849');
-    expect(body2.providersUsed).toEqual(['hardcover', 'google_books']);
-    expect(body2.result).toMatchObject({
-      synopsis: googleBooksPtSynopsis.synopsis,
+    expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
+    expect(lookupGoogleBooksByIsbn).not.toHaveBeenCalled();
+    expect(body2.providersUsed).toEqual(['hardcover']);
+    expect(body2.work).toMatchObject({
       externalRating: 4.55,
       externalRatingsCount: 18420,
       externalRatingSource: 'hardcover',
@@ -3061,15 +3067,18 @@ describe('API de busca externa de metadados e enriquecimento', () => {
 
     expect(res.status).toBe(200);
     const body = (await res.json()) as BookIsbnResponse;
-    expect(body.result).toMatchObject({
+    expect(body.effectiveLang).toBe('all');
+    expect(body.work).toMatchObject({
       title: 'Dune',
-      language: 'Inglês',
-      synopsis: 'Em um futuro distante, Paul Atreides enfrenta intrigas no planeta deserto Arrakis.',
       externalRating: 4.45,
       externalRatingSource: 'hardcover',
     });
+    expect(body.editions[0]).toMatchObject({
+      language: 'Inglês',
+      matchesIsbn: true,
+    });
     expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
-    expect(searchGoogleBooks).toHaveBeenCalledWith('Dune Frank Herbert', 'pt');
+    expect(searchGoogleBooks).not.toHaveBeenCalled();
   });
 
   it('adaptador HTTP Hardcover carrega Edições sob demanda em 1 request GraphQL (ptEditions + topEditions, profundidade <= 2, deduplicado) e busca textual enxuta sem book_series', async () => {
@@ -3355,5 +3364,441 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(fallbackBody.effectiveLang).toBe('all');
     expect(fallbackBody.editions).toHaveLength(1);
     expect(fallbackBody.editions[0]?.editionId).toBe('en-1');
+  });
+
+  it('adaptador HTTP Hardcover executa lookupHardcoverWorkByIsbn em até 2 passos com profundidade <= 2 e redireciona duplicata oficial (canonical_id) preservando a Edição do ISBN', async () => {
+    const calls: Array<{ query: string; variables: Record<string, unknown> }> = [];
+
+    function maxGraphqlDepth(query: string): number {
+      const stripped = query.replace(/#.*$/gm, '');
+      let parenDepth = 0;
+      let depth = 0;
+      let maxDepth = 0;
+      for (const ch of stripped) {
+        if (ch === '(') {
+          parenDepth += 1;
+        } else if (ch === ')') {
+          parenDepth = Math.max(0, parenDepth - 1);
+        } else if (parenDepth === 0) {
+          if (ch === '{') {
+            depth += 1;
+            maxDepth = Math.max(maxDepth, depth);
+          } else if (ch === '}') {
+            depth = Math.max(0, depth - 1);
+          }
+        }
+      }
+      return Math.max(0, maxDepth - 1);
+    }
+
+    const fakeFetch = vi.fn<typeof fetch>(async (_input, init) => {
+      const payload = JSON.parse(String(init?.body ?? '{}')) as {
+        query?: string;
+        variables?: Record<string, unknown>;
+      };
+      calls.push({ query: payload.query ?? '', variables: payload.variables ?? {} });
+
+      if (payload.query?.includes('HardcoverEditionByIsbn')) {
+        const isbn = String(payload.variables?.isbn ?? '');
+        if (isbn === '9788576573135') {
+          return new Response(
+            JSON.stringify({
+              data: {
+                editions: [
+                  {
+                    id: 901,
+                    title: 'Duna (Edição duplicada)',
+                    isbn_13: '9788576573135',
+                    isbn_10: '857657313X',
+                    pages: 680,
+                    release_date: '2017-01-01',
+                    release_year: 2017,
+                    users_count: 120,
+                    reading_format_id: 1,
+                    edition_format: 'Paperback',
+                    cached_image: { url: 'https://assets.hardcover.app/duna-901.jpg' },
+                    publisher: { name: 'Aleph' },
+                    country: { code2: 'BR', code3: 'BRA', name: 'Brazil' },
+                    language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                    book: {
+                      id: 999,
+                      canonical_id: 100,
+                      book_status_id: 4,
+                      title: 'Duna Duplicada',
+                      description: null,
+                      rating: null,
+                      ratings_count: 0,
+                      editions_count: 1,
+                      cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                      cached_tags: [],
+                    },
+                  },
+                ],
+              },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        return new Response(JSON.stringify({ data: { editions: [] } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+
+      if (payload.query?.includes('HardcoverWorkEditions')) {
+        expect(payload.variables?.bookId).toBe(100);
+        return new Response(
+          JSON.stringify({
+            data: {
+              books: [
+                {
+                  id: 100,
+                  title: 'Dune',
+                  description: 'Classic sci-fi epic.',
+                  rating: 4.55,
+                  ratings_count: 18420,
+                  editions_count: 656,
+                  default_physical_edition_id: 501,
+                  cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                  cached_tags: { Genre: [{ tag: 'Science Fiction', count: 500 }] },
+                },
+              ],
+              ptEditions: [
+                {
+                  id: 501,
+                  title: 'Duna',
+                  isbn_13: '9786586064018',
+                  pages: 680,
+                  release_date: '2021-01-01',
+                  release_year: 2021,
+                  users_count: 2500,
+                  reading_format_id: 1,
+                  edition_format: 'Hardcover',
+                  cached_image: { url: 'https://assets.hardcover.app/duna-501.jpg' },
+                  publisher: { name: 'Aleph' },
+                  country: { code2: 'BR', code3: 'BRA', name: 'Brazil' },
+                  language: { code2: 'pb', code3: 'pob', language: 'Portuguese (BR)' },
+                },
+              ],
+              topEditions: [
+                {
+                  id: 700,
+                  title: 'Dune (English)',
+                  isbn_13: '9780441172719',
+                  pages: 896,
+                  release_date: '1990-01-01',
+                  release_year: 1990,
+                  users_count: 15000,
+                  reading_format_id: 1,
+                  edition_format: 'Paperback',
+                  cached_image: { url: 'https://assets.hardcover.app/dune-700.jpg' },
+                  publisher: { name: 'Ace Books' },
+                  country: { code2: 'US', code3: 'USA', name: 'United States' },
+                  language: { code2: 'en', code3: 'eng', language: 'English' },
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response('Unexpected query', { status: 500 });
+    });
+
+    const client = createHttpBookMetadataClient({
+      hardcoverApiToken: 'token-isbn-test',
+      fetchImpl: fakeFetch,
+    });
+
+    expect(typeof client.lookupHardcoverWorkByIsbn).toBe('function');
+    const result = await client.lookupHardcoverWorkByIsbn!('9788576573135', 'pt');
+
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      expect(maxGraphqlDepth(call.query)).toBeLessThanOrEqual(2);
+      expect(call.query).not.toContain('book_series');
+    }
+
+    expect(result).not.toBeNull();
+    expect(result?.workId).toBe('100');
+    expect(result?.title).toBe('Dune');
+    expect(result?.externalRating).toBe(4.55);
+    expect(result?.externalRatingsCount).toBe(18420);
+    expect(result?.editionsCount).toBe(656);
+    expect(result?.editions.map((ed) => ed.editionId)).toEqual(['901', '501', '700']);
+
+    calls.length = 0;
+    const miss = await client.lookupHardcoverWorkByIsbn!('9780000000000', 'pt');
+    expect(miss).toBeNull();
+    expect(calls).toHaveLength(1);
+  });
+
+  it('GET /api/books/isbn/:isbn retorna contrato ExternalWork + ExternalEdition com Cache-Control, matchedEditionId, alternância de idioma e cascata sequencial sem merge', async () => {
+    const hcWork: RawExternalWorkWithEditions = {
+      provider: 'hardcover',
+      workId: 'hc-100',
+      title: 'Dune',
+      authors: ['Frank Herbert'],
+      synopsis: 'Classic sci-fi epic.',
+      rawCategories: ['Science Fiction'],
+      coverUrl: 'https://assets.hardcover.app/dune-work.jpg',
+      externalRating: 4.55,
+      externalRatingsCount: 18420,
+      editionsCount: 656,
+      defaultPhysicalEditionId: 'ed-br-rec',
+      editions: [
+        {
+          editionId: 'ed-br-isbn',
+          title: 'Duna (Bolso)',
+          subtitle: null,
+          isbn: '9788576573135',
+          publisher: 'Aleph',
+          publishedYear: 2017,
+          totalPages: 680,
+          audioSeconds: null,
+          language: 'pt',
+          languageVariant: 'pt-BR',
+          coverUrl: null,
+          readingFormat: 'fisico',
+          editionFormat: 'Brochura',
+          usersCount: 50,
+        },
+        {
+          editionId: 'ed-br-rec',
+          title: 'Duna (Capa dura)',
+          subtitle: null,
+          isbn: '9786586064018',
+          publisher: 'Aleph',
+          publishedYear: 2021,
+          totalPages: 680,
+          audioSeconds: null,
+          language: 'pb',
+          languageVariant: 'pt-BR',
+          coverUrl: 'https://assets.hardcover.app/duna-capa-dura.jpg',
+          readingFormat: 'fisico',
+          editionFormat: 'Capa dura',
+          usersCount: 2500,
+        },
+        {
+          editionId: 'ed-en-orig',
+          title: 'Dune (English)',
+          subtitle: null,
+          isbn: '9780441172719',
+          publisher: 'Ace Books',
+          publishedYear: 1990,
+          totalPages: 896,
+          audioSeconds: null,
+          language: 'en',
+          languageVariant: null,
+          coverUrl: 'https://assets.hardcover.app/dune-en.jpg',
+          readingFormat: 'fisico',
+          editionFormat: 'Brochura',
+          usersCount: 15000,
+        },
+      ],
+    };
+
+    const lookupHardcoverWorkByIsbn = vi.fn(async (isbn: string) => {
+      if (isbn === '9788576573135' || isbn === '9780441172719') return hcWork;
+      if (isbn === '9786555321456') {
+        throw new HardcoverUnavailableError('rate_limited', 'HTTP 429');
+      }
+      return null;
+    });
+    const lookupBrasilApiByIsbn = vi.fn(async (isbn: string) => {
+      if (isbn === '9788535914849') {
+        return {
+          provider: 'brasilapi' as const,
+          externalId: 'cbl-9788535914849',
+          title: 'Vidas Secas',
+          authors: ['Graciliano Ramos'],
+          isbn: '9788535914849',
+          language: 'pt',
+          publisher: 'Record',
+          publishedYear: 2019,
+          totalPages: 176,
+          synopsis: 'Sinopse CBL.',
+          rawCategories: ['Ficção'],
+          coverUrl: null,
+          externalRating: null,
+          externalRatingsCount: null,
+        };
+      }
+      return null;
+    });
+    const lookupGoogleBooksByIsbn = vi.fn(async (isbn: string) => {
+      if (isbn === '9786555321456') {
+        return {
+          provider: 'google_books' as const,
+          externalId: 'gb-ceruleo',
+          title: 'A Casa no Mar Cerúleo',
+          authors: ['TJ Klune'],
+          isbn: '9786555321456',
+          language: 'pt',
+          publisher: 'Morro Branco',
+          publishedYear: 2021,
+          totalPages: 396,
+          synopsis: 'Sinopse PT.',
+          rawCategories: ['Fantasy'],
+          coverUrl: null,
+          externalRating: 4.7,
+          externalRatingsCount: 50,
+        };
+      }
+      if (isbn === '9788535914849') {
+        return {
+          provider: 'google_books' as const,
+          externalId: 'gb-vidas',
+          title: 'Vidas Secas GB',
+          authors: ['Graciliano Ramos'],
+          isbn: '9788535914849',
+          language: 'pt',
+          publisher: 'Record',
+          publishedYear: 2019,
+          totalPages: 176,
+          synopsis: null,
+          rawCategories: [],
+          coverUrl: 'https://books.googleusercontent.com/vidas.jpg',
+          externalRating: 4.9,
+          externalRatingsCount: 100,
+        };
+      }
+      return null;
+    });
+    const lookupOpenLibraryByIsbn = vi.fn(async (isbn: string) => {
+      if (isbn === '9781455563920') {
+        return {
+          provider: 'open_library' as const,
+          externalId: 'ol-pachinko',
+          title: 'Pachinko',
+          authors: ['Min Jin Lee'],
+          isbn: '9781455563920',
+          language: 'en',
+          publisher: 'Grand Central',
+          publishedYear: 2017,
+          totalPages: 490,
+          synopsis: null,
+          rawCategories: ['Historical Fiction'],
+          coverUrl: 'https://covers.openlibrary.org/b/id/1-L.jpg',
+          externalRating: 4.3,
+          externalRatingsCount: 4100,
+        };
+      }
+      return null;
+    });
+    const searchGoogleBooks = vi.fn(async () => []);
+
+    const client = createFakeClient({
+      lookupHardcoverWorkByIsbn,
+      lookupBrasilApiByIsbn,
+      lookupGoogleBooksByIsbn,
+      lookupOpenLibraryByIsbn,
+      searchGoogleBooks,
+    });
+    const { app, cookie } = await setupAuthenticated(client);
+
+    // 1. Validações de entrada
+    const badIsbn = await app.request('/api/books/isbn/123', { headers: { cookie } });
+    expect(badIsbn.status).toBe(400);
+    const badLang = await app.request('/api/books/isbn/9788576573135?lang=es', {
+      headers: { cookie },
+    });
+    expect(badLang.status).toBe(400);
+
+    // 2. Hardcover hit (BR ISBN): não chama fallback nem sinopse; matchedEdition pinned 1º, Recomendada 2º
+    const hcRes = await app.request('/api/books/isbn/9788576573135?lang=pt', {
+      headers: { cookie },
+    });
+    expect(hcRes.status).toBe(200);
+    expect(hcRes.headers.get('cache-control')).toBe('private, max-age=300');
+    const hcBody = (await hcRes.json()) as BookIsbnResponse;
+    expect(hcBody.isbn).toBe('9788576573135');
+    expect(hcBody.effectiveLang).toBe('pt');
+    expect(hcBody.matchedEditionId).toBe('ed-br-isbn');
+    expect(hcBody.providersUsed).toEqual(['hardcover']);
+    expect(hcBody.warning).toBeUndefined();
+    expect(hcBody.work?.workId).toBe('hc-100');
+    expect(hcBody.editions[0]?.editionId).toBe('ed-br-isbn');
+    expect(hcBody.editions[0]?.matchesIsbn).toBe(true);
+    expect(hcBody.editions[1]?.editionId).toBe('ed-br-rec');
+    expect(hcBody.editions[1]?.isRecommended).toBe(true);
+    expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
+    expect(lookupGoogleBooksByIsbn).not.toHaveBeenCalled();
+    expect(lookupOpenLibraryByIsbn).not.toHaveBeenCalled();
+    expect(searchGoogleBooks).not.toHaveBeenCalled();
+
+    // 3. Hardcover hit (ISBN estrangeiro com lang=pt): alterna automaticamente effectiveLang para 'all'
+    const foreignHcRes = await app.request('/api/books/isbn/9780441172719?lang=pt', {
+      headers: { cookie },
+    });
+    expect(foreignHcRes.status).toBe(200);
+    const foreignHcBody = (await foreignHcRes.json()) as BookIsbnResponse;
+    expect(foreignHcBody.effectiveLang).toBe('all');
+    expect(foreignHcBody.matchedEditionId).toBe('ed-en-orig');
+    expect(foreignHcBody.editions[0]?.editionId).toBe('ed-en-orig');
+    expect(foreignHcBody.editions[0]?.matchesIsbn).toBe(true);
+
+    // 4. Hardcover miss em ISBN BR -> BrasilAPI responde primeiro -> PARA (sem merge com Google/OL)
+    const brFallbackRes = await app.request('/api/books/isbn/9788535914849?lang=pt', {
+      headers: { cookie },
+    });
+    expect(brFallbackRes.status).toBe(200);
+    expect(brFallbackRes.headers.get('cache-control')).toBe('private, max-age=300');
+    const brFallbackBody = (await brFallbackRes.json()) as BookIsbnResponse;
+    expect(brFallbackBody.providersUsed).toEqual(['brasilapi']);
+    expect(brFallbackBody.warning).toBeUndefined();
+    expect(brFallbackBody.work?.title).toBe('Vidas Secas');
+    expect(brFallbackBody.editions).toHaveLength(1);
+    expect(brFallbackBody.editions[0]?.coverUrl).toBeNull(); // NÃO mesclou com Google Books
+    expect(brFallbackBody.editions[0]?.matchesIsbn).toBe(true);
+    expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9788535914849');
+    expect(lookupGoogleBooksByIsbn).not.toHaveBeenCalled();
+    expect(lookupOpenLibraryByIsbn).not.toHaveBeenCalled();
+
+    // 5. Hardcover 429 em ISBN BR -> BrasilAPI miss -> Google Books responde (com warning) -> PARA sem OL
+    lookupBrasilApiByIsbn.mockClear();
+    const rateLimitedRes = await app.request('/api/books/isbn/9786555321456?lang=pt', {
+      headers: { cookie },
+    });
+    expect(rateLimitedRes.status).toBe(200);
+    const rateLimitedBody = (await rateLimitedRes.json()) as BookIsbnResponse;
+    expect(rateLimitedBody.providersUsed).toEqual(['google_books']);
+    expect(rateLimitedBody.warning).toContain('Hardcover');
+    expect(rateLimitedBody.work?.title).toBe('A Casa no Mar Cerúleo');
+    expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9786555321456');
+    expect(lookupGoogleBooksByIsbn).toHaveBeenCalledWith('9786555321456');
+    expect(lookupOpenLibraryByIsbn).not.toHaveBeenCalled();
+
+    // 6. ISBN estrangeiro miss -> pula BrasilAPI -> Google miss -> Open Library responde
+    lookupBrasilApiByIsbn.mockClear();
+    lookupGoogleBooksByIsbn.mockClear();
+    const olRes = await app.request('/api/books/isbn/9781455563920?lang=pt', {
+      headers: { cookie },
+    });
+    expect(olRes.status).toBe(200);
+    const olBody = (await olRes.json()) as BookIsbnResponse;
+    expect(lookupBrasilApiByIsbn).not.toHaveBeenCalled();
+    expect(lookupGoogleBooksByIsbn).toHaveBeenCalledWith('9781455563920');
+    expect(lookupOpenLibraryByIsbn).toHaveBeenCalledWith('9781455563920');
+    expect(olBody.providersUsed).toEqual(['open_library']);
+    expect(olBody.effectiveLang).toBe('all');
+    expect(olBody.work?.title).toBe('Pachinko');
+    expect(olBody.editions[0]?.matchesIsbn).toBe(true);
+
+    // 7. Nenhum provedor encontra -> 200 com work: null, editions: [], matchedEditionId: null
+    const missRes = await app.request('/api/books/isbn/9780000000000?lang=pt', {
+      headers: { cookie },
+    });
+    expect(missRes.status).toBe(200);
+    const missBody = (await missRes.json()) as BookIsbnResponse;
+    expect(missBody).toMatchObject({
+      isbn: '9780000000000',
+      work: null,
+      editions: [],
+      matchedEditionId: null,
+      effectiveLang: 'pt',
+      providersUsed: [],
+    });
   });
 });

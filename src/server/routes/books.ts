@@ -343,11 +343,18 @@ export function createBookRoutes(db: AppDatabase, options: CreateBookRoutesOptio
       return c.json({ error: 'Informe um ISBN válido (10 ou 13 dígitos).' }, 400);
     }
 
+    const rawLang = c.req.query('lang') ?? 'pt';
+    if (!(SEARCH_LANG_FILTERS as readonly string[]).includes(rawLang)) {
+      return c.json({ error: 'Filtro de idioma inválido.' }, 400);
+    }
+
     try {
       const payload: BookIsbnResponse = await lookupBookMetadataByIsbn(
         metadataClient,
         normalized,
+        rawLang as SearchLangFilter,
       );
+      c.header('Cache-Control', 'private, max-age=300');
       return c.json(payload);
     } catch (error) {
       return handleMetadataError(c, error);

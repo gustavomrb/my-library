@@ -104,6 +104,10 @@ export interface BookMetadataClient {
     workId: string,
     lang: SearchLangFilter,
   ): Promise<RawExternalWorkWithEditions | null>;
+  lookupHardcoverWorkByIsbn?(
+    isbn: string,
+    lang?: SearchLangFilter,
+  ): Promise<RawExternalWorkWithEditions | null>;
   searchHardcoverCovers(query: string): Promise<RawExternalBook[]>;
   lookupHardcoverByIsbn(isbn: string): Promise<RawExternalBook | null>;
   detectHardcoverSeries(input: SeriesDetectionQuery): Promise<RawHardcoverSeriesDetection | null>;

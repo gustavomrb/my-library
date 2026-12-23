@@ -1,5 +1,6 @@
 import {
   detectLanguageVariant,
+  hasBrazilianIsbnPrefix,
   selectAndRankEditions,
 } from '../../shared/editions.js';
 import {
@@ -10,6 +11,7 @@ import {
   normalizeIsbn,
   normalizeLanguageLabel,
   PORTUGUESE_LANGUAGE_LABEL,
+  type BookIsbnResponse,
   type BookSearchResponse,
   type BookSynopsisResponse,
   type BookWorkEditionsResponse,
@@ -340,94 +342,164 @@ function createCascadeTracker() {
   };
 }
 
+function buildEditionsWithAllLanguages(
+  rawEditions: readonly RawExternalEdition[],
+  work: ExternalWork,
+  normalizedEditions: readonly ExternalEdition[],
+  matchIsbn?: string | null,
+): ExternalEdition[] {
+  if (rawEditions.length === 0) {
+    return [...normalizedEditions];
+  }
+  const allRanked = selectAndRankEditions(
+    rawEditions.map((ed) => normalizeRawEdition(ed, work.title)),
+    {
+      lang: 'all',
+      matchIsbn,
+      defaultPhysicalEditionId: work.defaultPhysicalEditionId,
+      defaultCoverEditionId: work.defaultCoverEditionId,
+    },
+  ).editions;
+  const initialRecommendedId =
+    normalizedEditions.find((ed) => ed.isRecommended)?.editionId ??
+    normalizedEditions[0]?.editionId ??
+    null;
+  const effectiveIds = new Set(normalizedEditions.map((ed) => ed.editionId));
+  const extraEditions = allRanked.filter((ed) => !effectiveIds.has(ed.editionId));
+  return [
+    ...normalizedEditions,
+    ...extraEditions.map((ed) => ({
+      ...ed,
+      isRecommended: ed.editionId === initialRecommendedId,
+    })),
+  ];
+}
+
+function buildFallbackIsbnResponse(
+  raw: RawExternalBook,
+  isbn: string,
+  lang: SearchLangFilter,
+  warning?: string,
+): BookIsbnResponse {
+  const summary = normalizeRawBookToWorkSummary(raw);
+  const editionIsbn = summary.recommendedEdition.isbn ?? isbn;
+  const edition: ExternalEdition = {
+    ...summary.recommendedEdition,
+    isbn: editionIsbn,
+    languageVariant:
+      summary.recommendedEdition.language === PORTUGUESE_LANGUAGE_LABEL
+        ? detectLanguageVariant({ languageCode2: raw.language, isbn: editionIsbn })
+        : null,
+    isRecommended: true,
+    matchesIsbn: true,
+  };
+  const work: ExternalWork = {
+    ...summary.work,
+    editionsCount: 1,
+  };
+  const effectiveLang: SearchLangFilter =
+    lang === 'pt' && edition.language !== PORTUGUESE_LANGUAGE_LABEL ? 'all' : lang;
+
+  return {
+    isbn,
+    work,
+    editions: [edition],
+    matchedEditionId: edition.editionId,
+    effectiveLang,
+    providersUsed: [work.provider],
+    ...(warning ? { warning } : {}),
+  };
+}
+
 export async function lookupBookMetadataByIsbn(
   client: BookMetadataClient,
   rawIsbn: string,
-): Promise<{
-  isbn: string;
-  result: ExternalBookMetadata | null;
-  providersUsed: MetadataProvider[];
-  warning?: string;
-}> {
+  lang: SearchLangFilter = 'pt',
+): Promise<BookIsbnResponse> {
   const isbn = normalizeIsbn(rawIsbn);
   if (!isbn) {
     throw new Error('ISBN inválido.');
   }
 
   const tracker = createCascadeTracker();
-  const brazilianIsbn = isBrazilianIsbn(isbn);
-  let merged: ExternalBookMetadata | null = null;
+  const brazilianIsbn = hasBrazilianIsbnPrefix(isbn);
   let warning: string | undefined;
 
-  // 1. Hardcover (primária)
-  const hcRaw = await tracker.run(
-    () => client.lookupHardcoverByIsbn(isbn),
-    (error) => {
-      warning = formatHardcoverWarning(error);
-    },
-  );
-  if (hcRaw && hcRaw.title.trim()) {
-    merged = normalizeRawExternalBook(hcRaw);
-  }
-
-  // 2. BrasilAPI (?providers=cbl) — acionada apenas para ISBNs brasileiros 97885 / 97865
-  if (brazilianIsbn && (!merged || needsEnrichment(merged))) {
-    const brRaw = await tracker.run(() => client.lookupBrasilApiByIsbn(isbn));
-    if (brRaw && brRaw.title.trim()) {
-      const normalizedBr = normalizeRawExternalBook(brRaw);
-      merged = merged ? mergeExternalBooks(merged, normalizedBr) : normalizedBr;
-    }
-  }
-
-  // 3. Google Books (complementação de campos faltantes e fallback)
-  if (!merged || needsEnrichment(merged)) {
-    const gbRaw = await tracker.run(() => client.lookupGoogleBooksByIsbn(isbn));
-    if (gbRaw && gbRaw.title.trim()) {
-      const normalizedGb = normalizeRawExternalBook(gbRaw);
-      merged = merged ? mergeExternalBooks(merged, normalizedGb) : normalizedGb;
-    }
-  }
-
-  // 4. Open Library (fallback final de metadados, capas e média externa)
-  if (!merged || needsEnrichment(merged)) {
-    const olRaw = await tracker.run(() => client.lookupOpenLibraryByIsbn(isbn));
-    if (olRaw && olRaw.title.trim()) {
-      const normalizedOl = normalizeRawExternalBook(olRaw);
-      merged = merged ? mergeExternalBooks(merged, normalizedOl) : normalizedOl;
-    }
-  }
-
-  // 5. Fallback de sinopse em português via busca por título + autor no Google Books (langRestrict=pt)
-  if (merged && !looksLikePortugueseSynopsis(merged.synopsis)) {
-    const ptSynopsis = await findPortugueseSynopsisByTitleAuthor(
-      client,
-      tracker,
-      merged.title,
-      merged.authors,
+  // 1. Hardcover (primária; até 2 passos rasos sem sinopse nem merge com fallback)
+  if (client.lookupHardcoverWorkByIsbn) {
+    const hcWorkRaw = await tracker.run(
+      () => client.lookupHardcoverWorkByIsbn!(isbn, lang),
+      (error) => {
+        warning = formatHardcoverWarning(error);
+      },
     );
-    if (ptSynopsis) {
-      merged = {
-        ...merged,
-        synopsis: ptSynopsis,
-        providersUsed: merged.providersUsed.includes('google_books')
-          ? merged.providersUsed
-          : [...merged.providersUsed, 'google_books'],
+    if (hcWorkRaw && hcWorkRaw.title.trim()) {
+      const normalized = normalizeRawWorkWithEditions(hcWorkRaw, lang, isbn);
+      const editionsWithAllLanguages = buildEditionsWithAllLanguages(
+        hcWorkRaw.editions,
+        normalized.work,
+        normalized.editions,
+        isbn,
+      );
+      const matched =
+        editionsWithAllLanguages.find((ed) => ed.matchesIsbn) ??
+        editionsWithAllLanguages[0] ??
+        null;
+      const synthesizedWarning = normalized.synthesized
+        ? 'Esta Obra ainda não possui Edições detalhadas na base; exibindo os dados gerais da Obra.'
+        : undefined;
+      return {
+        isbn,
+        work: normalized.work,
+        editions: editionsWithAllLanguages,
+        matchedEditionId: matched?.editionId ?? null,
+        effectiveLang: normalized.effectiveLang,
+        providersUsed: [normalized.work.provider],
+        ...(synthesizedWarning ? { warning: synthesizedWarning } : {}),
       };
     }
+  } else {
+    const hcRaw = await tracker.run(
+      () => client.lookupHardcoverByIsbn(isbn),
+      (error) => {
+        warning = formatHardcoverWarning(error);
+      },
+    );
+    if (hcRaw && hcRaw.title.trim()) {
+      return buildFallbackIsbnResponse(hcRaw, isbn, lang);
+    }
   }
 
-  if (!merged && tracker.allFailed()) {
+  // 2. Cascata sequencial de fallback: BrasilAPI (ISBN BR) -> Google Books -> Open Library.
+  // Para no 1º provedor com title válido, sem merge entre provedores e sem sinopse.
+  if (brazilianIsbn) {
+    const brRaw = await tracker.run(() => client.lookupBrasilApiByIsbn(isbn));
+    if (brRaw && brRaw.title.trim()) {
+      return buildFallbackIsbnResponse(brRaw, isbn, lang, warning);
+    }
+  }
+
+  const gbRaw = await tracker.run(() => client.lookupGoogleBooksByIsbn(isbn));
+  if (gbRaw && gbRaw.title.trim()) {
+    return buildFallbackIsbnResponse(gbRaw, isbn, lang, warning);
+  }
+
+  const olRaw = await tracker.run(() => client.lookupOpenLibraryByIsbn(isbn));
+  if (olRaw && olRaw.title.trim()) {
+    return buildFallbackIsbnResponse(olRaw, isbn, lang, warning);
+  }
+
+  if (tracker.allFailed()) {
     throw new MetadataProvidersUnavailableError();
-  }
-
-  if (merged && !merged.isbn) {
-    merged = { ...merged, isbn };
   }
 
   return {
     isbn,
-    result: merged,
-    providersUsed: merged ? merged.providersUsed : [],
+    work: null,
+    editions: [],
+    matchedEditionId: null,
+    effectiveLang: lang,
+    providersUsed: [],
     ...(warning ? { warning } : {}),
   };
 }
@@ -480,12 +552,16 @@ function normalizeRawEdition(
   };
 }
 
-function buildSynthesizedEdition(work: ExternalWork, rawCoverUrl: string | null): ExternalEdition {
+function buildSynthesizedEdition(
+  work: ExternalWork,
+  rawCoverUrl: string | null,
+  isbn: string | null = null,
+): ExternalEdition {
   return {
     editionId: `work-${work.workId}`,
     title: work.title,
     subtitle: null,
-    isbn: null,
+    isbn,
     publisher: null,
     publishedYear: null,
     totalPages: null,
@@ -498,13 +574,14 @@ function buildSynthesizedEdition(work: ExternalWork, rawCoverUrl: string | null)
     usersCount: null,
     score: 0,
     isRecommended: true,
-    matchesIsbn: false,
+    matchesIsbn: Boolean(isbn),
   };
 }
 
 function normalizeRawWorkWithEditions(
   raw: RawExternalWorkWithEditions,
   lang: SearchLangFilter,
+  matchIsbn?: string | null,
 ): {
   work: ExternalWork;
   editions: ExternalEdition[];
@@ -543,7 +620,7 @@ function normalizeRawWorkWithEditions(
   if (raw.editions.length === 0) {
     return {
       work,
-      editions: [buildSynthesizedEdition(work, raw.coverUrl)],
+      editions: [buildSynthesizedEdition(work, raw.coverUrl, matchIsbn ?? null)],
       effectiveLang: lang,
       synthesized: true,
       allEditionsEmpty: true,
@@ -553,6 +630,7 @@ function normalizeRawWorkWithEditions(
   const normalizedEditions = raw.editions.map((ed) => normalizeRawEdition(ed, title));
   const ranked = selectAndRankEditions(normalizedEditions, {
     lang,
+    matchIsbn,
     defaultPhysicalEditionId: work.defaultPhysicalEditionId,
     defaultCoverEditionId: work.defaultCoverEditionId,
   });
@@ -781,31 +859,11 @@ export async function getWorkEditions(
   const normalized = normalizeRawWorkWithEditions(raw, lang);
   // Preserva também as edições em outros idiomas para alternância instantânea no cliente
   // (Português ↔ Todos os idiomas) sem novas requisições de rede.
-  const allNormalizedEditions =
-    raw.editions.length > 0
-      ? selectAndRankEditions(
-          raw.editions.map((ed) => normalizeRawEdition(ed, normalized.work.title)),
-          {
-            lang: 'all',
-            defaultPhysicalEditionId: normalized.work.defaultPhysicalEditionId,
-            defaultCoverEditionId: normalized.work.defaultCoverEditionId,
-          },
-        ).editions
-      : normalized.editions;
-
-  const returnedEditions =
-    allNormalizedEditions.length > 0 ? allNormalizedEditions : normalized.editions;
-  // Mantém a ordem inicial e o selo isRecommended para o idioma efetivo solicitado
-  const initialRecommendedId = normalized.editions[0]?.editionId ?? null;
-  const effectiveIds = new Set(normalized.editions.map((ed) => ed.editionId));
-  const extraEditions = returnedEditions.filter((ed) => !effectiveIds.has(ed.editionId));
-  const editionsWithAllLanguages = [
-    ...normalized.editions,
-    ...extraEditions.map((ed) => ({
-      ...ed,
-      isRecommended: ed.editionId === initialRecommendedId,
-    })),
-  ];
+  const editionsWithAllLanguages = buildEditionsWithAllLanguages(
+    raw.editions,
+    normalized.work,
+    normalized.editions,
+  );
 
   const warning = normalized.synthesized
     ? 'Esta Obra ainda não possui Edições detalhadas na base; exibindo os dados gerais da Obra.'

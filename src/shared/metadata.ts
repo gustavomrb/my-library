@@ -144,7 +144,10 @@ export function workAndEditionToExternalBook(
 
 export interface BookIsbnResponse {
   isbn: string;
-  result: ExternalBookMetadata | null;
+  work: ExternalWork | null;
+  editions: ExternalEdition[];
+  matchedEditionId: string | null;
+  effectiveLang: SearchLangFilter;
   providersUsed: MetadataProvider[];
   warning?: string;
 }

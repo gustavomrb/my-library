@@ -172,6 +172,24 @@ const HARDCOVER_WORK_EDITIONS_QUERY = `
   }
 `;
 
+const HARDCOVER_EDITION_BY_ISBN_SHALLOW_QUERY = `
+  query HardcoverEditionByIsbn($isbn: String!) {
+    editions(
+      where: { _or: [{ isbn_13: { _eq: $isbn } }, { isbn_10: { _eq: $isbn } }] }
+      limit: 5
+    ) {
+      ${HARDCOVER_EDITION_FIELDS}
+      book {
+        ${HARDCOVER_BOOK_CORE_FIELDS}
+        canonical_id
+        book_status_id
+        default_physical_edition_id
+        default_cover_edition_id
+      }
+    }
+  }
+`;
+
 const HARDCOVER_EDITION_BY_ISBN_QUERY = `
   query HardcoverEditionByIsbn($isbn: String!) {
     editions(
@@ -250,6 +268,8 @@ interface HardcoverBook {
   cached_tags?: unknown;
   default_physical_edition_id?: number | null;
   default_cover_edition_id?: number | null;
+  canonical_id?: number | null;
+  book_status_id?: number | null;
   editions?: HardcoverEdition[] | null;
   ptEditions?: HardcoverEdition[] | null;
 }
@@ -551,8 +571,15 @@ function mapHardcoverEdition(
   edition: HardcoverEdition,
   book: HardcoverBook,
   index: number,
+  queryIsbn?: string,
 ): RawExternalEdition {
-  const isbn = normalizeIsbn(edition.isbn_13 ?? edition.isbn_10 ?? null);
+  const isbn13 = normalizeIsbn(edition.isbn_13 ?? null);
+  const isbn10 = normalizeIsbn(edition.isbn_10 ?? null);
+  const normalizedQueryIsbn = normalizeIsbn(queryIsbn ?? null);
+  const isbn =
+    normalizedQueryIsbn && (isbn13 === normalizedQueryIsbn || isbn10 === normalizedQueryIsbn)
+      ? normalizedQueryIsbn
+      : (isbn13 ?? isbn10 ?? null);
   const rawLang =
     edition.language?.code2?.trim() ||
     edition.language?.code3?.trim() ||
@@ -623,6 +650,7 @@ function mapHardcoverEdition(
 function mapHardcoverWorkWithEditions(
   book: HardcoverBook,
   editions: readonly HardcoverEdition[],
+  queryIsbn?: string,
 ): RawExternalWorkWithEditions | null {
   const workTitle = book.title?.trim() || editions[0]?.title?.trim() || '';
   if (!workTitle) return null;
@@ -631,7 +659,7 @@ function mapHardcoverWorkWithEditions(
     book.id !== null && book.id !== undefined ? String(book.id) : `hc-${workTitle}`;
 
   const mappedEditions = editions.map((edition, idx) =>
-    mapHardcoverEdition(edition, book, idx),
+    mapHardcoverEdition(edition, book, idx, queryIsbn),
   );
 
   const editionsCount =
@@ -813,6 +841,7 @@ export type HardcoverMetadataClient = Pick<
   | 'searchHardcover'
   | 'searchHardcoverWorks'
   | 'getHardcoverWorkEditions'
+  | 'lookupHardcoverWorkByIsbn'
   | 'searchHardcoverCovers'
   | 'lookupHardcoverByIsbn'
   | 'detectHardcoverSeries'
@@ -972,6 +1001,56 @@ export function createHardcoverMetadataClient(
 
       const mergedEditions = mergeUniqueHardcoverEditions(data.ptEditions, data.topEditions);
       return mapHardcoverWorkWithEditions(book, mergedEditions);
+    },
+
+    async lookupHardcoverWorkByIsbn(
+      isbn: string,
+      _lang: SearchLangFilter = 'pt',
+    ): Promise<RawExternalWorkWithEditions | null> {
+      const step1 = await queryHardcover<{ editions?: HardcoverEditionWithBook[] }>(
+        HARDCOVER_EDITION_BY_ISBN_SHALLOW_QUERY,
+        { isbn },
+      );
+
+      const matchedEditions = step1.editions ?? [];
+      if (matchedEditions.length === 0) {
+        return null;
+      }
+
+      const bestEdition = pickBestHardcoverEdition(
+        matchedEditions,
+      ) as HardcoverEditionWithBook | null;
+      if (!bestEdition) {
+        return null;
+      }
+
+      const matchedBook = bestEdition.book ?? {};
+      const canonicalId = Number(matchedBook.canonical_id);
+      const bookId = Number(matchedBook.id);
+      const targetBookId =
+        Number.isInteger(canonicalId) && canonicalId > 0
+          ? canonicalId
+          : Number.isInteger(bookId) && bookId > 0
+            ? bookId
+            : null;
+
+      if (!targetBookId) {
+        return mapHardcoverWorkWithEditions(matchedBook, matchedEditions, isbn);
+      }
+
+      const step2 = await queryHardcover<{
+        books?: HardcoverBook[];
+        ptEditions?: HardcoverEdition[];
+        topEditions?: HardcoverEdition[];
+      }>(HARDCOVER_WORK_EDITIONS_QUERY, { bookId: targetBookId });
+
+      const targetBook = step2.books?.[0] ?? matchedBook;
+      const mergedEditions = mergeUniqueHardcoverEditions(
+        [bestEdition],
+        step2.ptEditions,
+        step2.topEditions,
+      );
+      return mapHardcoverWorkWithEditions(targetBook, mergedEditions, isbn);
     },
 
     async searchHardcover(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]> {

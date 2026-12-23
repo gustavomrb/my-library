@@ -109,6 +109,27 @@ function resolveInitialOwnership(param: string | null): OwnershipStatus {
 
 type AddMode = 'search' | 'editions' | 'confirm';
 
+interface IsbnContextState {
+  isbn: string;
+  keepInformedIsbn: boolean;
+  fromScanner: boolean;
+  existingBook: Book | null;
+  viaShortcut: boolean;
+}
+
+function shouldEmphasizeTitleAuthorShortcut(
+  work: ExternalWork,
+  editions: readonly ExternalEdition[],
+): boolean {
+  if (work.provider !== 'hardcover') return true;
+  if (work.externalRatingsCount === 0 && (work.editionsCount ?? editions.length) <= 2) {
+    return true;
+  }
+  if (work.externalRating === null) return true;
+  if (!work.synopsis && editions.length <= 1) return true;
+  return false;
+}
+
 interface EditionsSessionState {
   work: ExternalWork;
   providersUsed: MetadataProvider[];
@@ -158,10 +179,12 @@ export function AddBookPage() {
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [lastSearchedQuery, setLastSearchedQuery] = useState('');
+  const [lastSearchedWasIsbn, setLastSearchedWasIsbn] = useState(false);
   const [results, setResults] = useState<ExternalWorkSearchResult[]>([]);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchWarning, setSearchWarning] = useState<string | null>(null);
   const [editionsSession, setEditionsSession] = useState<EditionsSessionState | null>(null);
+  const [isbnContext, setIsbnContext] = useState<IsbnContextState | null>(null);
   const editionsRequestIdRef = useRef(0);
 
   const [libraryBooks, setLibraryBooks] = useState<Book[]>([]);
@@ -385,86 +408,128 @@ export function AddBookPage() {
     };
   }, []);
 
-  const executeSearch = useCallback(async (term: string, nextLang: SearchLangFilter) => {
-    const trimmed = term.trim();
-    if (!trimmed) {
-      setSearchError('Digite um título, Autor ou ISBN para buscar.');
-      return;
-    }
+  const openIsbnEditionsSession = useCallback(
+    (
+      isbn: string,
+      data: {
+        work: ExternalWork;
+        editions: ExternalEdition[];
+        matchedEditionId: string | null;
+        effectiveLang: SearchLangFilter;
+        providersUsed: MetadataProvider[];
+        warning?: string;
+      },
+      options: { fromScanner: boolean },
+    ) => {
+      const matchedEdition =
+        data.editions.find((ed) => ed.editionId === data.matchedEditionId) ?? data.editions[0]!;
+      const existing = findExistingLibraryBook(
+        {
+          title: data.work.title,
+          authors: data.work.authors,
+          isbn: matchedEdition.isbn ?? isbn,
+        },
+        libraryBooks,
+      );
 
-    const requestId = ++searchRequestIdRef.current;
-    cancelExternalSelection();
-    setSearching(true);
-    setSearchError(null);
-    setSearchWarning(null);
-    setHasSearched(true);
-    setLastSearchedQuery(trimmed);
+      setIsbnContext({
+        isbn,
+        keepInformedIsbn: true,
+        fromScanner: options.fromScanner,
+        existingBook: existing,
+        viaShortcut: false,
+      });
+      setScanFallback(null);
+      setFeedback(null);
+      setEditionsSession({
+        work: data.work,
+        providersUsed: data.providersUsed,
+        editions: data.editions,
+        fallbackEdition: matchedEdition,
+        lang: data.effectiveLang,
+        selectedEditionId: matchedEdition.editionId,
+        loading: false,
+        notice: data.warning ?? null,
+      });
+      setMode('editions');
+    },
+    [libraryBooks],
+  );
 
-    if (looksLikeIsbnQuery(trimmed)) {
-      const normalized = normalizeIsbn(trimmed) ?? trimmed;
-      const isbnResponse = await lookupExternalBookByIsbn(normalized);
+  const executeSearch = useCallback(
+    async (
+      term: string,
+      nextLang: SearchLangFilter,
+      options: { preserveIsbnContext?: boolean } = {},
+    ) => {
+      const trimmed = term.trim();
+      if (!trimmed) {
+        setSearchError('Digite um título, Autor ou ISBN para buscar.');
+        return;
+      }
+
+      const requestId = ++searchRequestIdRef.current;
+      cancelExternalSelection();
+      setSearching(true);
+      setSearchError(null);
+      setSearchWarning(null);
+      setHasSearched(true);
+      setLastSearchedQuery(trimmed);
+
+      if (looksLikeIsbnQuery(trimmed)) {
+        const normalized = normalizeIsbn(trimmed) ?? trimmed;
+        setLastSearchedQuery(normalized);
+        setLastSearchedWasIsbn(true);
+        const isbnResponse = await lookupExternalBookByIsbn(normalized, nextLang);
+        if (requestId !== searchRequestIdRef.current) return;
+        setSearching(false);
+        if (!isbnResponse.ok) {
+          setResults([]);
+          setSearchError(isbnResponse.message);
+          return;
+        }
+        if (!isbnResponse.data.work || isbnResponse.data.editions.length === 0) {
+          setResults([]);
+          setSearchWarning(isbnResponse.data.warning ?? null);
+          return;
+        }
+        setResults([]);
+        setSearchWarning(null);
+        openIsbnEditionsSession(
+          normalized,
+          {
+            work: isbnResponse.data.work,
+            editions: isbnResponse.data.editions,
+            matchedEditionId: isbnResponse.data.matchedEditionId,
+            effectiveLang: isbnResponse.data.effectiveLang,
+            providersUsed: isbnResponse.data.providersUsed,
+            warning: isbnResponse.data.warning,
+          },
+          { fromScanner: false },
+        );
+        return;
+      }
+
+      setLastSearchedWasIsbn(false);
+      if (!options.preserveIsbnContext) {
+        setIsbnContext((prev) => (prev?.viaShortcut ? prev : null));
+      }
+
+      const response = await searchExternalBooks(trimmed, nextLang);
       if (requestId !== searchRequestIdRef.current) return;
+
       setSearching(false);
-      if (!isbnResponse.ok) {
+      if (!response.ok) {
         setResults([]);
-        setSearchError(isbnResponse.message);
+        setSearchError(response.message);
         return;
       }
-      if (!isbnResponse.data.result) {
-        setResults([]);
-        setSearchWarning(isbnResponse.data.warning ?? null);
-        return;
-      }
-      const book = isbnResponse.data.result;
-      const work: ExternalWork = {
-        provider: book.provider,
-        workId: book.externalId,
-        title: book.title,
-        authors: book.authors,
-        synopsis: book.synopsis,
-        genres: book.genres,
-        externalRating: book.externalRating,
-        externalRatingsCount: book.externalRatingsCount,
-        externalRatingSource: book.externalRatingSource,
-        editionsCount: 1,
-      };
-      const edition: ExternalEdition = {
-        editionId: `${book.provider}:${book.externalId}`,
-        title: book.title,
-        subtitle: null,
-        isbn: book.isbn,
-        publisher: book.publisher,
-        publishedYear: book.publishedYear,
-        totalPages: book.totalPages,
-        audioSeconds: null,
-        language: book.language,
-        languageVariant: null,
-        coverUrl: book.coverUrl,
-        readingFormat: book.readingFormat ?? null,
-        editionFormat: null,
-        usersCount: null,
-        score: 0,
-        isRecommended: true,
-        matchesIsbn: true,
-      };
-      setResults([{ work, recommendedEdition: edition, providersUsed: book.providersUsed }]);
-      setSearchWarning(isbnResponse.data.warning ?? null);
-      return;
-    }
 
-    const response = await searchExternalBooks(trimmed, nextLang);
-    if (requestId !== searchRequestIdRef.current) return;
-
-    setSearching(false);
-    if (!response.ok) {
-      setResults([]);
-      setSearchError(response.message);
-      return;
-    }
-
-    setResults(response.data.results);
-    setSearchWarning(response.data.warning ?? null);
-  }, [cancelExternalSelection]);
+      setResults(response.data.results);
+      setSearchWarning(response.data.warning ?? null);
+    },
+    [cancelExternalSelection, openIsbnEditionsSession],
+  );
 
   useEffect(() => {
     if (initialQueryParam && isOnline) {
@@ -544,48 +609,23 @@ export function AddBookPage() {
       setScanFallback(null);
       setFeedback(null);
 
-      const response = await lookupExternalBookByIsbn(scannedIsbn);
+      const response = await lookupExternalBookByIsbn(scannedIsbn, 'pt');
       setBusyScannedIsbn(null);
       setScannerOpen(false);
 
-      if (response.ok && response.data.result) {
-        const candidate = response.data.result;
-        const existing = findExistingLibraryBook(
+      if (response.ok && response.data.work && response.data.editions.length > 0) {
+        openIsbnEditionsSession(
+          scannedIsbn,
           {
-            title: candidate.title,
-            authors: candidate.authors,
-            isbn: candidate.isbn ?? scannedIsbn,
+            work: response.data.work,
+            editions: response.data.editions,
+            matchedEditionId: response.data.matchedEditionId,
+            effectiveLang: response.data.effectiveLang,
+            providersUsed: response.data.providersUsed,
+            warning: response.data.warning,
           },
-          libraryBooks,
+          { fromScanner: true },
         );
-        const nextForm = externalBookToFormState(candidate, 'no_acervo');
-        nextForm.formats = ['fisico'];
-        if (!nextForm.isbn) {
-          nextForm.isbn = scannedIsbn;
-        }
-
-        const hasHardcoverSeriesContext =
-          candidate.provider === 'hardcover' || candidate.providersUsed.includes('hardcover');
-
-        startConfirmSession(
-          {
-            selectedExternal: candidate,
-            pendingCover: candidate.coverUrl
-              ? { kind: 'external', url: candidate.coverUrl }
-              : { kind: 'typographic' },
-            manualPrefilledIsbn: false,
-            fromScanner: true,
-            scannedDuplicate: existing,
-          },
-          nextForm,
-          {
-            detectInBackground: !candidate.series && !hasHardcoverSeriesContext,
-            prefilledSeries: candidate.series ?? null,
-          },
-        );
-        if (response.data.warning) {
-          setFeedback({ tone: 'info', message: response.data.warning });
-        }
         return;
       }
 
@@ -607,7 +647,7 @@ export function AddBookPage() {
         existingBook: existingByIsbn,
       });
     },
-    [libraryBooks],
+    [libraryBooks, openIsbnEditionsSession],
   );
 
   function handleOpenWorkEditions(entry: ExternalWorkSearchResult) {
@@ -665,28 +705,72 @@ export function AddBookPage() {
 
   function handleConfirmSelectedEdition(edition: ExternalEdition) {
     if (!editionsSession) return;
+    const isFromScanner = Boolean(isbnContext?.fromScanner);
+    const effectiveIsbn = isbnContext?.keepInformedIsbn ? isbnContext.isbn : edition.isbn;
+    const editionWithEffectiveIsbn: ExternalEdition = {
+      ...edition,
+      isbn: effectiveIsbn,
+    };
     const candidate = workAndEditionToExternalBook(
       editionsSession.work,
-      edition,
+      editionWithEffectiveIsbn,
       editionsSession.providersUsed,
     );
     void selectExternalCandidate(candidate, (resolvedCandidate) => {
+      const finalCandidate: ExternalBookMetadata = {
+        ...resolvedCandidate,
+        isbn: effectiveIsbn,
+      };
+      const ownership: OwnershipStatus = isFromScanner ? 'no_acervo' : initialOwnership;
+      const nextForm = externalBookToFormState(finalCandidate, ownership);
+      if (isFromScanner) {
+        nextForm.formats = ['fisico'];
+      }
       startConfirmSession(
         {
-          selectedExternal: resolvedCandidate,
-          pendingCover: resolvedCandidate.coverUrl
-            ? { kind: 'external', url: resolvedCandidate.coverUrl }
+          selectedExternal: finalCandidate,
+          pendingCover: finalCandidate.coverUrl
+            ? { kind: 'external', url: finalCandidate.coverUrl }
             : { kind: 'typographic' },
           manualPrefilledIsbn: false,
-          fromScanner: false,
-          scannedDuplicate: null,
+          fromScanner: isFromScanner,
+          scannedDuplicate: isFromScanner ? (isbnContext?.existingBook ?? null) : null,
         },
-        externalBookToFormState(resolvedCandidate, initialOwnership),
+        nextForm,
         {
           detectInBackground: true,
-          prefilledSeries: resolvedCandidate.series ?? null,
+          prefilledSeries: finalCandidate.series ?? null,
         },
       );
+    });
+  }
+
+  function handleSearchWorkByTitleAndAuthor() {
+    if (!editionsSession) return;
+    const searchTerm = [editionsSession.work.title, editionsSession.work.authors[0] ?? '']
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+    editionsRequestIdRef.current += 1;
+    cancelExternalSelection();
+    setFeedback(null);
+    setIsbnContext((prev) => (prev ? { ...prev, viaShortcut: true } : prev));
+    setEditionsSession(null);
+    setQuery(searchTerm);
+    setMode('search');
+    if (searchTerm) {
+      void executeSearch(searchTerm, lang, { preserveIsbnContext: true });
+    }
+  }
+
+  function handleFocusSearchForTitleOrAuthor() {
+    setQuery('');
+    setSearchError(null);
+    setSearchWarning(null);
+    setHasSearched(false);
+    setLastSearchedWasIsbn(false);
+    requestAnimationFrame(() => {
+      document.getElementById('external-search-input')?.focus();
     });
   }
 
@@ -735,6 +819,9 @@ export function AddBookPage() {
     editionsRequestIdRef.current += 1;
     cancelExternalSelection();
     setFeedback(null);
+    if (!isbnContext?.viaShortcut) {
+      setIsbnContext(null);
+    }
     setMode('search');
   }
 
@@ -837,6 +924,8 @@ export function AddBookPage() {
         ...INITIAL_CONFIRM_SESSION,
         sessionKey: prev.sessionKey + 1,
       }));
+      setIsbnContext(null);
+      setEditionsSession(null);
       setScanFallback(null);
       setConfirmDiscard(false);
       const resetForm = createEmptyBookFormState('no_acervo');
@@ -975,10 +1064,89 @@ export function AddBookPage() {
           onBack={handleBackFromEditions}
           loading={editionsSession.loading}
           busy={selectingExternalKey !== null}
+          matchIsbn={isbnContext?.isbn ?? null}
+          effectiveIsbnOverride={isbnContext?.keepInformedIsbn ? isbnContext.isbn : null}
+          headerAction={
+            isbnContext?.fromScanner ? (
+              <button
+                type="button"
+                onClick={handleOpenScanner}
+                className="inline-flex items-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
+              >
+                <ScanBarcode aria-hidden="true" className="w-4 h-4" />
+                <span>Escanear outro código</span>
+              </button>
+            ) : undefined
+          }
+          topBanner={
+            isbnContext?.existingBook ? (
+              <ScannedDuplicateAlert book={isbnContext.existingBook} />
+            ) : undefined
+          }
           noticeBanner={
             editionsSession.notice ? (
               <StatusBanner tone="info" message={editionsSession.notice} />
             ) : undefined
+          }
+          inlineControls={
+            isbnContext ? (
+              <label className="flex items-start gap-2.5 rounded-xl bg-[var(--bg)] border border-[var(--border)] px-3.5 py-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isbnContext.keepInformedIsbn}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setIsbnContext((prev) =>
+                      prev ? { ...prev, keepInformedIsbn: checked } : prev,
+                    );
+                  }}
+                  className="mt-0.5 h-4 w-4 accent-[var(--accent)] cursor-pointer shrink-0"
+                />
+                <span className="min-w-0 space-y-0.5">
+                  <span className="block text-[13px] font-semibold text-[var(--ink)] tabular-nums">
+                    Manter o ISBN informado ({isbnContext.isbn})
+                  </span>
+                  <span className="block text-[12px] text-[var(--muted)]">
+                    Preserva este ISBN mesmo se você escolher outra Edição. Desmarque para adotar o
+                    ISBN da Edição selecionada.
+                  </span>
+                </span>
+              </label>
+            ) : undefined
+          }
+          footer={
+            isbnContext
+              ? (() => {
+                  const emphasize = shouldEmphasizeTitleAuthorShortcut(
+                    editionsSession.work,
+                    editionsSession.editions,
+                  );
+                  return (
+                    <div
+                      className={[
+                        'rounded-[20px] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3',
+                        emphasize
+                          ? 'bg-[var(--star-bg)] border border-[var(--star)]/30'
+                          : 'bg-[var(--surface)] border border-[var(--border)]',
+                      ].join(' ')}
+                    >
+                      <p className="text-[13px] text-[var(--ink-2)]">
+                        {emphasize
+                          ? 'Poucos dados encontrados para este ISBN? Você pode buscar a Obra principal por título e Autor.'
+                          : 'Não é a Obra que você procura?'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={handleSearchWorkByTitleAndAuthor}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3.5 py-2 md:py-1.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors shrink-0 cursor-pointer"
+                      >
+                        <Search aria-hidden="true" className="w-3.5 h-3.5" />
+                        <span>Buscar esta Obra por título e Autor</span>
+                      </button>
+                    </div>
+                  );
+                })()
+              : undefined
           }
         />
       ) : mode === 'search' ? (
@@ -1072,6 +1240,22 @@ export function AddBookPage() {
             />
           )}
 
+          {isbnContext?.viaShortcut && (
+            <div className="rounded-2xl bg-[var(--soft)]/60 border border-[var(--border)] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[13px] text-[var(--ink-2)] tabular-nums">
+                Buscando outra Obra para o ISBN <strong>{isbnContext.isbn}</strong>{' '}
+                ({isbnContext.keepInformedIsbn ? 'ISBN preservado' : 'usando ISBN da nova Edição'}).
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsbnContext(null)}
+                className="text-[12px] font-semibold text-[var(--accent-dark)] hover:underline cursor-pointer"
+              >
+                Descartar vínculo
+              </button>
+            </div>
+          )}
+
           {/* Estados da busca externa */}
           {searching && (
             <div aria-busy="true" className="space-y-3">
@@ -1126,14 +1310,24 @@ export function AddBookPage() {
                   : '. Você pode cadastrar este Livro manualmente agora mesmo.'}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                {lang === 'pt' && (
+                {lastSearchedWasIsbn ? (
                   <button
                     type="button"
-                    onClick={() => handleChangeLang('all')}
+                    onClick={handleFocusSearchForTitleOrAuthor}
                     className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
                   >
-                    Tentar em Todos os idiomas
+                    Buscar por título ou Autor
                   </button>
+                ) : (
+                  lang === 'pt' && (
+                    <button
+                      type="button"
+                      onClick={() => handleChangeLang('all')}
+                      className="min-h-[44px] md:min-h-0 px-4 py-2.5 rounded-xl text-[13px] font-semibold bg-[var(--soft)] text-[var(--accent-dark)] hover:bg-[var(--soft-hover)] transition-colors cursor-pointer"
+                    >
+                      Tentar em Todos os idiomas
+                    </button>
+                  )
                 )}
                 <button
                   type="button"
