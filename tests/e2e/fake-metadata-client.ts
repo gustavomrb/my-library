@@ -1,3 +1,4 @@
+import { createHardcoverMetadataClient } from '../../src/server/metadata/hardcover-client.js';
 import {
   HardcoverUnavailableError,
   type BookMetadataClient,
@@ -482,6 +483,128 @@ const DUNA_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
   ],
 };
 
+const PEQUENO_PRINCIPE_FIXTURE_BOOKS = [
+  {
+    id: 999,
+    title: 'O Pequeno Príncipe (Duplicata Oficial)',
+    book_status_id: 4,
+    canonical_id: 115005,
+    state: 'duplicate',
+    rating: 3.1,
+    ratings_count: 2,
+    users_count: 2,
+    editions_count: 1,
+    cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+    editions: [],
+    ptEditions: [],
+  },
+  {
+    id: 3196285,
+    title: 'O Pequeno Príncipe',
+    book_status_id: 1,
+    canonical_id: null,
+    state: 'normalized',
+    rating: null,
+    ratings_count: 0,
+    users_count: 0,
+    editions_count: 1,
+    cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+    editions: [
+      {
+        id: 9001,
+        title: 'O Pequeno Príncipe',
+        isbn_13: '9786584956247',
+        pages: 96,
+        release_year: 2022,
+        users_count: 0,
+        cached_image: { url: '/icon.svg?cover=principe-dup' },
+        publisher: { name: 'Dakasy' },
+        country: { code2: 'BR', name: 'Brazil' },
+        language: { code2: 'pb', code3: 'pob', language: 'Portuguese (BR)' },
+      },
+    ],
+    ptEditions: [],
+  },
+  {
+    id: 115005,
+    title: 'The Little Prince',
+    book_status_id: 1,
+    canonical_id: null,
+    state: 'normalized',
+    rating: 4.23,
+    ratings_count: 3836,
+    users_count: 7164,
+    editions_count: 656,
+    cached_contributors: [{ author: { name: 'Antoine de Saint-Exupéry' } }],
+    editions: [
+      {
+        id: 1001,
+        title: 'The Little Prince',
+        isbn_13: '9780156012195',
+        pages: 96,
+        release_year: 2000,
+        users_count: 5400,
+        cached_image: { url: '/icon.svg?cover=little-prince-en' },
+        publisher: { name: 'Harvest Books' },
+        country: { code2: 'US', name: 'United States' },
+        language: { code2: 'en', code3: 'eng', language: 'English' },
+      },
+    ],
+    ptEditions: [
+      {
+        id: 1002,
+        title: 'O Pequeno Príncipe',
+        isbn_13: '9788595081512',
+        pages: 96,
+        release_year: 2018,
+        users_count: 890,
+        cached_image: { url: '/icon.svg?cover=pequeno-principe-br' },
+        publisher: { name: 'HarperCollins' },
+        country: { code2: 'BR', name: 'Brazil' },
+        language: { code2: 'pb', code3: 'pob', language: 'Portuguese (BR)' },
+      },
+    ],
+  },
+];
+
+const pequenoPrincipeHardcoverClient = createHardcoverMetadataClient({
+  apiToken: 'e2e-fake-token',
+  timeoutMs: 5000,
+  fetchImpl: async (_input, init) => {
+    const parsed = JSON.parse(String(init?.body ?? '{}')) as {
+      query?: string;
+      variables?: { bookId?: number };
+    };
+    if (parsed.query?.includes('HardcoverWorkEditions')) {
+      const book = PEQUENO_PRINCIPE_FIXTURE_BOOKS.find(
+        (entry) => entry.id === parsed.variables?.bookId,
+      );
+      return new Response(
+        JSON.stringify({
+          data: {
+            books: book ? [book] : [],
+            ptEditions: book?.ptEditions ?? [],
+            topEditions: book?.editions ?? [],
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    if (parsed.query?.includes('search(')) {
+      return new Response(
+        JSON.stringify({
+          data: { search: { ids: PEQUENO_PRINCIPE_FIXTURE_BOOKS.map((book) => book.id) } },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    return new Response(
+      JSON.stringify({ data: { books: PEQUENO_PRINCIPE_FIXTURE_BOOKS } }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  },
+});
+
 export function createE2eFakeMetadataClient(): BookMetadataClient {
   return {
     async searchHardcoverWorks(
@@ -508,6 +631,9 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       if (norm.includes('duna') || norm.includes('dune')) {
         return [DUNA_WORK_WITH_EDITIONS];
       }
+      if (norm.includes('pequeno principe')) {
+        return pequenoPrincipeHardcoverClient.searchHardcoverWorks!(query, _lang);
+      }
       return [];
     },
 
@@ -517,6 +643,9 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
     ): Promise<RawExternalWorkWithEditions | null> {
       if (workId === DUNA_WORK_WITH_EDITIONS.workId) {
         return DUNA_WORK_WITH_EDITIONS;
+      }
+      if (workId === '115005' || workId === '3196285') {
+        return pequenoPrincipeHardcoverClient.getHardcoverWorkEditions!(workId, _lang);
       }
       return null;
     },

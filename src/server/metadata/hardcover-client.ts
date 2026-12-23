@@ -68,7 +68,10 @@ const HARDCOVER_BOOK_CORE_FIELDS = `
       pages
       rating
       ratings_count
+      users_count
       editions_count
+      book_status_id
+      canonical_id
       cached_image
       cached_contributors
       cached_tags
@@ -244,7 +247,11 @@ interface HardcoverBook {
   pages?: number | null;
   rating?: number | null;
   ratings_count?: number | null;
+  users_count?: number | null;
   editions_count?: number | null;
+  book_status_id?: number | null;
+  canonical_id?: number | null;
+  state?: string | null;
   cached_image?: unknown;
   cached_contributors?: unknown;
   cached_tags?: unknown;
@@ -727,6 +734,334 @@ function parseHardcoverSeriesPosition(raw: number | string | null | undefined): 
   return Math.round(num * 100) / 100;
 }
 
+function isOfficialHardcoverDuplicate(book: HardcoverBook): boolean {
+  if (book.canonical_id !== undefined && book.canonical_id !== null) {
+    return true;
+  }
+  if (book.state === 'duplicate') {
+    return true;
+  }
+  if (typeof book.book_status_id === 'number' && book.book_status_id !== 1) {
+    return true;
+  }
+  return false;
+}
+
+const STRONG_ACTIVITY_MIN_RATINGS = 50;
+const STRONG_ACTIVITY_MIN_EDITIONS = 5;
+const STRONG_ACTIVITY_MIN_USERS = 100;
+
+const LEADING_TITLE_ARTICLES = new Set([
+  'o',
+  'a',
+  'os',
+  'as',
+  'um',
+  'uma',
+  'uns',
+  'umas',
+  'the',
+  'el',
+  'la',
+  'los',
+  'las',
+  'le',
+  'les',
+]);
+
+const TITLE_NOISE_TOKENS = new Set([
+  'de',
+  'da',
+  'do',
+  'dos',
+  'das',
+  'em',
+  'na',
+  'no',
+  'nas',
+  'nos',
+  'para',
+  'por',
+  'com',
+  'e',
+  'o',
+  'a',
+  'os',
+  'as',
+  'um',
+  'uma',
+  'the',
+  'of',
+  'and',
+  'in',
+  'to',
+  'for',
+  'ed',
+  'edicao',
+  'edition',
+  'especial',
+  'special',
+  'definitiva',
+  'ilustrada',
+  'illustrated',
+  'revisada',
+  'revised',
+  'ampliada',
+  'colecionador',
+  'bolso',
+  'capa',
+  'dura',
+  'hardcover',
+  'paperback',
+  'brochura',
+  'traducao',
+  'original',
+  'brasileira',
+  'brasileiro',
+  'brasil',
+  'portugues',
+  'portuguesa',
+  'livro',
+]);
+
+function normalizeCoreTitle(raw: string): string {
+  const cleaned = normalizeSearchText(raw)
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return '';
+  const words = cleaned.split(' ');
+  if (words.length > 1 && LEADING_TITLE_ARTICLES.has(words[0]!)) {
+    return words.slice(1).join(' ');
+  }
+  return cleaned;
+}
+
+function extractMeaningfulTitleTokens(raw: string): string[] {
+  const core = normalizeCoreTitle(raw);
+  if (!core) return [];
+  return Array.from(
+    new Set(
+      core
+        .split(' ')
+        .filter((token) => token.length >= 2 && !TITLE_NOISE_TOKENS.has(token)),
+    ),
+  );
+}
+
+function collectBookTitles(book: HardcoverBook): string[] {
+  const titles = new Set<string>();
+  const add = (value: string | null | undefined) => {
+    const trimmed = value?.trim();
+    if (trimmed) titles.add(trimmed);
+  };
+  add(book.title);
+  for (const edition of book.ptEditions ?? []) {
+    add(edition.title);
+  }
+  for (const edition of book.editions ?? []) {
+    add(edition.title);
+  }
+  return Array.from(titles);
+}
+
+function computeTokenJaccard(a: readonly string[], b: readonly string[]): number {
+  if (a.length === 0 || b.length === 0) return 0;
+  const setA = new Set(a);
+  const setB = new Set(b);
+  let intersection = 0;
+  for (const token of setA) {
+    if (setB.has(token)) intersection += 1;
+  }
+  const union = setA.size + setB.size - intersection;
+  return union === 0 ? 0 : intersection / union;
+}
+
+function shareHardcoverAuthor(a: HardcoverBook, b: HardcoverBook): boolean {
+  const authorsA = extractHardcoverAuthors(a.cached_contributors)
+    .map((name) => normalizeSearchText(name))
+    .filter(Boolean);
+  const authorsB = extractHardcoverAuthors(b.cached_contributors)
+    .map((name) => normalizeSearchText(name))
+    .filter(Boolean);
+  if (authorsA.length === 0 || authorsB.length === 0) {
+    return false;
+  }
+  return authorsA.some((nameA) =>
+    authorsB.some(
+      (nameB) =>
+        nameA === nameB ||
+        (nameA.length >= 4 && nameB.length >= 4 && (nameA.includes(nameB) || nameB.includes(nameA))),
+    ),
+  );
+}
+
+function isLowActivityHardcoverBook(book: HardcoverBook): boolean {
+  const ratingsCount =
+    typeof book.ratings_count === 'number' && Number.isFinite(book.ratings_count)
+      ? book.ratings_count
+      : 0;
+  const editionsCount =
+    typeof book.editions_count === 'number' && Number.isFinite(book.editions_count)
+      ? book.editions_count
+      : (book.ptEditions?.length ?? 0) + (book.editions?.length ?? 0);
+  const usersCount =
+    typeof book.users_count === 'number' && Number.isFinite(book.users_count)
+      ? book.users_count
+      : 0;
+
+  return ratingsCount === 0 && editionsCount <= 2 && usersCount <= 5;
+}
+
+function hasStrongHardcoverActivity(book: HardcoverBook): boolean {
+  const ratingsCount =
+    typeof book.ratings_count === 'number' && Number.isFinite(book.ratings_count)
+      ? book.ratings_count
+      : 0;
+  const editionsCount =
+    typeof book.editions_count === 'number' && Number.isFinite(book.editions_count)
+      ? book.editions_count
+      : 0;
+  const usersCount =
+    typeof book.users_count === 'number' && Number.isFinite(book.users_count)
+      ? book.users_count
+      : 0;
+
+  return (
+    ratingsCount >= STRONG_ACTIVITY_MIN_RATINGS ||
+    (editionsCount >= STRONG_ACTIVITY_MIN_EDITIONS && ratingsCount >= 10) ||
+    usersCount >= STRONG_ACTIVITY_MIN_USERS
+  );
+}
+
+function getHardcoverActivityScore(book: HardcoverBook): number {
+  const ratingsCount =
+    typeof book.ratings_count === 'number' && Number.isFinite(book.ratings_count)
+      ? book.ratings_count
+      : 0;
+  const usersCount =
+    typeof book.users_count === 'number' && Number.isFinite(book.users_count)
+      ? book.users_count
+      : 0;
+  const editionsCount =
+    typeof book.editions_count === 'number' && Number.isFinite(book.editions_count)
+      ? book.editions_count
+      : 0;
+  return ratingsCount * 10 + usersCount * 2 + editionsCount;
+}
+
+function isTitleOrQueryCompatible(
+  lowBook: HardcoverBook,
+  mainBook: HardcoverBook,
+  query: string,
+): boolean {
+  const lowTitles = collectBookTitles(lowBook);
+  const mainTitles = collectBookTitles(mainBook);
+  if (lowTitles.length === 0 || mainTitles.length === 0) {
+    return false;
+  }
+
+  for (const lowTitle of lowTitles) {
+    const lowCore = normalizeCoreTitle(lowTitle);
+    const lowTokens = extractMeaningfulTitleTokens(lowTitle);
+    if (lowCore.length < 2) continue;
+
+    for (const mainTitle of mainTitles) {
+      const mainCore = normalizeCoreTitle(mainTitle);
+      if (mainCore.length < 2) continue;
+      if (lowCore === mainCore) {
+        return true;
+      }
+      const mainTokens = extractMeaningfulTitleTokens(mainTitle);
+      if (computeTokenJaccard(lowTokens, mainTokens) >= 0.75) {
+        return true;
+      }
+    }
+  }
+
+  // Fallback safeguard: query (minus author tokens) exactly matches a title/edition of mainBook
+  const authorTokens = new Set<string>();
+  for (const author of [
+    ...extractHardcoverAuthors(lowBook.cached_contributors),
+    ...extractHardcoverAuthors(mainBook.cached_contributors),
+  ]) {
+    for (const token of extractMeaningfulTitleTokens(author)) {
+      authorTokens.add(token);
+    }
+  }
+  const queryTokens = extractMeaningfulTitleTokens(query).filter(
+    (token) => !authorTokens.has(token),
+  );
+  if (queryTokens.length > 0) {
+    for (const mainTitle of mainTitles) {
+      const mainTokens = extractMeaningfulTitleTokens(mainTitle);
+      if (computeTokenJaccard(queryTokens, mainTokens) === 1) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+function filterAndOrderHardcoverSearchBooks(
+  books: readonly HardcoverBook[],
+  query: string,
+): HardcoverBook[] {
+  const result = filterOfficialDuplicatesAndDeduplicate(books);
+
+  for (let i = 0; i < result.length; i += 1) {
+    const candidate = result[i]!;
+    if (!isLowActivityHardcoverBook(candidate)) {
+      continue;
+    }
+
+    let bestMatchIdx = -1;
+    let bestMatchScore = -1;
+    for (let j = i + 1; j < result.length; j += 1) {
+      const later = result[j]!;
+      if (!hasStrongHardcoverActivity(later)) continue;
+      if (!shareHardcoverAuthor(candidate, later)) continue;
+      if (!isTitleOrQueryCompatible(candidate, later, query)) continue;
+
+      const score = getHardcoverActivityScore(later);
+      if (score > bestMatchScore) {
+        bestMatchScore = score;
+        bestMatchIdx = j;
+      }
+    }
+
+    if (bestMatchIdx !== -1) {
+      const [promoted] = result.splice(bestMatchIdx, 1);
+      result.splice(i, 0, promoted!);
+      i += 1;
+    }
+  }
+
+  return result;
+}
+
+function filterOfficialDuplicatesAndDeduplicate(
+  books: readonly HardcoverBook[],
+): HardcoverBook[] {
+  const seenIds = new Set<string>();
+  const filtered: HardcoverBook[] = [];
+  for (const book of books) {
+    if (isOfficialHardcoverDuplicate(book)) {
+      continue;
+    }
+    if (book.id !== null && book.id !== undefined) {
+      const idKey = String(book.id);
+      if (seenIds.has(idKey)) {
+        continue;
+      }
+      seenIds.add(idKey);
+    }
+    filtered.push(book);
+  }
+  return filtered;
+}
+
 function authorsOverlapHardcover(
   expectedAuthors: readonly string[],
   candidateAuthors: readonly string[],
@@ -932,11 +1267,12 @@ export function createHardcoverMetadataClient(
       query: string,
       lang: SearchLangFilter,
     ): Promise<RawExternalWorkWithEditions[]> {
-      const orderedBooks = await searchAndFetchBooks<HardcoverBook>(
+      const rawBooks = await searchAndFetchBooks<HardcoverBook>(
         query,
         lang === 'pt' ? 20 : 10,
         HARDCOVER_BOOKS_BY_IDS_QUERY,
       );
+      const orderedBooks = filterAndOrderHardcoverSearchBooks(rawBooks, query);
 
       const results: RawExternalWorkWithEditions[] = [];
       for (const book of orderedBooks) {
@@ -975,11 +1311,12 @@ export function createHardcoverMetadataClient(
     },
 
     async searchHardcover(query: string, lang: SearchLangFilter): Promise<RawExternalBook[]> {
-      const orderedBooks = await searchAndFetchBooks<HardcoverBook>(
+      const rawBooks = await searchAndFetchBooks<HardcoverBook>(
         query,
         lang === 'pt' ? 20 : 10,
         HARDCOVER_BOOKS_BY_IDS_QUERY,
       );
+      const orderedBooks = filterAndOrderHardcoverSearchBooks(rawBooks, query);
 
       const results: RawExternalBook[] = [];
       for (const book of orderedBooks) {
