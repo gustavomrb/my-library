@@ -33,6 +33,8 @@ export interface RecommendationCard {
   externalRating: number | null;
   externalRatingsCount: number | null;
   externalRatingSource: MetadataProvider | null;
+  externalProvider?: MetadataProvider | null;
+  externalWorkId?: string | null;
   reason: string;
   status: RecommendationItemStatus;
   savedBookId: string | null;

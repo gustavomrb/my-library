@@ -52,6 +52,14 @@ export const detectedKnownVolumeSchema = z.object({
     .union([z.enum(METADATA_PROVIDERS), z.null()])
     .optional()
     .default(null),
+  externalProvider: z
+    .union([z.enum(METADATA_PROVIDERS), z.null()])
+    .optional()
+    .default(null),
+  externalWorkId: z
+    .union([z.string().trim().min(1).max(200), z.null()])
+    .optional()
+    .default(null),
 });
 
 export const detectSeriesSchema = z.object({
@@ -73,6 +81,14 @@ export const detectSeriesSchema = z.object({
       if (value === undefined || value === null) return null;
       const trimmed = value.trim();
       return trimmed.length > 0 ? trimmed : null;
+    }),
+  externalWorkId: z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((value) => {
+      if (value === undefined || value === null) return null;
+      const trimmed = value.trim();
+      return trimmed.length > 0 && trimmed.length <= 200 ? trimmed : null;
     }),
 });
 

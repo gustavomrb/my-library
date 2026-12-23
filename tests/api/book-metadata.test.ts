@@ -1650,6 +1650,202 @@ describe('API de busca externa de metadados e enriquecimento', () => {
     expect(degradedIsbnBody.work?.externalRatingSource).toBe('google_books');
   });
 
+  it('adaptador HTTP Hardcover divide detectHardcoverSeries em queries rasas (profundidade <= 3), pula search com externalWorkId e retorna externalProvider/externalWorkId nos volumes conhecidos', async () => {
+    const queries: Array<{ query: string; variables: Record<string, unknown> }> = [];
+
+    function maxGraphqlDepth(query: string): number {
+      const stripped = query.replace(/#.*$/gm, '');
+      let parenDepth = 0;
+      let depth = 0;
+      let maxDepth = 0;
+      for (const ch of stripped) {
+        if (ch === '(') parenDepth += 1;
+        else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+        else if (parenDepth === 0) {
+          if (ch === '{') {
+            depth += 1;
+            if (depth > maxDepth) maxDepth = depth;
+          } else if (ch === '}') {
+            depth = Math.max(0, depth - 1);
+          }
+        }
+      }
+      return Math.max(0, maxDepth - 1);
+    }
+
+    const fakeFetch = vi.fn<typeof fetch>(async (_input, init) => {
+      const parsed = JSON.parse(String(init?.body ?? '{}')) as {
+        query?: string;
+        variables?: Record<string, unknown>;
+      };
+      const query = parsed.query ?? '';
+      const variables = parsed.variables ?? {};
+      queries.push({ query, variables });
+
+      if (query.includes('HardcoverBookSeriesLinksByIds')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              books: [
+                {
+                  id: 100,
+                  title: 'Dune',
+                  cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                  book_series: [
+                    {
+                      position: 1,
+                      featured: true,
+                      compilation: false,
+                      series: { id: 50, name: 'Crônicas de Duna' },
+                    },
+                  ],
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      if (query.includes('HardcoverSeriesVolumesBySeriesId')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              book_series: [
+                {
+                  position: 1,
+                  featured: true,
+                  compilation: false,
+                  book: {
+                    id: 100,
+                    title: 'Dune',
+                    rating: 4.55,
+                    ratings_count: 18420,
+                    cached_image: { url: 'https://assets.hardcover.app/dune-work.jpg' },
+                    cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                    default_physical_edition_id: 1001,
+                    compilation: false,
+                    canonical_id: null,
+                    book_status_id: 1,
+                  },
+                },
+                {
+                  position: 2,
+                  featured: true,
+                  compilation: false,
+                  book: {
+                    id: 101,
+                    title: 'Dune Messiah',
+                    rating: 4.21,
+                    ratings_count: 9120,
+                    cached_image: { url: 'https://assets.hardcover.app/messiah-work.jpg' },
+                    cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                    compilation: false,
+                    canonical_id: null,
+                    book_status_id: 1,
+                  },
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      if (query.includes('HardcoverSeriesVolumeEditions')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              ptEditions: [
+                {
+                  book_id: 100,
+                  id: 1002,
+                  title: 'Duna',
+                  isbn_13: '9788576573135',
+                  cached_image: { url: 'https://assets.hardcover.app/duna-pt.jpg' },
+                  language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                  country: { code2: 'br', code3: 'bra', name: 'Brazil' },
+                },
+                {
+                  book_id: 101,
+                  id: 1012,
+                  title: 'Messias de Duna',
+                  isbn_13: '9788576573142',
+                  cached_image: { url: 'https://assets.hardcover.app/messias-pt.jpg' },
+                  language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                  country: { code2: 'br', code3: 'bra', name: 'Brazil' },
+                },
+              ],
+              editions: [
+                {
+                  book_id: 100,
+                  id: 1001,
+                  title: 'Dune (English)',
+                  isbn_13: '9780441172719',
+                  cached_image: { url: 'https://assets.hardcover.app/dune-en.jpg' },
+                  language: { code2: 'en', code3: 'eng', language: 'English' },
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response('{}', { status: 404 });
+    });
+
+    const client = createHttpBookMetadataClient({
+      hardcoverApiToken: 'hc-shallow-series',
+      fetchImpl: fakeFetch,
+    });
+
+    const detected = await client.detectHardcoverSeries({
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      language: 'Português',
+      externalWorkId: '100',
+    });
+
+    expect(queries.length).toBeGreaterThanOrEqual(2);
+    expect(queries.some((entry) => entry.query.includes('search('))).toBe(false);
+    expect(queries[0]?.query).toContain('HardcoverBookSeriesLinksByIds');
+    expect(queries[0]?.variables).toEqual({ ids: [100] });
+
+    for (const entry of queries) {
+      expect(maxGraphqlDepth(entry.query)).toBeLessThanOrEqual(3);
+    }
+
+    expect(detected).toEqual({
+      seriesName: 'Crônicas de Duna',
+      volumeNumber: 1,
+      knownVolumes: [
+        {
+          title: 'Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 1,
+          isbn: '9788576573135',
+          coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
+          externalRating: 4.55,
+          externalRatingsCount: 18420,
+          externalProvider: 'hardcover',
+          externalWorkId: '100',
+        },
+        {
+          title: 'Messias de Duna',
+          authors: ['Frank Herbert'],
+          volumeNumber: 2,
+          isbn: '9788576573142',
+          coverUrl: 'https://assets.hardcover.app/messias-pt.jpg',
+          externalRating: 4.21,
+          externalRatingsCount: 9120,
+          externalProvider: 'hardcover',
+          externalWorkId: '101',
+        },
+      ],
+    });
+  });
+
   it('adaptador HTTP Hardcover consulta book_series (detectHardcoverSeries), prioriza edições PT, preserva Média externa da obra, trata obras sem Série e erros/429/token ausente', async () => {
     const calls: Array<{ url: string; body: string; headers: Headers }> = [];
 
@@ -1684,7 +1880,7 @@ describe('API de busca externa de metadados e enriquecimento', () => {
         });
       }
 
-      if (parsed.query?.includes('book_series')) {
+      if (parsed.query?.includes('HardcoverBookSeriesLinksByIds')) {
         const ids = (parsed.variables?.ids as number[]) ?? [];
         if (ids.includes(300)) {
           return new Response(
@@ -1715,76 +1911,110 @@ describe('API de busca externa de metadados e enriquecimento', () => {
                   book_series: [
                     {
                       position: 1,
-                      series: {
-                        id: 50,
-                        name: 'Dune',
-                        book_series: [
-                          {
-                            position: 0.5,
-                            book: {
-                              id: 99,
-                              title: 'Prelude to Dune',
-                              rating: null,
-                              ratings_count: null,
-                              cached_image: { url: 'https://assets.hardcover.app/prelude.jpg' },
-                              cached_contributors: [{ author: { name: 'Brian Herbert' } }],
-                              editions: [],
-                            },
-                          },
-                          {
-                            position: 1,
-                            book: {
-                              id: 100,
-                              title: 'Dune',
-                              rating: 4.55,
-                              ratings_count: 18420,
-                              cached_image: { url: 'https://assets.hardcover.app/dune-work.jpg' },
-                              cached_contributors: [{ author: { name: 'Frank Herbert' } }],
-                              default_physical_edition_id: 1001,
-                              editions: [
-                                {
-                                  id: 1001,
-                                  title: 'Dune (English)',
-                                  isbn_13: '9780441172719',
-                                  cached_image: { url: 'https://assets.hardcover.app/dune-en.jpg' },
-                                  language: { code2: 'en', code3: 'eng', language: 'English' },
-                                },
-                                {
-                                  id: 1002,
-                                  title: 'Duna',
-                                  isbn_13: '9788576573135',
-                                  cached_image: { url: 'https://assets.hardcover.app/duna-pt.jpg' },
-                                  language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
-                                },
-                              ],
-                            },
-                          },
-                          {
-                            position: 2,
-                            book: {
-                              id: 101,
-                              title: 'Dune Messiah',
-                              rating: 4.21,
-                              ratings_count: 9120,
-                              cached_image: { url: 'https://assets.hardcover.app/messiah-work.jpg' },
-                              cached_contributors: [{ author: { name: 'Frank Herbert' } }],
-                              editions: [
-                                {
-                                  id: 1012,
-                                  title: 'Messias de Duna',
-                                  isbn_13: '9788576573142',
-                                  cached_image: {
-                                    url: 'https://assets.hardcover.app/messias-pt.jpg',
-                                  },
-                                  language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
-                                },
-                              ],
-                            },
-                          },
-                        ],
-                      },
+                      featured: true,
+                      compilation: false,
+                      series: { id: 50, name: 'Dune' },
                     },
                   ],
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      if (parsed.query?.includes('HardcoverSeriesVolumesBySeriesId')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              book_series: [
+                {
+                  position: 0.5,
+                  featured: true,
+                  compilation: false,
+                  book: {
+                    id: 99,
+                    title: 'Prelude to Dune',
+                    rating: null,
+                    ratings_count: null,
+                    cached_image: { url: 'https://assets.hardcover.app/prelude.jpg' },
+                    cached_contributors: [{ author: { name: 'Brian Herbert' } }],
+                    compilation: false,
+                    canonical_id: null,
+                    book_status_id: 1,
+                  },
+                },
+                {
+                  position: 1,
+                  featured: true,
+                  compilation: false,
+                  book: {
+                    id: 100,
+                    title: 'Dune',
+                    rating: 4.55,
+                    ratings_count: 18420,
+                    cached_image: { url: 'https://assets.hardcover.app/dune-work.jpg' },
+                    cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                    default_physical_edition_id: 1001,
+                    compilation: false,
+                    canonical_id: null,
+                    book_status_id: 1,
+                  },
+                },
+                {
+                  position: 2,
+                  featured: true,
+                  compilation: false,
+                  book: {
+                    id: 101,
+                    title: 'Dune Messiah',
+                    rating: 4.21,
+                    ratings_count: 9120,
+                    cached_image: { url: 'https://assets.hardcover.app/messiah-work.jpg' },
+                    cached_contributors: [{ author: { name: 'Frank Herbert' } }],
+                    compilation: false,
+                    canonical_id: null,
+                    book_status_id: 1,
+                  },
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      if (parsed.query?.includes('HardcoverSeriesVolumeEditions')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              ptEditions: [
+                {
+                  book_id: 100,
+                  id: 1002,
+                  title: 'Duna',
+                  isbn_13: '9788576573135',
+                  cached_image: { url: 'https://assets.hardcover.app/duna-pt.jpg' },
+                  language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                },
+                {
+                  book_id: 101,
+                  id: 1012,
+                  title: 'Messias de Duna',
+                  isbn_13: '9788576573142',
+                  cached_image: { url: 'https://assets.hardcover.app/messias-pt.jpg' },
+                  language: { code2: 'pt', code3: 'por', language: 'Portuguese' },
+                },
+              ],
+              editions: [
+                {
+                  book_id: 100,
+                  id: 1001,
+                  title: 'Dune (English)',
+                  isbn_13: '9780441172719',
+                  cached_image: { url: 'https://assets.hardcover.app/dune-en.jpg' },
+                  language: { code2: 'en', code3: 'eng', language: 'English' },
                 },
               ],
             },
@@ -1835,6 +2065,8 @@ describe('API de busca externa de metadados e enriquecimento', () => {
           coverUrl: 'https://assets.hardcover.app/prelude.jpg',
           externalRating: null,
           externalRatingsCount: null,
+          externalProvider: 'hardcover',
+          externalWorkId: '99',
         },
         {
           title: 'Duna',
@@ -1844,6 +2076,8 @@ describe('API de busca externa de metadados e enriquecimento', () => {
           coverUrl: 'https://assets.hardcover.app/duna-pt.jpg',
           externalRating: 4.55,
           externalRatingsCount: 18420,
+          externalProvider: 'hardcover',
+          externalWorkId: '100',
         },
         {
           title: 'Messias de Duna',
@@ -1853,6 +2087,8 @@ describe('API de busca externa de metadados e enriquecimento', () => {
           coverUrl: 'https://assets.hardcover.app/messias-pt.jpg',
           externalRating: 4.21,
           externalRatingsCount: 9120,
+          externalProvider: 'hardcover',
+          externalWorkId: '101',
         },
       ],
     });
@@ -2481,118 +2717,132 @@ describe('API de busca externa de metadados e enriquecimento', () => {
         });
       }
 
-      return new Response(
-        JSON.stringify({
-          data: {
-            books: [
-              {
-                id: 328491,
-                title: "Harry Potter and the Philosopher's Stone",
-                cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
-                book_series: [
-                  {
-                    position: 1,
-                    featured: false,
-                    compilation: false,
-                    series: { id: 999, name: 'Wizarding World', book_series: [] },
-                  },
-                  {
-                    position: 1,
-                    featured: true,
-                    compilation: false,
-                    series: {
-                      id: 1185,
-                      name: 'Harry Potter',
-                      book_series: [
-                        {
-                          position: 1,
-                          featured: true,
-                          compilation: true,
-                          book: {
-                            id: 1653906,
-                            title: 'Harry Potter Collection #1-6',
-                            compilation: true,
-                            canonical_id: null,
-                            book_status_id: 1,
-                            cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
-                          },
-                        },
-                        {
-                          position: 1,
-                          featured: true,
-                          compilation: false,
-                          book: {
-                            id: 328491,
-                            title: 'Harry Potter e a Pedra Filosofal',
-                            compilation: false,
-                            canonical_id: null,
-                            book_status_id: 1,
-                            cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
-                          },
-                        },
-                        {
-                          position: 2,
-                          featured: true,
-                          compilation: false,
-                          book: {
-                            id: 1977408,
-                            title: 'Harry Potter et la chambre des secrets (Duplicate)',
-                            compilation: false,
-                            canonical_id: 429306,
-                            state: 'duplicate',
-                            book_status_id: 2,
-                            cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
-                          },
-                        },
-                        {
-                          position: 3,
-                          featured: false,
-                          compilation: false,
-                          book: {
-                            id: 2763902,
-                            title: 'Edição não destacada',
-                            compilation: false,
-                            canonical_id: null,
-                            book_status_id: 1,
-                            cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
-                          },
-                        },
-                        {
-                          position: 0.5,
-                          featured: true,
-                          compilation: false,
-                          book: {
-                            id: 454247,
-                            title: 'Harry Potter: The Prequel',
-                            compilation: false,
-                            canonical_id: null,
-                            book_status_id: 1,
-                            cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
-                          },
-                        },
-                        {
-                          position: null,
-                          featured: true,
-                          compilation: false,
-                          book: {
-                            id: 279285,
-                            title: 'Harry Potter and the Cursed Child',
-                            compilation: false,
-                            canonical_id: null,
-                            book_status_id: 1,
-                            cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
-                          },
-                        },
-                      ],
+      if (body.query?.includes('HardcoverBookSeriesLinksByIds')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              books: [
+                {
+                  id: 328491,
+                  title: "Harry Potter and the Philosopher's Stone",
+                  cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                  book_series: [
+                    {
+                      position: 1,
+                      featured: false,
+                      compilation: false,
+                      series: { id: 999, name: 'Wizarding World' },
                     },
+                    {
+                      position: 1,
+                      featured: true,
+                      compilation: false,
+                      series: { id: 1185, name: 'Harry Potter' },
+                    },
+                  ],
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      if (body.query?.includes('HardcoverSeriesVolumesBySeriesId')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              book_series: [
+                {
+                  position: 1,
+                  featured: true,
+                  compilation: true,
+                  book: {
+                    id: 1653906,
+                    title: 'Harry Potter Collection #1-6',
+                    compilation: true,
+                    canonical_id: null,
+                    book_status_id: 1,
+                    cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
                   },
-                ],
-              },
-            ],
-          },
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
+                },
+                {
+                  position: 1,
+                  featured: true,
+                  compilation: false,
+                  book: {
+                    id: 328491,
+                    title: 'Harry Potter e a Pedra Filosofal',
+                    compilation: false,
+                    canonical_id: null,
+                    book_status_id: 1,
+                    cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                  },
+                },
+                {
+                  position: 2,
+                  featured: true,
+                  compilation: false,
+                  book: {
+                    id: 1977408,
+                    title: 'Harry Potter et la chambre des secrets (Duplicate)',
+                    compilation: false,
+                    canonical_id: 429306,
+                    state: 'duplicate',
+                    book_status_id: 2,
+                    cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                  },
+                },
+                {
+                  position: 3,
+                  featured: false,
+                  compilation: false,
+                  book: {
+                    id: 2763902,
+                    title: 'Edição não destacada',
+                    compilation: false,
+                    canonical_id: null,
+                    book_status_id: 1,
+                    cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                  },
+                },
+                {
+                  position: 0.5,
+                  featured: true,
+                  compilation: false,
+                  book: {
+                    id: 454247,
+                    title: 'Harry Potter: The Prequel',
+                    compilation: false,
+                    canonical_id: null,
+                    book_status_id: 1,
+                    cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                  },
+                },
+                {
+                  position: null,
+                  featured: true,
+                  compilation: false,
+                  book: {
+                    id: 279285,
+                    title: 'Harry Potter and the Cursed Child',
+                    compilation: false,
+                    canonical_id: null,
+                    book_status_id: 1,
+                    cached_contributors: [{ author: { name: 'J. K. Rowling' } }],
+                  },
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+
+      return new Response(JSON.stringify({ data: { ptEditions: [], editions: [] } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
     });
 
     const httpClient = createHttpBookMetadataClient({

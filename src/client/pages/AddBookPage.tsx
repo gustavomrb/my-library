@@ -81,6 +81,10 @@ import type { CompressedCoverResult } from '../lib/cover-compression';
 import { uploadBookCover } from '../lib/covers-api';
 import { useExternalCandidateSelection } from '../lib/use-external-candidate-selection';
 import { detectSeries } from '../lib/series-api';
+import {
+  buildFallbackFromKnownVolume,
+  resolveKnownVolumeEditions,
+} from '../lib/series-editions';
 import { insertShelfSorted } from '../lib/shelf-ui';
 import { createShelf } from '../lib/shelves-api';
 
@@ -92,8 +96,18 @@ interface PrefillKnownVolumeState {
   externalRating: number | null;
   externalRatingsCount: number | null;
   externalRatingSource: MetadataProvider | null;
+  externalProvider?: MetadataProvider | null;
+  externalWorkId?: string | null;
   seriesName: string;
   seriesVolume: number | null;
+}
+
+interface SeriesPrefillContextState {
+  seriesName: string;
+  seriesVolume: number | null;
+  knownVolume: PrefillKnownVolumeState;
+  viaShortcut: boolean;
+  source: 'work' | 'isbn' | 'fallback';
 }
 
 interface AddBookLocationState {
@@ -186,6 +200,8 @@ export function AddBookPage() {
   const [searchWarning, setSearchWarning] = useState<string | null>(null);
   const [editionsSession, setEditionsSession] = useState<EditionsSessionState | null>(null);
   const [isbnContext, setIsbnContext] = useState<IsbnContextState | null>(null);
+  const [seriesPrefillContext, setSeriesPrefillContext] =
+    useState<SeriesPrefillContextState | null>(null);
   const editionsRequestIdRef = useRef(0);
 
   const [libraryBooks, setLibraryBooks] = useState<Book[]>([]);
@@ -267,7 +283,12 @@ export function AddBookPage() {
   }, []);
 
   const triggerBackgroundSeriesDetection = useCallback(
-    (input: { title: string; authors: string[]; language: string | null }) => {
+    (input: {
+      title: string;
+      authors: string[];
+      language: string | null;
+      externalWorkId?: string | null;
+    }) => {
       const title = input.title.trim();
       const authors = input.authors.map((a) => a.trim()).filter(Boolean);
       if (!title || authors.length === 0) return;
@@ -277,8 +298,15 @@ export function AddBookPage() {
       detectAbortRef.current = controller;
       setSeriesDetecting(true);
 
-      void detectSeries({ title, authors, language: input.language }, controller.signal).then(
-        (response) => {
+      void detectSeries(
+        {
+          title,
+          authors,
+          language: input.language,
+          ...(input.externalWorkId ? { externalWorkId: input.externalWorkId } : {}),
+        },
+        controller.signal,
+      ).then((response) => {
           if (controller.signal.aborted) return;
           setSeriesDetecting(false);
           if (!response.ok) {
@@ -355,44 +383,76 @@ export function AddBookPage() {
           title: nextForm.title,
           authors: nextForm.authors,
           language: nextForm.language.trim() || null,
+          externalWorkId:
+            next.selectedExternal?.provider === 'hardcover'
+              ? next.selectedExternal.externalId
+              : null,
         });
       }
     },
     [cancelBackgroundSeriesDetection, isOnline, triggerBackgroundSeriesDetection],
   );
 
+  const loadSeriesKnownVolumeEditions = useCallback((prefill: PrefillKnownVolumeState) => {
+    const requestId = ++editionsRequestIdRef.current;
+    const fallback = buildFallbackFromKnownVolume(prefill);
+    const shouldResolveExternally = Boolean(
+      (prefill.externalProvider === 'hardcover' && prefill.externalWorkId) || prefill.isbn,
+    );
+
+    setSeriesPrefillContext({
+      seriesName: prefill.seriesName,
+      seriesVolume: prefill.seriesVolume,
+      knownVolume: prefill,
+      viaShortcut: false,
+      source: 'fallback',
+    });
+    setIsbnContext(null);
+    setFeedback(null);
+    setEditionsSession({
+      work: fallback.work,
+      providersUsed: [fallback.work.provider],
+      editions: [fallback.edition],
+      fallbackEdition: fallback.edition,
+      lang: 'pt',
+      selectedEditionId: fallback.edition.editionId,
+      loading: shouldResolveExternally,
+      notice: null,
+      degraded: false,
+    });
+    setMode('editions');
+
+    void resolveKnownVolumeEditions(prefill, 'pt').then((resolved) => {
+      if (requestId !== editionsRequestIdRef.current) return;
+      const firstId =
+        (resolved.matchedEditionId &&
+          resolved.editions.find((ed) => ed.editionId === resolved.matchedEditionId)?.editionId) ??
+        resolved.editions[0]?.editionId ??
+        resolved.fallbackEdition.editionId;
+
+      setSeriesPrefillContext((prev) =>
+        prev ? { ...prev, source: resolved.source } : prev,
+      );
+      setEditionsSession({
+        work: resolved.work,
+        providersUsed: resolved.providersUsed,
+        editions: resolved.editions,
+        fallbackEdition: resolved.fallbackEdition,
+        lang: resolved.effectiveLang,
+        selectedEditionId: firstId,
+        loading: false,
+        notice: resolved.notice,
+        degraded: resolved.degraded,
+      });
+    });
+  }, []);
+
   useEffect(() => {
     const prefill = locationState?.prefillKnownVolume;
     if (!prefill || consumedPrefillRef.current) return;
     consumedPrefillRef.current = true;
-
-    const nextForm = createEmptyBookFormState(initialOwnership);
-    nextForm.title = prefill.title;
-    nextForm.authors = prefill.authors.length > 0 ? [...prefill.authors] : [''];
-    nextForm.isbn = prefill.isbn ?? '';
-    nextForm.seriesName = prefill.seriesName;
-    nextForm.seriesVolume =
-      prefill.seriesVolume !== null ? formatSeriesVolume(prefill.seriesVolume) : '';
-
-    startConfirmSession(
-      {
-        selectedExternal: null,
-        pendingCover: prefill.coverUrl
-          ? { kind: 'external', url: prefill.coverUrl }
-          : { kind: 'typographic' },
-        manualPrefilledIsbn: false,
-        fromScanner: false,
-        scannedDuplicate: null,
-      },
-      nextForm,
-      { detectInBackground: false },
-    );
-    setPrefilledExternalRating({
-      rating: prefill.externalRating,
-      count: prefill.externalRatingsCount,
-      source: prefill.externalRatingSource,
-    });
-  }, [initialOwnership, locationState, startConfirmSession]);
+    loadSeriesKnownVolumeEditions(prefill);
+  }, [loadSeriesKnownVolumeEditions, locationState]);
 
   useEffect(() => {
     let active = true;
@@ -717,6 +777,10 @@ export function AddBookPage() {
 
   function handleRetryWorkEditions() {
     if (!editionsSession) return;
+    if (seriesPrefillContext && !seriesPrefillContext.viaShortcut) {
+      loadSeriesKnownVolumeEditions(seriesPrefillContext.knownVolume);
+      return;
+    }
     setEditionsSession((prev) =>
       prev ? { ...prev, loading: true, notice: null, degraded: false } : prev,
     );
@@ -741,10 +805,18 @@ export function AddBookPage() {
         ...resolvedCandidate,
         isbn: effectiveIsbn,
       };
-      const ownership: OwnershipStatus = isFromScanner ? 'no_acervo' : initialOwnership;
+      const ownership: OwnershipStatus =
+        isFromScanner || seriesPrefillContext ? 'no_acervo' : initialOwnership;
       const nextForm = externalBookToFormState(finalCandidate, ownership);
       if (isFromScanner) {
         nextForm.formats = ['fisico'];
+      }
+      if (seriesPrefillContext) {
+        nextForm.seriesName = seriesPrefillContext.seriesName;
+        nextForm.seriesVolume =
+          seriesPrefillContext.seriesVolume !== null
+            ? formatSeriesVolume(seriesPrefillContext.seriesVolume)
+            : '';
       }
       startConfirmSession(
         {
@@ -758,8 +830,8 @@ export function AddBookPage() {
         },
         nextForm,
         {
-          detectInBackground: true,
-          prefilledSeries: finalCandidate.series ?? null,
+          detectInBackground: !seriesPrefillContext,
+          prefilledSeries: seriesPrefillContext ? null : (finalCandidate.series ?? null),
         },
       );
     });
@@ -775,6 +847,7 @@ export function AddBookPage() {
     cancelExternalSelection();
     setFeedback(null);
     setIsbnContext((prev) => (prev ? { ...prev, viaShortcut: true } : prev));
+    setSeriesPrefillContext((prev) => (prev ? { ...prev, viaShortcut: true } : prev));
     setEditionsSession(null);
     setQuery(searchTerm);
     setMode('search');
@@ -841,6 +914,9 @@ export function AddBookPage() {
     setFeedback(null);
     if (!isbnContext?.viaShortcut) {
       setIsbnContext(null);
+    }
+    if (!seriesPrefillContext?.viaShortcut) {
+      setSeriesPrefillContext(null);
     }
     setMode('search');
   }
@@ -945,6 +1021,7 @@ export function AddBookPage() {
         sessionKey: prev.sessionKey + 1,
       }));
       setIsbnContext(null);
+      setSeriesPrefillContext(null);
       setEditionsSession(null);
       setScanFallback(null);
       setConfirmDiscard(false);
@@ -1084,7 +1161,9 @@ export function AddBookPage() {
           onBack={handleBackFromEditions}
           loading={editionsSession.loading}
           busy={selectingExternalKey !== null}
-          matchIsbn={isbnContext?.isbn ?? null}
+          matchIsbn={
+            isbnContext?.isbn ?? seriesPrefillContext?.knownVolume.isbn ?? null
+          }
           effectiveIsbnOverride={isbnContext?.keepInformedIsbn ? isbnContext.isbn : null}
           headerAction={
             isbnContext?.fromScanner ? (
@@ -1149,12 +1228,15 @@ export function AddBookPage() {
             ) : undefined
           }
           footer={
-            isbnContext
+            isbnContext || seriesPrefillContext
               ? (() => {
-                  const emphasize = shouldEmphasizeTitleAuthorShortcut(
-                    editionsSession.work,
-                    editionsSession.editions,
-                  );
+                  const emphasize =
+                    seriesPrefillContext?.source === 'fallback' ||
+                    editionsSession.degraded ||
+                    shouldEmphasizeTitleAuthorShortcut(
+                      editionsSession.work,
+                      editionsSession.editions,
+                    );
                   return (
                     <div
                       className={[
@@ -1166,7 +1248,7 @@ export function AddBookPage() {
                     >
                       <p className="text-[13px] text-[var(--ink-2)]">
                         {emphasize
-                          ? 'Poucos dados encontrados para este ISBN? Você pode buscar a Obra principal por título e Autor.'
+                          ? 'Poucos dados encontrados para este volume? Você pode buscar a Obra principal por título e Autor.'
                           : 'Não é a Obra que você procura?'}
                       </p>
                       <button

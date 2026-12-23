@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '@server/app.js';
 import { seedUser } from '@server/cli/seed-user.js';
+import { recommendationsCache } from '@server/db/schema/index.js';
 import {
   LlmProviderUnavailableError,
   type LlmProvider,
@@ -143,7 +144,7 @@ describe('API do Motor de Recomendações com privacidade estrita e pós-valida�
       return data.book.id;
     }
 
-    return { app, cookie, addBook };
+    return { app, cookie, addBook, db: handle.db };
   }
 
   it('exige sessão e bloqueia geração em início a frio com menos de 3 Livros com sinal', async () => {
@@ -985,5 +986,198 @@ describe('API do Motor de Recomendações com privacidade estrita e pós-valida�
       synopsis: 'Piranesi lives in the House, exploring infinite halls and tides.',
     });
     expect(lookupBrasilApiByIsbn).toHaveBeenCalledWith('9788542217001');
+  });
+
+  it('persiste externalProvider e externalWorkId em novos cards (Hardcover e fallback), preserva em PATCH e mantém retrocompatibilidade com cards legados', async () => {
+    const metadataClient: BookMetadataClient = {
+      searchHardcoverWorks: vi.fn(async (query: string) => {
+        if (normalizeSearchText(query).includes('circe')) {
+          return [
+            {
+              provider: 'hardcover' as const,
+              workId: 'hc-work-circe-42',
+              title: 'Circe',
+              authors: ['Madeline Miller'],
+              synopsis: 'Na casa de Hélio, nasce Circe.',
+              rawCategories: ['Fantasy'],
+              coverUrl: 'https://assets.hardcover.app/circe.jpg',
+              externalRating: 4.6,
+              externalRatingsCount: 9400,
+              editionsCount: 12,
+              editions: [
+                {
+                  editionId: 'hc-ed-circe-1',
+                  title: 'Circe',
+                  subtitle: null,
+                  isbn: '9788542217001',
+                  publisher: 'Planeta',
+                  publishedYear: 2019,
+                  totalPages: 368,
+                  audioSeconds: null,
+                  language: 'pt',
+                  languageVariant: 'pt-BR' as const,
+                  coverUrl: 'https://assets.hardcover.app/circe.jpg',
+                  readingFormat: 'fisico' as const,
+                  editionFormat: 'Brochura',
+                  usersCount: 500,
+                },
+              ],
+            },
+          ];
+        }
+        return [];
+      }),
+      searchHardcover: vi.fn(async () => []),
+      searchHardcoverCovers: vi.fn(async () => []),
+      lookupHardcoverByIsbn: vi.fn(async () => null),
+      detectHardcoverSeries: vi.fn(async () => null),
+      searchGoogleBooks: vi.fn(async (query: string): Promise<RawExternalBook[]> => {
+        if (normalizeSearchText(query).includes('nome do vento')) {
+          return [
+            {
+              provider: 'google_books',
+              externalId: 'gb-nome-do-vento',
+              title: 'O Nome do Vento',
+              authors: ['Patrick Rothfuss'],
+              isbn: '9788599296493',
+              language: 'pt',
+              publisher: 'Arqueiro',
+              publishedYear: 2009,
+              totalPages: 656,
+              synopsis: 'A jornada de Kvothe em primeira pessoa.',
+              rawCategories: ['Fantasy'],
+              coverUrl: 'https://covers.example/nome-do-vento.jpg',
+              externalRating: 4.7,
+              externalRatingsCount: 5300,
+            },
+          ];
+        }
+        return [];
+      }),
+      lookupGoogleBooksByIsbn: vi.fn(async () => null),
+      lookupBrasilApiByIsbn: vi.fn(async () => null),
+      searchOpenLibrary: vi.fn(async () => []),
+      lookupOpenLibraryByIsbn: vi.fn(async () => null),
+    };
+
+    const fakeLlm = createFakeLlmProvider(async () => ({
+      forYou: [
+        {
+          title: 'Circe',
+          authors: ['Madeline Miller'],
+          reason: 'Mitologia envolvente.',
+        },
+        {
+          title: 'O Nome do Vento',
+          authors: ['Patrick Rothfuss'],
+          reason: 'Fantasia épica.',
+        },
+      ],
+      becauseYouRead: [],
+    }));
+
+    const { app, cookie, addBook, db } = await setupAuthenticated({
+      llmProvider: fakeLlm.provider,
+      metadataClient,
+    });
+
+    await addBook({
+      title: 'Duna',
+      authors: ['Frank Herbert'],
+      language: 'pt',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lido',
+    });
+    await addBook({
+      title: 'O Hobbit',
+      authors: ['J.R.R. Tolkien'],
+      language: 'pt',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lido',
+    });
+    await addBook({
+      title: 'Fundação',
+      authors: ['Isaac Asimov'],
+      language: 'pt',
+      ownershipStatus: 'no_acervo',
+      readingStatus: 'lendo',
+    });
+
+    // 1. Geração persiste externalProvider e externalWorkId no JSONB
+    const genRes = await app.request('/api/recommendations/generate', {
+      method: 'POST',
+      headers: { cookie },
+    });
+    expect(genRes.status).toBe(200);
+    const genBody = (await genRes.json()) as GenerateRecommendationsResponse;
+    expect(genBody.cache.payload.forYou).toHaveLength(2);
+
+    const circe = genBody.cache.payload.forYou.find((c) => c.title === 'Circe')!;
+    const kvothe = genBody.cache.payload.forYou.find((c) => c.title === 'O Nome do Vento')!;
+
+    expect(circe.externalProvider).toBe('hardcover');
+    expect(circe.externalWorkId).toBe('hc-work-circe-42');
+    expect(kvothe.externalProvider).toBe('google_books');
+    expect(kvothe.externalWorkId).toBe('gb-nome-do-vento');
+
+    // 2. PATCH preserva externalProvider e externalWorkId
+    const savedBookId = await addBook({
+      title: 'Circe',
+      authors: ['Madeline Miller'],
+      ownershipStatus: 'lista_de_desejos',
+      readingStatus: 'nao_iniciado',
+    });
+    const patchRes = await app.request(`/api/recommendations/items/${circe.id}`, {
+      method: 'PATCH',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'saved_wishlist', savedBookId }),
+    });
+    expect(patchRes.status).toBe(200);
+    const patchBody = (await patchRes.json()) as UpdateRecommendationItemResponse;
+    expect(patchBody.item.externalProvider).toBe('hardcover');
+    expect(patchBody.item.externalWorkId).toBe('hc-work-circe-42');
+
+    // 3. Retrocompatibilidade: payload legado sem externalProvider/externalWorkId é lido normalmente
+    await db.delete(recommendationsCache);
+    await db.insert(recommendationsCache).values({
+      id: crypto.randomUUID(),
+      generatedAt: new Date(),
+      librarySnapshotCount: 3,
+      payload: {
+        forYou: [
+          {
+            id: crypto.randomUUID(),
+            title: 'Recomendação Legada',
+            authors: ['Autora Legada'],
+            isbn: '9788535914849',
+            language: 'Português',
+            publisher: 'Record',
+            publishedYear: 2019,
+            totalPages: 176,
+            synopsis: 'Card gravado antes da spec #46.',
+            genres: ['Clássicos'],
+            coverUrl: null,
+            externalRating: null,
+            externalRatingsCount: null,
+            externalRatingSource: null,
+            reason: 'Card legado sem campos externos.',
+            status: 'active',
+            savedBookId: null,
+          },
+        ],
+        becauseYouRead: [],
+      },
+    });
+
+    const bootstrapRes = await app.request('/api/bootstrap', {
+      headers: { cookie },
+    });
+    expect(bootstrapRes.status).toBe(200);
+    const bootstrap = (await bootstrapRes.json()) as BootstrapResponse;
+    expect(bootstrap.recommendationsCache?.payload.forYou).toHaveLength(1);
+    const legacy = bootstrap.recommendationsCache!.payload.forYou[0]!;
+    expect(legacy.title).toBe('Recomendação Legada');
+    expect(legacy.externalProvider).toBeUndefined();
+    expect(legacy.externalWorkId).toBeUndefined();
   });
 });

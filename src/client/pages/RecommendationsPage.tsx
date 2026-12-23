@@ -1,7 +1,8 @@
 import { BookOpen, Compass, RefreshCw, Settings, ShieldCheck } from 'lucide-react';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { getLocalTodayIsoDate, type Book, type CreateBookInput } from '@shared/books';
+import { Link, useNavigate } from 'react-router-dom';
+import { getLocalTodayIsoDate, type Book, type BookFormat, type CreateBookInput } from '@shared/books';
+import type { ExternalEdition, ExternalWork } from '@shared/metadata';
 import {
   MIN_BOOKS_WITH_SIGNAL,
   countBooksWithRecommendationSignal,
@@ -10,16 +11,21 @@ import {
   type RecommendationsCache,
 } from '@shared/recommendations';
 import { RecommendationCardItem } from '../components/RecommendationCardItem';
+import type {
+  RecommendationAlreadyReadConfirmPayload,
+  RecommendationWishlistConfirmPayload,
+} from '../components/RecommendationEditionModal';
 
-const RecommendationAlreadyReadModal = lazy(() =>
-  import('../components/RecommendationAlreadyReadModal').then((m) => ({
-    default: m.RecommendationAlreadyReadModal,
+const RecommendationEditionModal = lazy(() =>
+  import('../components/RecommendationEditionModal').then((m) => ({
+    default: m.RecommendationEditionModal,
   })),
 );
 import { StatusBanner } from '../components/StatusBanner';
 import { Toast } from '../components/Toast';
 import { useSync } from '../context/SyncContext';
 import { createBook, fetchBootstrap } from '../lib/books-api';
+import { buildRecommendationSearchQuery } from '../lib/recommendation-editions';
 import {
   dismissRecommendation,
   generateRecommendations,
@@ -51,6 +57,7 @@ function removeCardFromCache(
 }
 
 export function RecommendationsPage() {
+  const navigate = useNavigate();
   const { isOnline, snapshot } = useSync();
   const [books, setBooks] = useState<Book[]>(() => snapshot?.books ?? []);
   const [cache, setCache] = useState<RecommendationsCache | null>(
@@ -59,7 +66,10 @@ export function RecommendationsPage() {
   const [loading, setLoading] = useState(() => !snapshot);
   const [generating, setGenerating] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
-  const [alreadyReadCard, setAlreadyReadCard] = useState<RecommendationCard | null>(null);
+  const [editionModal, setEditionModal] = useState<{
+    card: RecommendationCard;
+    mode: 'wishlist' | 'already_read';
+  } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [undoDismissCard, setUndoDismissCard] = useState<RecommendationCard | null>(null);
@@ -168,6 +178,10 @@ export function RecommendationsPage() {
   async function saveRecommendationAsBook(
     card: RecommendationCard,
     options: {
+      work: ExternalWork;
+      edition: ExternalEdition;
+      synopsis: string | null;
+      formats: BookFormat[];
       bookOverrides: Omit<
         CreateBookInput,
         | 'title'
@@ -179,6 +193,7 @@ export function RecommendationsPage() {
         | 'totalPages'
         | 'synopsis'
         | 'genres'
+        | 'formats'
         | 'coverUrl'
         | 'coverSource'
         | 'externalRating'
@@ -194,21 +209,26 @@ export function RecommendationsPage() {
     setErrorMessage(null);
     setSuccessMessage(null);
 
+    const { work, edition } = options;
+    const savedTitle = edition.title || work.title || card.title;
+    const savedAuthors = work.authors.length > 0 ? work.authors : card.authors;
+
     const created = await createBook({
-      title: card.title,
-      authors: card.authors,
-      isbn: card.isbn,
-      language: card.language,
-      publisher: card.publisher,
-      publishedYear: card.publishedYear,
-      totalPages: card.totalPages,
-      synopsis: card.synopsis,
-      genres: card.genres,
-      coverUrl: card.coverUrl,
-      coverSource: card.coverUrl ? 'external' : 'typographic',
-      externalRating: card.externalRating,
-      externalRatingsCount: card.externalRatingsCount,
-      externalRatingSource: card.externalRatingSource,
+      title: savedTitle,
+      authors: savedAuthors,
+      isbn: edition.isbn,
+      language: edition.language,
+      publisher: edition.publisher,
+      publishedYear: edition.publishedYear,
+      totalPages: edition.totalPages,
+      synopsis: options.synopsis,
+      genres: work.genres,
+      formats: options.formats,
+      coverUrl: edition.coverUrl,
+      coverSource: edition.coverUrl ? 'external' : 'typographic',
+      externalRating: work.externalRating,
+      externalRatingsCount: work.externalRatingsCount,
+      externalRatingSource: work.externalRatingSource,
       ...options.bookOverrides,
     });
 
@@ -235,38 +255,61 @@ export function RecommendationsPage() {
     return updated.ok;
   }
 
-  async function handleSaveWishlist(card: RecommendationCard) {
-    await saveRecommendationAsBook(card, {
+  async function handleConfirmWishlist(payload: RecommendationWishlistConfirmPayload) {
+    if (!editionModal) return;
+    const { card } = editionModal;
+    const savedTitle = payload.edition.title || payload.work.title || card.title;
+    const ok = await saveRecommendationAsBook(card, {
+      work: payload.work,
+      edition: payload.edition,
+      synopsis: payload.synopsis,
+      formats: payload.edition.readingFormat ? [payload.edition.readingFormat] : [],
       bookOverrides: {
         ownershipStatus: 'lista_de_desejos',
         readingStatus: 'nao_iniciado',
       },
       itemStatus: 'saved_wishlist',
-      successText: `"${card.title}" foi salvo na sua Lista de desejos.`,
+      successText: `"${savedTitle}" foi salvo na sua Lista de desejos.`,
     });
+    if (ok) {
+      setEditionModal(null);
+    }
   }
 
-  async function handleConfirmAlreadyRead(values: {
-    ratingHalfStars: number | null;
-    isFavorite: boolean;
-  }) {
-    if (!alreadyReadCard) return;
-    const ok = await saveRecommendationAsBook(alreadyReadCard, {
+  async function handleConfirmAlreadyRead(payload: RecommendationAlreadyReadConfirmPayload) {
+    if (!editionModal) return;
+    const { card } = editionModal;
+    const savedTitle = payload.edition.title || payload.work.title || card.title;
+    const ok = await saveRecommendationAsBook(card, {
+      work: payload.work,
+      edition: payload.edition,
+      synopsis: payload.synopsis,
+      formats: payload.formats,
       bookOverrides: {
         ownershipStatus: 'nao_possuo',
         readingStatus: 'lido',
         progressPercent: 100,
-        currentPage: alreadyReadCard.totalPages,
+        currentPage: payload.edition.totalPages,
         finishedAt: getLocalTodayIsoDate(),
-        ratingHalfStars: values.ratingHalfStars,
-        isFavorite: values.isFavorite,
+        ratingHalfStars: payload.ratingHalfStars,
+        isFavorite: payload.isFavorite,
       },
       itemStatus: 'saved_read',
-      successText: `"${alreadyReadCard.title}" foi registrado como Lido na sua Biblioteca.`,
+      successText: `"${savedTitle}" foi registrado como Lido na sua Biblioteca.`,
     });
     if (ok) {
-      setAlreadyReadCard(null);
+      setEditionModal(null);
     }
+  }
+
+  function handleSearchByTitleAuthor(card: RecommendationCard) {
+    const query = buildRecommendationSearchQuery(card);
+    const params = new URLSearchParams({ q: query });
+    if (editionModal?.mode === 'wishlist') {
+      params.set('posse', 'lista_de_desejos');
+    }
+    setEditionModal(null);
+    navigate(`/adicionar?${params.toString()}`);
   }
 
   async function handleDismiss(card: RecommendationCard) {
@@ -515,8 +558,10 @@ export function RecommendationsPage() {
                     key={card.id}
                     card={card}
                     busy={busyItemId === card.id}
-                    onSaveWishlist={(item) => void handleSaveWishlist(item)}
-                    onOpenAlreadyRead={(item) => setAlreadyReadCard(item)}
+                    onSaveWishlist={(item) => setEditionModal({ card: item, mode: 'wishlist' })}
+                    onOpenAlreadyRead={(item) =>
+                      setEditionModal({ card: item, mode: 'already_read' })
+                    }
                     onDismiss={(item) => void handleDismiss(item)}
                   />
                 ))}
@@ -549,8 +594,10 @@ export function RecommendationsPage() {
                     key={card.id}
                     card={card}
                     busy={busyItemId === card.id}
-                    onSaveWishlist={(item) => void handleSaveWishlist(item)}
-                    onOpenAlreadyRead={(item) => setAlreadyReadCard(item)}
+                    onSaveWishlist={(item) => setEditionModal({ card: item, mode: 'wishlist' })}
+                    onOpenAlreadyRead={(item) =>
+                      setEditionModal({ card: item, mode: 'already_read' })
+                    }
                     onDismiss={(item) => void handleDismiss(item)}
                   />
                 ))}
@@ -560,13 +607,16 @@ export function RecommendationsPage() {
         </div>
       )}
 
-      {alreadyReadCard && (
+      {editionModal && (
         <Suspense fallback={null}>
-          <RecommendationAlreadyReadModal
-            card={alreadyReadCard}
-            busy={busyItemId === alreadyReadCard.id}
-            onClose={() => setAlreadyReadCard(null)}
-            onConfirm={handleConfirmAlreadyRead}
+          <RecommendationEditionModal
+            card={editionModal.card}
+            mode={editionModal.mode}
+            busy={busyItemId === editionModal.card.id}
+            onClose={() => setEditionModal(null)}
+            onConfirmWishlist={handleConfirmWishlist}
+            onConfirmAlreadyRead={handleConfirmAlreadyRead}
+            onSearchByTitleAuthor={handleSearchByTitleAuthor}
           />
         </Suspense>
       )}

@@ -43,6 +43,8 @@ export function serializeSeriesKnownVolume(row: SeriesKnownVolumeRow): SeriesKno
       externalRatingsCount: row.externalRatingsCount,
       externalRatingSource: row.externalRatingSource,
     }),
+    externalProvider: row.externalWorkId ? row.externalProvider : null,
+    externalWorkId: row.externalWorkId ?? null,
     dismissed: row.dismissed,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -200,6 +202,10 @@ export async function upsertKnownVolumesForSeries(
             }
           : match,
       );
+      const nextExternalWorkId = incoming.externalWorkId ?? match.externalWorkId;
+      const nextExternalProvider = incoming.externalWorkId
+        ? (incoming.externalProvider ?? match.externalProvider ?? 'hardcover')
+        : match.externalProvider;
       const nextVolume =
         incoming.volumeNumber !== null
           ? formatNumericVolume(incoming.volumeNumber)
@@ -212,6 +218,8 @@ export async function upsertKnownVolumesForSeries(
         nextRatingFields.externalRating !== match.externalRating ||
         nextRatingFields.externalRatingsCount !== match.externalRatingsCount ||
         nextRatingFields.externalRatingSource !== match.externalRatingSource ||
+        nextExternalProvider !== match.externalProvider ||
+        nextExternalWorkId !== match.externalWorkId ||
         nextVolume !== match.volumeNumber;
 
       if (changed) {
@@ -223,6 +231,8 @@ export async function upsertKnownVolumesForSeries(
             isbn: nextIsbn,
             coverUrl: nextCoverUrl,
             ...nextRatingFields,
+            externalProvider: nextExternalProvider,
+            externalWorkId: nextExternalWorkId,
             updatedAt: now,
           })
           .where(eq(seriesKnownVolumes.id, match.id));
@@ -247,6 +257,8 @@ export async function upsertKnownVolumesForSeries(
           externalRatingsCount: incoming.externalRatingsCount,
           externalRatingSource: incoming.externalRatingSource,
         }),
+        externalProvider: incoming.externalWorkId ? (incoming.externalProvider ?? null) : null,
+        externalWorkId: incoming.externalWorkId ?? null,
         dismissed: false,
         createdAt: now,
         updatedAt: now,

@@ -203,6 +203,9 @@ export function normalizeRawSeriesMetadata(
       externalRatingSource: provider,
     });
 
+    const externalWorkId = item.externalWorkId?.trim() || null;
+    const externalProvider = externalWorkId ? (item.externalProvider ?? provider) : null;
+
     knownVolumes.push({
       title,
       authors: authors.length > 0 ? authors : [...fallbackAuthors],
@@ -210,6 +213,8 @@ export function normalizeRawSeriesMetadata(
       isbn: normalizeIsbn(item.isbn),
       coverUrl: sanitizeCoverUrl(item.coverUrl),
       ...ratingFields,
+      externalProvider,
+      externalWorkId,
     });
   }
 

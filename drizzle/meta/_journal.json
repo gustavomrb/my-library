@@ -50,6 +50,13 @@
       "when": 1797469428395,
       "tag": "0006_grey_toxin",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798045843850,
+      "tag": "0007_curved_centennial",
+      "breakpoints": true
     }
   ]
 }

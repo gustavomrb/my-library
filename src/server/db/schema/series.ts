@@ -42,6 +42,8 @@ export const seriesKnownVolumes = pgTable(
     externalRating: numeric('external_rating', { precision: 3, scale: 2 }),
     externalRatingsCount: integer('external_ratings_count'),
     externalRatingSource: text('external_rating_source').$type<MetadataProvider>(),
+    externalProvider: text('external_provider').$type<MetadataProvider>(),
+    externalWorkId: text('external_work_id'),
     dismissed: boolean('dismissed').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

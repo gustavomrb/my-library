@@ -31,6 +31,8 @@ const DUNA_SERIES: RawHardcoverSeriesDetection = {
       coverUrl: '/icon.svg?cover=duna-pt',
       externalRating: 4.7,
       externalRatingsCount: 3420,
+      externalProvider: 'hardcover',
+      externalWorkId: 'hc-work-duna',
     },
     {
       title: 'Contos do Deserto',
@@ -49,6 +51,8 @@ const DUNA_SERIES: RawHardcoverSeriesDetection = {
       coverUrl: '/icon.svg?cover=messias',
       externalRating: 4.35,
       externalRatingsCount: 9120,
+      externalProvider: 'hardcover',
+      externalWorkId: 'hc-work-messias',
     },
     {
       title: 'Apêndice de Arrakis',
@@ -378,6 +382,59 @@ const E2E_RECOMMENDATION_CATALOG: Array<{ needle: string; book: RawExternalBook 
   },
 ];
 
+const MESSIAS_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
+  provider: 'hardcover',
+  workId: 'hc-work-messias',
+  title: 'Messias de Duna',
+  authors: ['Frank Herbert'],
+  synopsis: 'Doze anos após a vitória em Arrakis, Paul Atreides enfrenta conspirações imperiais.',
+  rawCategories: ['Fiction / Science Fiction'],
+  coverUrl: '/icon.svg?cover=messias',
+  externalRating: 4.35,
+  externalRatingsCount: 9120,
+  editionsCount: 42,
+  defaultPhysicalEditionId: 'hc-ed-messias-br',
+  defaultCoverEditionId: 'hc-ed-messias-br',
+  editions: [
+    {
+      editionId: 'hc-ed-messias-br',
+      title: 'Messias de Duna',
+      subtitle: null,
+      isbn: '9788576573142',
+      publisher: 'Aleph',
+      publishedYear: 2017,
+      totalPages: 272,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=messias',
+      readingFormat: 'fisico',
+      editionFormat: 'Brochura',
+      usersCount: 380,
+    },
+    {
+      editionId: 'hc-ed-messias-ebook',
+      title: 'Messias de Duna (E-book)',
+      subtitle: null,
+      isbn: '9788576579007',
+      publisher: 'Aleph Digital',
+      publishedYear: 2019,
+      totalPages: 272,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=messias-ebook',
+      readingFormat: 'ebook',
+      editionFormat: 'E-book',
+      usersCount: 140,
+    },
+  ],
+};
+
 const DUNA_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
   provider: 'hardcover',
   workId: 'hc-work-duna',
@@ -479,6 +536,112 @@ const DUNA_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
       readingFormat: 'fisico',
       editionFormat: 'Brochura',
       usersCount: 15200,
+    },
+  ],
+};
+
+const CIRCE_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
+  provider: 'hardcover',
+  workId: 'hc-work-circe',
+  title: 'Circe',
+  authors: ['Madeline Miller'],
+  synopsis: 'Na casa de Hélio, nasce Circe, uma ninfa que descobre o poder da feitiçaria.',
+  rawCategories: ['Fantasy', 'Fiction'],
+  coverUrl: '/icon.svg?cover=circe',
+  externalRating: 4.6,
+  externalRatingsCount: 1520,
+  editionsCount: 2,
+  defaultPhysicalEditionId: 'hc-ed-circe-br',
+  defaultCoverEditionId: 'hc-ed-circe-br',
+  editions: [
+    {
+      editionId: 'hc-ed-circe-br',
+      title: 'Circe',
+      subtitle: null,
+      isbn: '9788542217001',
+      publisher: 'Planeta',
+      publishedYear: 2019,
+      totalPages: 368,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=circe',
+      readingFormat: 'fisico',
+      editionFormat: 'Capa dura',
+      usersCount: 420,
+    },
+    {
+      editionId: 'hc-ed-circe-ebook',
+      title: 'Circe (Edição Digital)',
+      subtitle: null,
+      isbn: '9788542217018',
+      publisher: 'Planeta Digital',
+      publishedYear: 2020,
+      totalPages: 368,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=circe-ebook',
+      readingFormat: 'ebook',
+      editionFormat: 'E-book',
+      usersCount: 210,
+    },
+  ],
+};
+
+const AQUILES_WORK_WITH_EDITIONS: RawExternalWorkWithEditions = {
+  provider: 'hardcover',
+  workId: 'hc-work-aquiles',
+  title: 'A Canção de Aquiles',
+  authors: ['Madeline Miller'],
+  synopsis: 'A história da amizade e do amor entre Pátroclo e o herói grego Aquiles.',
+  rawCategories: ['Fantasy', 'Romance'],
+  coverUrl: '/icon.svg?cover=aquiles',
+  externalRating: 4.8,
+  externalRatingsCount: 4120,
+  editionsCount: 2,
+  defaultPhysicalEditionId: 'hc-ed-aquiles-br',
+  defaultCoverEditionId: 'hc-ed-aquiles-br',
+  editions: [
+    {
+      editionId: 'hc-ed-aquiles-br',
+      title: 'A Canção de Aquiles',
+      subtitle: null,
+      isbn: '9788542219128',
+      publisher: 'Planeta',
+      publishedYear: 2020,
+      totalPages: 392,
+      audioSeconds: null,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=aquiles',
+      readingFormat: 'fisico',
+      editionFormat: 'Brochura',
+      usersCount: 510,
+    },
+    {
+      editionId: 'hc-ed-aquiles-audio',
+      title: 'A Canção de Aquiles (Audiolivro)',
+      subtitle: null,
+      isbn: '9788542219135',
+      publisher: 'Storytel',
+      publishedYear: 2021,
+      totalPages: null,
+      audioSeconds: 32400,
+      language: 'pt',
+      languageVariant: 'pt-BR',
+      countryCode2: 'BR',
+      countryName: 'Brazil',
+      coverUrl: '/icon.svg?cover=aquiles-audio',
+      readingFormat: 'audiobook',
+      editionFormat: 'Audiobook',
+      usersCount: 180,
     },
   ],
 };
@@ -748,11 +911,20 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       if (norm.includes('edicao-unica')) {
         return [WORK_SINGLE_EN_EDITION];
       }
+      if (norm.includes('messias')) {
+        return [MESSIAS_WORK_WITH_EDITIONS];
+      }
       if (norm.includes('duna') || norm.includes('dune')) {
         return [DUNA_WORK_WITH_EDITIONS];
       }
       if (norm.includes('pequeno principe')) {
         return pequenoPrincipeHardcoverClient.searchHardcoverWorks!(query, _lang);
+      }
+      if (norm.includes('circe')) {
+        return [CIRCE_WORK_WITH_EDITIONS];
+      }
+      if (norm.includes('cancao de aquiles')) {
+        return [AQUILES_WORK_WITH_EDITIONS];
       }
       return [];
     },
@@ -761,8 +933,17 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       workId: string,
       _lang: SearchLangFilter,
     ): Promise<RawExternalWorkWithEditions | null> {
+      if (workId === 'hc-work-rate-limit') {
+        throw new HardcoverUnavailableError(
+          'rate_limited',
+          'Limite 429 simulado na Hardcover para Edições',
+        );
+      }
       if (workId === DUNA_WORK_WITH_EDITIONS.workId) {
         return DUNA_WORK_WITH_EDITIONS;
+      }
+      if (workId === MESSIAS_WORK_WITH_EDITIONS.workId) {
+        return MESSIAS_WORK_WITH_EDITIONS;
       }
       if (workId === WORK_WITHOUT_EDITIONS.workId) {
         return WORK_WITHOUT_EDITIONS;
@@ -775,6 +956,12 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       }
       if (workId === '115005' || workId === '3196285') {
         return pequenoPrincipeHardcoverClient.getHardcoverWorkEditions!(workId, _lang);
+      }
+      if (workId === CIRCE_WORK_WITH_EDITIONS.workId) {
+        return CIRCE_WORK_WITH_EDITIONS;
+      }
+      if (workId === AQUILES_WORK_WITH_EDITIONS.workId) {
+        return AQUILES_WORK_WITH_EDITIONS;
       }
       return null;
     },
@@ -831,6 +1018,9 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
       isbn: string,
       _lang?: SearchLangFilter,
     ): Promise<RawExternalWorkWithEditions | null> {
+      if (isbn === '9788576573142') {
+        return MESSIAS_WORK_WITH_EDITIONS;
+      }
       if (
         isbn === '9788576573135' ||
         isbn === '9786555550001' ||
@@ -929,6 +1119,8 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
               coverUrl: '/icon.svg?cover=alem-do-mar',
               externalRating: 4.5,
               externalRatingsCount: 1850,
+              externalProvider: 'hardcover',
+              externalWorkId: 'hc-work-rate-limit',
             },
           ],
         };
@@ -963,6 +1155,11 @@ export function createE2eFakeMetadataClient(): BookMetadataClient {
     async lookupGoogleBooksByIsbn(isbn: string): Promise<RawExternalBook | null> {
       if (isbn === '9788576573135') return DUNA_PT;
       if (isbn === '9788508171279') return QUARTO_DE_DESPEJO;
+      for (const entry of E2E_RECOMMENDATION_CATALOG) {
+        if (entry.book.isbn === isbn) {
+          return entry.book;
+        }
+      }
       return null;
     },
 

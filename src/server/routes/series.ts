@@ -80,6 +80,7 @@ export function createSeriesRoutes(db: AppDatabase, options: CreateSeriesRoutesO
       title: parsed.data.title,
       authors: parsed.data.authors,
       language: parsed.data.language,
+      externalWorkId: parsed.data.externalWorkId,
     });
     return c.json(payload);
   });
@@ -169,6 +170,10 @@ export function createSeriesRoutes(db: AppDatabase, options: CreateSeriesRoutesO
                 isbn: duplicate.isbn ?? sourceVol.isbn,
                 coverUrl: duplicate.coverUrl ?? sourceVol.coverUrl,
                 ...mergedRating,
+                externalProvider: duplicate.externalWorkId
+                  ? duplicate.externalProvider
+                  : sourceVol.externalProvider,
+                externalWorkId: duplicate.externalWorkId ?? sourceVol.externalWorkId,
                 updatedAt: incomingUpdatedAt,
               })
               .where(eq(seriesKnownVolumes.id, duplicate.id));
