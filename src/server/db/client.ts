@@ -1,6 +1,6 @@
-import { neon } from '@neondatabase/serverless';
+import { Pool } from '@neondatabase/serverless';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { drizzle as drizzleNeon } from 'drizzle-orm/neon-http';
+import { drizzle as drizzleNeon } from 'drizzle-orm/neon-serverless';
 import { drizzle as drizzleNodePg } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import * as schema from './schema/index.js';
@@ -24,11 +24,13 @@ export function isNeonUrl(databaseUrl: string): boolean {
 
 export function createDatabase(databaseUrl: string): DatabaseHandle {
   if (isNeonUrl(databaseUrl)) {
-    const sql = neon(databaseUrl);
-    const db = drizzleNeon(sql, { schema });
+    const pool = new Pool({ connectionString: databaseUrl });
+    const db = drizzleNeon(pool, { schema });
     return {
       db,
-      close: async () => {},
+      close: async () => {
+        await pool.end();
+      },
     };
   }
 
